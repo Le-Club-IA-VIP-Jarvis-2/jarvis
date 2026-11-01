@@ -36,7 +36,7 @@ Ce dépôt reprend l'AI OS décrit dans ce guide et y ajoute ce qui est propre �
 | Profil du business et ton de voix | `context/` | À remplir avec `Configure mon business` |
 | Mémoire (faits importants, journaux) | `memory/` | Prêt |
 | Guides | `docs/` | Prêts |
-| **JARVIS**, l'assistant vocal | `jarvis-new/` | Fonctionne (Gradium + Claude Code), à configurer (voir plus bas) |
+| **JARVIS**, l'assistant vocal | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer (voir plus bas) |
 | Feature **Estimations** | `data/estimations/` | Dossier créé, à spécifier |
 | Feature **Mandats** | `data/mandats/` | Dossier créé, à spécifier |
 | Feature **Acquéreurs** | `data/acquereurs/` | Dossier créé, à spécifier |
@@ -52,19 +52,19 @@ Elles sont liées : une **estimation** peut déboucher sur un **mandat**, et les
 
 ### JARVIS, l'assistant vocal
 
-Dossier `jarvis-new/`, un dépôt git à part (kit « Jarvis x Gradium »). Tu parles, **Gradium** transcrit, **Claude Code** agit sur ta machine et répond, puis Gradium lit sa réponse à voix haute. Détails dans [jarvis-new/README.md](jarvis-new/README.md).
+Dossier `jarvis/` (kit « Jarvis x Gradium »). Tu parles, **Gradium** transcrit, **Claude Code** agit sur ta machine et répond, puis Gradium lit sa réponse à voix haute. Détails dans [jarvis/README.md](jarvis/README.md).
 
 - Fonctionne sous Windows, Mac et Linux.
-- Il faut Claude Code installé et connecté, et une clé `GRADIUM_API_KEY` dans `jarvis-new/.env`.
+- Il faut Claude Code installé et connecté, et une clé `GRADIUM_API_KEY` dans `jarvis/.env`.
 
 ```bash
-cd jarvis-new
+cd jarvis
 ./start.sh        # Windows : start.bat
 ```
 
 La page http://127.0.0.1:8000 s'ouvre toute seule.
 
-Par défaut, Claude Code ne modifie librement que `jarvis-new/workspace/`. Les commandes système, les fichiers hors de ce dossier, les outils MCP et la lecture de pages web passent par une carte **Autoriser / Refuser** à l'écran.
+Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les commandes système, les fichiers hors de ce dossier, les outils MCP et la lecture de pages web passent par une carte **Autoriser / Refuser** à l'écran.
 
 > [!WARNING]
 > Claude Code garde tes conversations **en clair** sur le disque (`~/.claude/projects/`). Tout ce que tu dis à Jarvis, y compris des données clients, y reste.
@@ -74,7 +74,7 @@ Par défaut, Claude Code ne modifie librement que `jarvis-new/workspace/`. Les c
 | Sujet | État | Reste à faire |
 |-------|------|---------------|
 | Voix | **Gradium**, en place. Serveur européen par défaut | Tester la qualité du français, choisir la formule (XS minimum pour un usage commercial) |
-| Inférence de Claude Code | Prévu : passer par **EUrouter** pour une inférence en Europe (2 variables dans `jarvis-new/.env`) | Créer la clé, tester de bout en bout, vérifier où tournent les modèles Claude (page DPA d'EUrouter) |
+| Inférence de Claude Code | Prévu : passer par **EUrouter** pour une inférence en Europe (2 variables dans `jarvis/.env`) | Créer la clé, tester de bout en bout, vérifier où tournent les modèles Claude (page DPA d'EUrouter) |
 | Secrets | Prévu : **SOPS** + `age`, plus de `.env` en clair | Installer `age`, générer la clé, la sauvegarder hors de la machine |
 
 À savoir :
@@ -326,7 +326,7 @@ ai-os/
 │   ├── estimations/       # Feature Estimations (README + docs/)
 │   ├── mandats/           # Feature Mandats (README + docs/)
 │   └── acquereurs/        # Feature Acquéreurs (README + docs/)
-├── jarvis-new/            # Assistant vocal Gradium + Claude Code (dépôt git à part)
+├── jarvis/                # Assistant vocal Gradium + Claude Code
 ├── docs/                  # Les guides
 └── plugin.json            # Déclaration du plugin ai-os-local
 ```
