@@ -1,75 +1,104 @@
-# AI OS, Édition Locale
+# Jarvis : l'assistant vocal de l'agence
 
-> Transforme Claude Code dans VS Code en ton système d'exploitation IA pour ton business. 100% local. Pas de serveur, pas de site web à héberger, aucun déploiement.
+> Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.
 
-L'AI OS est un dossier que tu ouvres dans VS Code. Une fois ouvert, tu discutes avec ton assistant IA directement dans le chat, et il connaît ton business, écrit avec ta voix, fait tes recherches, gère tes tâches et apprend au fil du temps. Tu l'installes une fois, et tu t'en sers comme d'une conversation normale.
-
-Aucune compétence technique requise. Si tu sais installer un logiciel et copier-coller, tu sais l'installer.
+Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct, tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.
 
 > [!NOTE]
-> Cet AI OS a été conçu par **Thomas Berton**, fondateur de l'agence **Azuro AI**. Tous mes liens (chaîne YouTube, communauté, agence) sont en bas de ce guide, section [Créé par Thomas Berton](#créé-par-thomas-berton).
+> Ce projet part de deux kits conçus par **Thomas Berton** (agence **Azuro AI**) : le kit **Jarvis x Gradium** du hackathon Projet Jarvis, et l'**AI OS, Édition Locale**, qui sert de socle. Ses liens sont en bas de ce guide, section [Crédits](#crédits).
 
 ---
 
 ## Sommaire
 
-- [Ce dont tu as besoin](#ce-dont-tu-as-besoin)
-- [Installation pas à pas](#installation-pas-à-pas)
-- [Ta première utilisation](#ta-première-utilisation)
-- [Ce qu'il y a dedans](#ce-quil-y-a-dedans)
-- [Connecter Gmail, Agenda, etc. (optionnel)](#connecter-gmail-agenda-etc-optionnel)
-- [La mémoire](#la-mémoire)
-- [En cas de souci](#en-cas-de-souci)
-- [Pour aller plus loin](#pour-aller-plus-loin)
-- [Créé par Thomas Berton](#créé-par-thomas-berton)
 - [Ce que contient ce dépôt](#ce-que-contient-ce-dépôt)
+- [Lancer Jarvis](#lancer-jarvis)
+- [Les 3 features métier](#les-3-features-métier)
+- [Où en sont nos choix techniques](#où-en-sont-nos-choix-techniques)
+- [Le socle : AI OS](#le-socle--ai-os)
+- [Structure du projet](#structure-du-projet)
+- [Crédits](#crédits)
+- [Licence](#licence)
 
 ---
 
 ## Ce que contient ce dépôt
 
-Ce dépôt reprend l'AI OS décrit dans ce guide et y ajoute ce qui est propre à notre agence immobilière. Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
+Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
 
 | Élément | Où | État |
 |---------|----|------|
-| Réglages de l'AI OS (langue, fuseau, modèles) | `config/preferences.yaml` | Prêt |
-| Profil du business et ton de voix | `context/` | À remplir avec `Configure mon business` |
-| Mémoire (faits importants, journaux) | `memory/` | Prêt |
-| Guides | `docs/` | Prêts |
-| **JARVIS**, l'assistant vocal | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer (voir plus bas) |
+| **Jarvis**, l'assistant vocal | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer |
 | Feature **Estimations** | `data/estimations/` | Dossier créé, à spécifier |
 | Feature **Mandats** | `data/mandats/` | Dossier créé, à spécifier |
 | Feature **Acquéreurs** | `data/acquereurs/` | Dossier créé, à spécifier |
+| Socle AI OS : réglages (langue, fuseau, modèles) | `config/preferences.yaml` | Prêt |
+| Socle AI OS : profil du business et ton de voix | `context/` | À remplir |
+| Socle AI OS : mémoire (faits importants, journaux) | `memory/` | Prêt |
+| Guides du socle | `docs/` | Prêts |
 
-> [!IMPORTANT]
-> Le dossier `.claude/` (les skills, agents et hooks présentés plus bas) **n'est pas dans ce dépôt**. Le fichier `plugin.json` les déclare, mais ils s'installent à part. Tant qu'ils ne sont pas installés, des demandes comme `Configure mon business` ne trouveront pas leur skill.
+---
 
-### Les 3 features métier
+## Lancer Jarvis
+
+### Ce qu'il te faut
+
+1. **Python 3.10 ou plus récent** : [python.org/downloads](https://www.python.org/downloads/)
+2. **Claude Code**, installé et connecté à ton compte Claude :
+   ```bash
+   npm install -g @anthropic-ai/claude-code
+   claude        # la première fois : connexion à ton compte Claude
+   ```
+3. **Une clé API Gradium** : crée ton compte sur [gradium.ai](https://gradium.ai), puis une clé dans Gradium Studio. Pour un usage commercial, il faut au minimum la formule XS.
+4. **Chrome, Edge ou Firefox récent**, et idéalement **un casque**.
+
+Fonctionne sous Windows, Mac et Linux.
+
+### Démarrer
+
+Le dépôt est privé : demande d'abord un accès à l'organisation `Le-Club-IA-VIP-Jarvis-2` sur GitHub.
+
+```bash
+git clone https://github.com/Le-Club-IA-VIP-Jarvis-2/jarvis.git
+cd jarvis/jarvis       # le dépôt s'appelle jarvis, et l'assistant est dans son sous-dossier jarvis/
+./start.sh             # Windows : start.bat
+```
+
+La première fois, le script installe tout et crée le fichier `jarvis/.env` : mets-y ta clé (`GRADIUM_API_KEY=...`), puis relance. La page http://127.0.0.1:8000 s'ouvre toute seule : clique sur l'orbe, autorise le micro et parle.
+
+### Les clés
+
+| Variable | Obligatoire ? | Où l'obtenir |
+|----------|---------------|--------------|
+| `GRADIUM_API_KEY` | **Oui** | Gradium Studio |
+| `GRADIUM_BASE_URL` | Déjà réglée sur le serveur européen | Rien à faire |
+| `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` | Seulement pour faire passer Claude Code par EUrouter | Tableau de bord [eurouter.ai](https://www.eurouter.ai) |
+
+Tous les autres réglages (voix, modèle, seuil de fin de phrase…) sont décrits dans [jarvis/README.md](jarvis/README.md).
+
+> [!WARNING]
+> Ne commite jamais un `.env`. Il est déjà ignoré par git.
+
+### Ce que Claude Code a le droit de faire
+
+Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les commandes système, les fichiers hors de ce dossier, les outils MCP et la lecture de pages web passent par une carte **Autoriser / Refuser** à l'écran, qui montre l'action complète. Sans réponse au bout de 2 minutes, c'est refusé.
+
+> [!WARNING]
+> Claude Code garde tes conversations **en clair** sur le disque (`~/.claude/projects/`). Tout ce que tu dis à Jarvis, y compris des données clients, y reste.
+
+---
+
+## Les 3 features métier
 
 Chaque feature a son dossier dans `data/`, avec un `README.md` qui explique **quoi faire**, et un dossier `docs/` pour sa spécification. Rien n'est codé : la première étape est d'écrire la spécification et de la faire valider.
 
 Elles sont liées : une **estimation** peut déboucher sur un **mandat**, et les mandats sont rapprochés des **acquéreurs** dont les critères correspondent.
 
-### JARVIS, l'assistant vocal
+**Une branche par feature** : `feature/estimations`, `feature/mandats` et `feature/acquereurs`. Chacun travaille dans la branche de sa feature, ne modifie que son dossier `data/<feature>/`, et passe par une pull request relue pour fusionner dans `main`. Les commandes exactes sont dans le README de chaque feature.
 
-Dossier `jarvis/` (kit « Jarvis x Gradium »). Tu parles, **Gradium** transcrit, **Claude Code** agit sur ta machine et répond, puis Gradium lit sa réponse à voix haute. Détails dans [jarvis/README.md](jarvis/README.md).
+---
 
-- Fonctionne sous Windows, Mac et Linux.
-- Il faut Claude Code installé et connecté, et une clé `GRADIUM_API_KEY` dans `jarvis/.env`.
-
-```bash
-cd jarvis
-./start.sh        # Windows : start.bat
-```
-
-La page http://127.0.0.1:8000 s'ouvre toute seule.
-
-Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les commandes système, les fichiers hors de ce dossier, les outils MCP et la lecture de pages web passent par une carte **Autoriser / Refuser** à l'écran.
-
-> [!WARNING]
-> Claude Code garde tes conversations **en clair** sur le disque (`~/.claude/projects/`). Tout ce que tu dis à Jarvis, y compris des données clients, y reste.
-
-### Où en sont nos choix techniques
+## Où en sont nos choix techniques
 
 | Sujet | État | Reste à faire |
 |-------|------|---------------|
@@ -78,14 +107,20 @@ Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les comma
 | Secrets | Prévu : **SOPS** + `age`, plus de `.env` en clair | Installer `age`, générer la clé, la sauvegarder hors de la machine |
 
 À savoir :
+- **Coût de Jarvis** : ton abonnement Claude, plus les crédits Gradium. La transcription coûte 3 crédits par seconde de micro ouvert, la voix 1 crédit par caractère.
 - Avec EUrouter, Claude Code **sort de l'abonnement Claude** : il est facturé au token.
 - SOPS chiffre les fichiers **sur le disque**. Il ne protège ni les données envoyées aux modèles, ni l'historique des conversations de Claude Code.
 
 ---
 
-## Ce dont tu as besoin
+## Le socle : AI OS
 
-Trois choses à installer une seule fois. Clique sur chaque lien, télécharge, installe.
+Le dépôt contient aussi l'**AI OS, Édition Locale**. Il transforme Claude Code dans VS Code en assistant pour ton business : il connaît ton activité, écrit avec ta voix, fait tes recherches et apprend au fil du temps. **Il n'est pas nécessaire pour faire tourner Jarvis.**
+
+> [!IMPORTANT]
+> Les skills, agents et hooks décrits ci-dessous **ne sont pas dans ce dépôt** : le dossier `.claude/` ne contient que des réglages locaux. Le fichier `plugin.json` les déclare, mais ils s'installent à part. Tant qu'ils ne sont pas installés, des demandes comme `Configure mon business` ne trouveront pas leur skill.
+
+### Ce dont tu as besoin
 
 | Outil | À quoi ça sert | Lien |
 |-------|----------------|------|
@@ -97,44 +132,16 @@ Trois choses à installer une seule fois. Clique sur chaque lien, télécharge, 
 > Sous **Windows**, pendant l'installation de Python, coche bien la case **"Add python.exe to PATH"** (ajouter Python au PATH). C'est important pour que tout fonctionne.
 
 > [!NOTE]
-> **Combien ça coûte ?** Rien de plus que ton abonnement Claude (Pro, Max ou Team). L'AI OS utilise ton compte Claude, il n'y a **aucune clé API Anthropic** à payer ou à coller. Tu es soumis aux mêmes limites d'usage que sur claude.ai.
+> **Combien coûte le socle ?** Rien de plus que ton abonnement Claude (Pro, Max ou Team). Il utilise ton compte Claude, il n'y a **aucune clé API Anthropic** à payer ou à coller. Jarvis, lui, ajoute les crédits Gradium (voir plus haut).
 
----
+### Installation pas à pas
 
-## Installation pas à pas
+1. **Récupérer le dossier** : clone le dépôt (voir [Démarrer](#démarrer)), ou télécharge-le en ZIP depuis GitHub (bouton vert **`Code`**, puis **`Download ZIP`**).
+2. **Ouvrir le dossier dans VS Code** : menu **`Fichier`** > **`Ouvrir le dossier`**, puis sélectionne le dossier du dépôt.
+3. **Lancer Claude Code** : ouvre le panneau Claude Code, ou un terminal **dans le dossier du projet**, puis tape `claude`. La première fois, il te demandera de te connecter à ton compte Claude.
+4. **C'est prêt** : Claude Code charge automatiquement le fichier `CLAUDE.md`.
 
-### Étape 1 : Récupérer le dossier
-
-Deux options, prends la plus simple pour toi :
-
-- **Le plus facile :** sur la page GitHub du projet, clique sur le bouton vert **`Code`**, puis **`Download ZIP`**. Décompresse le fichier quelque part de facile à retrouver (par exemple dans `Documents`).
-- **Si tu utilises git :** clone le dépôt.
-
-```bash
-git clone <url-du-depot> ai-os
-```
-
-### Étape 2 : Ouvrir le dossier dans VS Code
-
-Ouvre VS Code, puis menu **`Fichier`** (File) > **`Ouvrir le dossier`** (Open Folder), et sélectionne le dossier que tu viens de décompresser.
-
-### Étape 3 : Lancer Claude Code
-
-Dans VS Code, ouvre le panneau Claude Code (ou ouvre un terminal **dans le dossier du projet** via le menu `Terminal` > `Nouveau terminal`, puis tape) :
-
-```bash
-claude
-```
-
-La première fois, Claude Code te demandera de te connecter à ton compte Claude. Suis les instructions à l'écran.
-
-### Étape 4 : C'est prêt
-
-Claude Code charge automatiquement le fichier `CLAUDE.md`. Tu parles maintenant à ton AI OS. Aucune autre configuration n'est nécessaire pour démarrer.
-
----
-
-## Ta première utilisation
+### Ta première utilisation
 
 Pour commencer, dis-lui simplement, dans le chat :
 
@@ -144,26 +151,18 @@ Configure mon business
 
 Cela lance l'assistant `business-setup` : il te pose quelques questions, puis remplit ton profil (ton business, ta voix, tes préférences) pour que tous les skills te connaissent. Tu peux aussi sauter cette étape et la faire plus tard.
 
-Sinon, lance-toi directement. Quelques exemples à taper :
+Quelques exemples à taper :
 
 - `Recherche mes 3 principaux concurrents dans [ton secteur]`
 - `Écris un post LinkedIn sur [ton sujet]`
 - `Prépare-moi pour mon rendez-vous avec [personne ou entreprise]`
 - `Ajoute une tâche : rappeler le client vendredi`
-- `Qu'est-ce que j'ai au programme cette semaine ?`
 - `Fais ma revue hebdomadaire`
 - `Crée un skill pour [une tâche que tu répètes souvent]`
 
-> [!TIP]
-> Parle-lui normalement, en français. Pas besoin de commandes spéciales. Si tu ne sais pas quoi faire, demande-lui : *"Qu'est-ce que tu sais faire ?"*
+### Ce qu'il y a dedans
 
----
-
-## Ce qu'il y a dedans
-
-### Les skills (tes programmes)
-
-**Skills de base (aucune clé, fonctionnent tout de suite) :**
+**Skills de base (aucune clé) :**
 
 | Skill | Ce qu'il fait |
 |-------|---------------|
@@ -193,11 +192,11 @@ Sinon, lance-toi directement. Quelques exemples à taper :
 | `memory` | Mémoire sémantique, capture auto, déduplication | OpenAI, Pinecone |
 | `scheduler` | Rappels et tâches récurrentes | variable |
 
-Les clés se mettent dans un fichier `.env` (voir [Connecter des services](#connecter-gmail-agenda-etc-optionnel)).
+Les clés se mettent dans le fichier `.env` à la racine (voir [Connecter Gmail, Agenda, etc.](#connecter-gmail-agenda-etc-optionnel)).
 
 </details>
 
-### Les agents (tes assistants spécialisés)
+**Les agents :**
 
 | Agent | Modèle | Rôle |
 |-------|--------|------|
@@ -205,19 +204,13 @@ Les clés se mettent dans un fichier `.env` (voir [Connecter des services](#conn
 | `content-writer` | Sonnet | Rédaction avec ta voix |
 | `code-reviewer` | Opus | Analyse de qualité du code |
 
-### Les hooks (ton filet de sécurité)
-
-Trois petits gardes automatiques que l'IA ne peut pas contourner :
+**Les hooks**, trois gardes automatiques que l'IA ne peut pas contourner :
 
 - **Avant action** : bloque les commandes dangereuses (`rm -rf`, etc.)
 - **En fin de réponse** : tient à jour ton journal quotidien
 - **Après un script** : vérifie que la sortie est correcte
 
----
-
-## Connecter Gmail, Agenda, etc. (optionnel)
-
-Le cœur fonctionne sans aucune clé. Quand tu veux brancher un service externe :
+### Connecter Gmail, Agenda, etc. (optionnel)
 
 **Pour Gmail, Google Agenda et Google Drive**, le plus simple est d'utiliser les **connecteurs Claude** :
 
@@ -225,29 +218,23 @@ Le cœur fonctionne sans aucune clé. Quand tu veux brancher un service externe 
 2. Connecte le service souhaité et autorise l'accès
 3. Reviens dans Claude Code : les outils sont disponibles dès ton prochain message
 
-Aucune clé à gérer.
-
 **Pour les autres services** (Perplexity, Slack, Gamma, etc.) :
 
-1. Copie le fichier `.env.example` et renomme la copie en `.env`
+1. Copie le fichier `.env.example` de la racine et renomme la copie en `.env`
 2. Décommente (retire le `#`) et remplis seulement la clé dont tu as besoin (chaque clé indique le skill qu'elle débloque)
 
 > [!WARNING]
 > Ne mets jamais de mot de passe dans ces fichiers, seulement des clés API. Et ne partage jamais ton fichier `.env` (il est déjà ignoré par git).
 
----
+### La mémoire
 
-## La mémoire
-
-L'AI OS se souvient des choses d'une session à l'autre, le tout en local, sans cloud :
+Le socle se souvient des choses d'une session à l'autre, le tout en local, sans cloud :
 
 1. **Mémoire native** : la mémoire de projet de Claude Code, chargée automatiquement à chaque session.
 2. **Journaux quotidiens** : `memory/logs/` et l'index `memory/MEMORY.md` (les faits importants, toujours sous les yeux de l'IA).
 3. **Mémoire vectorielle** (optionnelle, pour utilisateurs avancés) : recherche sémantique via le skill `memory`. Désactivée par défaut.
 
----
-
-## En cas de souci
+### En cas de souci
 
 <details>
 <summary><strong>Les hooks ne se déclenchent pas (surtout sous Windows)</strong></summary>
@@ -282,9 +269,7 @@ C'est normal : ce skill a besoin d'une clé API. Soit tu l'ajoutes dans `.env` (
 
 </details>
 
----
-
-## Pour aller plus loin
+### Pour aller plus loin
 
 - **Créer un skill sur mesure** : dis *"Crée un skill pour [ton process]"*. Voir [docs/SKILLS-GUIDE.md](docs/SKILLS-GUIDE.md).
 - **Ajouter des serveurs MCP** (Notion, Perplexity, Slack...) : voir [docs/MCP-SERVERS.md](docs/MCP-SERVERS.md).
@@ -294,45 +279,45 @@ C'est normal : ce skill a besoin d'une clé API. Soit tu l'ajoutes dans `.env` (
 
 ---
 
-## Créé par Thomas Berton
-
-Cet AI OS, c'est moi qui l'ai conçu. Je suis **Thomas Berton**, fondateur de l'agence **Azuro AI**. Je forme et j'accompagne au quotidien sur l'IA et Claude Code, sur ma chaîne YouTube et dans mes communautés.
-
-Si tu veux aller plus loin :
-
-- **Ma chaîne YouTube** (tutos Claude Code + AIOS, le meilleur endroit pour démarrer) : [youtube.com/@thomasbssh](https://youtube.com/@thomasbssh)
-- **Me suivre sur LinkedIn** : [Thomas Berton](https://www.linkedin.com/in/thomas-berton-563894196/)
-- **Le Club IA, gratuit** (la communauté pour débuter) : [skool.com/le-club-ia](https://skool.com/le-club-ia)
-- **Le Club IA VIP** (hackathons, programme de certification, accompagnements) : [skool.com/le-club-ia-vip](https://skool.com/le-club-ia-vip)
-
-### Travailler avec moi
-
-- **Mon agence, Azuro AI** : on met en place l'IA sur mesure dans ton business. [azuro-ai.com](https://azuro-ai.com)
-- **La version hébergée de l'AIOS** (branchée 24/7, gérée pour toi, pilotable depuis ton téléphone) : [azuro-ai.com/aios](https://azuro-ai.com/aios)
-- **Une question, un projet ?** Écris-moi en DM sur LinkedIn, ou passe par [azuro-ai.com/contact](https://azuro-ai.com/contact).
-
----
-
 ## Structure du projet
 
 ```
-ai-os/
-├── CLAUDE.md              # Le noyau : les instructions du système
-├── .claude/               # Skills, agents, hooks, règles (absent de ce dépôt, voir plus haut)
-├── config/                # Préférences (langue, fuseau horaire...)
-├── context/               # Ton business + ta voix (remplis par l'assistant)
-├── memory/                # MEMORY.md + journaux quotidiens
+./
+├── jarvis/                # L'assistant vocal (Gradium + Claude Code)
+│   ├── main.py            # Le serveur : relie le micro, Gradium et l'agent
+│   ├── voice.py           # Écoute (STT) et parole (TTS) avec Gradium
+│   ├── agents/            # Les agents pilotables : Claude Code, Codex, Gemini
+│   ├── jarvis.md          # La personnalité de Jarvis (son prompt système)
+│   ├── workspace/         # Le dossier où l'agent travaille
+│   └── static/            # La page : orbe, transcription, panneau d'activité
 ├── data/                  # Données locales et features métier
 │   ├── estimations/       # Feature Estimations (README + docs/)
 │   ├── mandats/           # Feature Mandats (README + docs/)
 │   └── acquereurs/        # Feature Acquéreurs (README + docs/)
-├── jarvis/                # Assistant vocal Gradium + Claude Code
-├── docs/                  # Les guides
+├── CLAUDE.md              # Instructions pour Claude Code dans ce dépôt
+├── config/                # Socle AI OS : préférences (langue, fuseau horaire...)
+├── context/               # Socle AI OS : ton business + ta voix
+├── memory/                # Socle AI OS : MEMORY.md + journaux quotidiens
+├── docs/                  # Guides du socle AI OS
 └── plugin.json            # Déclaration du plugin ai-os-local
 ```
 
 ---
 
+## Crédits
+
+Ce projet part de deux kits conçus par **Thomas Berton**, fondateur de l'agence **Azuro AI** : le kit **Jarvis x Gradium** (hackathon Projet Jarvis) et l'**AI OS, Édition Locale**. Il forme et accompagne sur l'IA et Claude Code, sur sa chaîne YouTube et dans ses communautés.
+
+- **Sa chaîne YouTube** (tutos Claude Code + AIOS) : [youtube.com/@thomasbssh](https://youtube.com/@thomasbssh)
+- **LinkedIn** : [Thomas Berton](https://www.linkedin.com/in/thomas-berton-563894196/)
+- **Le Club IA, gratuit** (la communauté pour débuter) : [skool.com/le-club-ia](https://skool.com/le-club-ia)
+- **Le Club IA VIP** (hackathons, programme de certification, accompagnements) : [skool.com/le-club-ia-vip](https://skool.com/le-club-ia-vip)
+- **Son agence, Azuro AI** : [azuro-ai.com](https://azuro-ai.com), et la version hébergée de l'AIOS : [azuro-ai.com/aios](https://azuro-ai.com/aios)
+
+L'orbe de Jarvis vient d'[AI-Orb](https://github.com/weeeha/AI-Orb), de Nick Vyhouski.
+
+---
+
 ## Licence
 
-Licence MIT : libre d'utilisation, de modification et de distribution. Voir [LICENSE](LICENSE).
+Licence MIT : libre d'utilisation, de modification et de distribution. Voir [LICENSE](LICENSE) (socle AI OS), [jarvis/LICENSE](jarvis/LICENSE) (kit Jarvis x Gradium) et [jarvis/static/vendor/ai-orb/LICENSE](jarvis/static/vendor/ai-orb/LICENSE) (orbe).

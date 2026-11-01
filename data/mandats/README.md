@@ -6,6 +6,24 @@ Feature du CRM de l'agence : gérer les mandats de vente confiés par les propri
 
 Rien n'est spécifié ni codé. Ce dossier contient seulement ce README et un dossier `docs/` vide.
 
+## Ta branche
+
+Tout le travail sur cette feature se fait dans la branche **`feature/mandats`**, jamais directement sur `main`.
+
+```bash
+git fetch origin
+git switch feature/mandats          # la première fois, git crée ta copie locale de la branche
+git pull
+# ... tu travailles dans data/mandats/ ...
+git add data/mandats
+git commit -m "mandats : ce que tu as fait"
+git push
+```
+
+- **Ne modifie que `data/mandats/`.** Si tu dois toucher autre chose (README racine, `jarvis/`, une autre feature), préviens l'équipe avant.
+- **Récupère régulièrement les nouveautés de `main`** : `git fetch origin && git merge origin/main`.
+- **Quand la spec est prête**, ouvre une pull request de `feature/mandats` vers `main` et fais-la relire par quelqu'un d'autre.
+
 ## Ce que tu as à faire
 
 1. **Écrire la spécification** dans `docs/spec.md`, en répondant aux questions ci-dessous. Si une question ne s'applique pas, écris pourquoi.
