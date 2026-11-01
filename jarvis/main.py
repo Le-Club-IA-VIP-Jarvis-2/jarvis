@@ -192,9 +192,13 @@ class Hub:
             if not turn["reply"].strip():
                 turn["reply"] = ev.text
 
+        # L'entrée complète de l'outil n'est envoyée que pour une demande
+        # d'autorisation : tu dois voir exactement ce que tu acceptes.
+        data = {k: v for k, v in ev.data.items()
+                if k != "input" or ev.kind == "permission_request"}
         await self.broadcast({"type": "agent", "event": ev.kind, "text": ev.text,
                               "tool_id": ev.tool_id, "tool_name": ev.tool_name,
-                              "data": {k: v for k, v in ev.data.items() if k != "input"},
+                              "data": data,
                               "turn": turn, "busy": self.agent.busy})
         if self.session:
             await self.session.on_agent_event(ev)

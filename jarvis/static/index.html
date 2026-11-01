@@ -239,7 +239,11 @@ setInterval(() => Object.values(cards).forEach(tick), 1000);
 function showPermission(ev) {
   const card = el("div", "perm");
   card.id = `perm-${ev.tool_id}`;
-  card.append(el("div", "t", `Autoriser « ${ev.tool_name} » ?`), el("pre", "", ev.text || ev.tool_name));
+  // Action complète (chemin entier, commande entière), jamais le résumé tronqué.
+  const input = ev.data && ev.data.input;
+  const detail = input && Object.keys(input).length
+    ? JSON.stringify(input, null, 2) : (ev.text || ev.tool_name);
+  card.append(el("div", "t", `Autoriser « ${ev.tool_name} » ?`), el("pre", "", detail));
   const b = el("div", "b");
   const yes = el("button", "allow", "Autoriser"), no = el("button", "deny", "Refuser");
   yes.onclick = () => send({ type: "permission", id: ev.tool_id, allow: true });
