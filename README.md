@@ -74,6 +74,8 @@ La première fois, le script installe tout et crée le fichier `jarvis/.env` : m
 | `GRADIUM_BASE_URL` | Déjà réglée sur le serveur européen | Rien à faire |
 | `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN` | Seulement pour faire passer Claude Code par EUrouter | Tableau de bord [eurouter.ai](https://www.eurouter.ai) |
 
+Ces clés vont dans **`jarvis/.env`** (modèle : `jarvis/.env.example`), **pas** dans le `.env` de la racine : celui-là ne sert qu'aux skills de l'AI OS et Jarvis ne le lit pas.
+
 Tous les autres réglages (voix, modèle, seuil de fin de phrase…) sont décrits dans [jarvis/README.md](jarvis/README.md).
 
 > [!WARNING]
@@ -222,6 +224,8 @@ Les clés se mettent dans le fichier `.env` à la racine (voir [Connecter Gmail,
 
 1. Copie le fichier `.env.example` de la racine et renomme la copie en `.env`
 2. Décommente (retire le `#`) et remplis seulement la clé dont tu as besoin (chaque clé indique le skill qu'elle débloque)
+
+La clé Gradium et les clés EUrouter de Jarvis ne vont pas ici, mais dans `jarvis/.env` (voir [Les clés](#les-clés)).
 
 > [!WARNING]
 > Ne mets jamais de mot de passe dans ces fichiers, seulement des clés API. Et ne partage jamais ton fichier `.env` (il est déjà ignoré par git).
