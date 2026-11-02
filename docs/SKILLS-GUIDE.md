@@ -1,5 +1,7 @@
 # Skills Guide
 
+> Guide du socle AI OS, optionnel pour Jarvis. Il décrit des dossiers `.claude/` absents de ce dépôt. Pour les règles du projet, [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 How to create custom skills for your AI OS.
 
 ## What is a Skill?

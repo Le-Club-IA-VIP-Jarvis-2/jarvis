@@ -1,3 +1,5 @@
+> **Note historique.** Ces notes peuvent être dépassées. `CONTRIBUTING.md` et le code font référence.
+
 # Décisions techniques (au 2026-11-01)
 
 | Sujet | Décision | État |

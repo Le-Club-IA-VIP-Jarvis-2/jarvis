@@ -4,32 +4,28 @@ Feature du CRM de l'agence : gérer les demandes d'estimation d'un bien, du prem
 
 ## Où on en est
 
-Rien n'est spécifié ni codé. Ce dossier contient seulement ce README et un dossier `docs/` vide.
+Une proposition de spécification et les fiches d'origine sont dans `docs/`, à faire valider. Un premier skill existe : `jarvis/workspace/.claude/skills/estimation/`.
 
 ## Ta branche
 
-Tout le travail sur cette feature se fait dans la branche **`feature/estimations`**, jamais directement sur `main`.
+Chaque développeur travaille sur sa propre branche, créée depuis `feature/estimations` :
 
 ```bash
 git fetch origin
-git switch feature/estimations          # la première fois, git crée ta copie locale de la branche
-git pull
-# ... tu travailles dans data/estimations/ ...
-git add data/estimations
-git commit -m "estimations : ce que tu as fait"
-git push
+git switch -c <prenom>/estimations origin/feature/estimations
 ```
 
-- **Ne modifie que `data/estimations/`.** Si tu dois toucher autre chose (README racine, `jarvis/`, une autre feature), préviens l'équipe avant.
-- **Récupère régulièrement les nouveautés de `main`** : `git fetch origin && git merge origin/main`.
-- **Quand la spec est prête**, ouvre une pull request de `feature/estimations` vers `main` et fais-la relire par quelqu'un d'autre.
+- **Ne modifie que `data/estimations/` et le skill de ta feature (`jarvis/workspace/.claude/skills/estimation/`).** Pour toucher à autre chose (fichiers communs, `data/schema/`, une autre feature), demande d'abord l'accord.
+- **Ne fais ni merge, ni rebase, ni pull request, et ne pousse ni sur `main` ni sur `feature/estimations`.** Le responsable des fusions s'en charge. Préviens-le quand ton travail est prêt.
+
+Les règles complètes sont dans [CONTRIBUTING.md](../../CONTRIBUTING.md), qui fait référence.
 
 ## Ce que tu as à faire
 
 1. **Écrire la spécification** dans `docs/spec.md`, en répondant aux questions ci-dessous. Si une question ne s'applique pas, écris pourquoi.
 2. **La faire valider** par la direction de l'agence avant d'écrire la moindre ligne de code.
 3. **Préparer 3 à 5 estimations fictives** dans `docs/exemples/`, pour pouvoir tester sans données réelles.
-4. **Seulement ensuite**, choisir la forme technique (skill AI OS, outil JARVIS ou autre). Ce choix n'est pas encore fait.
+4. **Seulement ensuite**, écrire le skill à partir de `docs/modele-skill.md`, dans `jarvis/workspace/.claude/skills/estimation/`.
 
 ## Questions à trancher
 

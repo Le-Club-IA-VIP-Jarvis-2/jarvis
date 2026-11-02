@@ -1,0 +1,20 @@
+{
+  "version_schema": 1,
+  "type_fiche": "acquereur",
+  "statut_saisie": "brouillon",
+  "cree_le": "2026-01-15",
+  "contact": {
+    "nom": { "etat": "renseigne", "valeur": "Exemple" },
+    "telephone": { "etat": "renseigne", "valeur": "0600000000" }
+  },
+  "criteres": {
+    "types_bien": { "etat": "renseigne", "valeur": ["appartement"] },
+    "villes": { "etat": "renseigne", "valeur": ["Ville fictive", "Autre ville fictive"] },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": { "minimum": 60, "maximum": 90 } },
+    "pieces": { "etat": "renseigne", "valeur": { "minimum": 3 } },
+    "budget_eur": { "etat": "renseigne", "valeur": { "maximum": 300000 } }
+  },
+  "feature": {
+    "delai": { "etat": "inconnu" }
+  }
+}

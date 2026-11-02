@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jarvis/data/schema/commun.schema.json",
+  "title": "Format commun des fiches Jarvis",
+  "type": "object",
+  "required": ["version_schema", "type_fiche", "statut_saisie", "cree_le"],
+  "additionalProperties": false,
+  "properties": {
+    "version_schema": { "const": 1 },
+    "type_fiche": { "enum": ["estimation", "mandat", "acquereur"] },
+    "statut_saisie": { "enum": ["brouillon", "a_completer", "complete"] },
+    "cree_le": { "type": "string", "format": "date" },
+    "modifie_le": { "type": "string", "format": "date" },
+    "proprietaires": { "type": "array", "items": { "$ref": "#/$defs/personne" } },
+    "contact": { "$ref": "#/$defs/personne" },
+    "bien": { "$ref": "#/$defs/bien" },
+    "criteres": { "$ref": "#/$defs/criteres" },
+    "feature": {
+      "description": "Champs propres à la feature : ils sont décrits dans sa spec, avec le même format de champ.",
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/champ" }
+    }
+  },
+  "$defs": {
+    "champ": {
+      "description": "Un champ jamais abordé est absent de la fiche. Sinon, il a un état, et une valeur uniquement s'il est renseigné.",
+      "type": "object",
+      "required": ["etat"],
+      "additionalProperties": false,
+      "properties": {
+        "etat": { "enum": ["renseigne", "inconnu", "sans_objet"] },
+        "valeur": {}
+      },
+      "if": { "properties": { "etat": { "const": "renseigne" } } },
+      "then": { "required": ["valeur"] },
+      "else": { "not": { "required": ["valeur"] } }
+    },
+    "texte": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "string", "minLength": 1 } } },
+    "entier": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "integer", "minimum": 0 } } },
+    "nombre": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "number", "minimum": 0 } } },
+    "oui_non": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "boolean" } } },
+    "valeur_type_bien": { "enum": ["appartement", "maison", "terrain", "local_commercial", "immeuble", "autre"] },
+    "fourchette": {
+      "$ref": "#/$defs/champ",
+      "properties": {
+        "valeur": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "properties": {
+            "minimum": { "type": "number", "minimum": 0 },
+            "maximum": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "criteres": {
+      "description": "Ce que cherche un acquéreur : mêmes noms et mêmes valeurs que le bien, en fourchettes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "types_bien": {
+          "$ref": "#/$defs/champ",
+          "properties": { "valeur": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/valeur_type_bien" } } }
+        },
+        "villes": {
+          "$ref": "#/$defs/champ",
+          "properties": { "valeur": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } } }
+        },
+        "surface_habitable_m2": { "$ref": "#/$defs/fourchette" },
+        "pieces": { "$ref": "#/$defs/fourchette" },
+        "chambres": { "$ref": "#/$defs/fourchette" },
+        "budget_eur": { "$ref": "#/$defs/fourchette" }
+      }
+    },
+    "annexe": {
+      "$ref": "#/$defs/champ",
+      "properties": {
+        "valeur": {
+          "type": "object",
+          "required": ["present"],
+          "additionalProperties": false,
+          "properties": {
+            "present": { "type": "boolean" },
+            "detail": { "type": "string" }
+          }
+        }
+      }
+    },
+    "personne": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "civilite": { "$ref": "#/$defs/champ", "properties": { "valeur": { "enum": ["monsieur", "madame", "societe"] } } },
+        "nom": { "$ref": "#/$defs/texte" },
+        "prenom": { "$ref": "#/$defs/texte" },
+        "telephone": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "string", "pattern": "^0[0-9]{9}$" } } },
+        "email": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "string", "pattern": "^[^@\\s]+@[^@\\s]+$" } } },
+        "adresse_personnelle": { "$ref": "#/$defs/texte" }
+      }
+    },
+    "bien": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "voie": { "$ref": "#/$defs/texte" },
+        "code_postal": { "$ref": "#/$defs/champ", "properties": { "valeur": { "type": "string", "pattern": "^[0-9]{5}$" } } },
+        "ville": { "$ref": "#/$defs/texte" },
+        "type_bien": { "$ref": "#/$defs/champ", "properties": { "valeur": { "$ref": "#/$defs/valeur_type_bien" } } },
+        "surface_habitable_m2": { "$ref": "#/$defs/nombre" },
+        "surface_terrain_m2": { "$ref": "#/$defs/nombre" },
+        "pieces": { "$ref": "#/$defs/entier" },
+        "chambres": { "$ref": "#/$defs/entier" },
+        "etage": { "$ref": "#/$defs/entier" },
+        "etages_total": { "$ref": "#/$defs/entier" },
+        "annee_construction": { "$ref": "#/$defs/entier" },
+        "annee_approximative": { "$ref": "#/$defs/oui_non" },
+        "exposition": { "$ref": "#/$defs/texte" },
+        "parking": { "$ref": "#/$defs/annexe" },
+        "exterieur": { "$ref": "#/$defs/annexe" },
+        "cave": { "$ref": "#/$defs/annexe" },
+        "grenier": { "$ref": "#/$defs/annexe" },
+        "ascenseur": { "$ref": "#/$defs/oui_non" },
+        "etat_general": { "$ref": "#/$defs/champ", "properties": { "valeur": { "enum": ["neuf", "renove", "a_renover"] } } },
+        "etat_copropriete": { "$ref": "#/$defs/champ", "properties": { "valeur": { "enum": ["tres_bon", "bon", "mauvais"] } } },
+        "chauffage_mode": { "$ref": "#/$defs/champ", "properties": { "valeur": { "enum": ["individuel", "collectif"] } } },
+        "chauffage_energie": { "$ref": "#/$defs/texte" },
+        "dpe": { "$ref": "#/$defs/champ", "properties": { "valeur": { "enum": ["A", "B", "C", "D", "E", "F", "G", "non_realise"] } } },
+        "taxe_fonciere_annuelle_eur": { "$ref": "#/$defs/nombre" },
+        "charges_annuelles_eur": { "$ref": "#/$defs/nombre" },
+        "prix_vente_eur": { "$ref": "#/$defs/nombre" }
+      }
+    }
+  }
+}

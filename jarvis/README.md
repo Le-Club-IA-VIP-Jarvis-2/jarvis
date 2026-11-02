@@ -1,5 +1,7 @@
 # JARVIS x Gradium : le kit de départ du Projet Jarvis
 
+> Ce guide vient du kit d'origine. Pour les règles de ce projet (branches, conception, données), [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 Un assistant vocal qui tourne sur ton PC et pilote **Claude Code** à la voix.
 
 Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (il cherche, crée des fichiers, analyse...), et Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct dans le panneau de droite, tu peux lui couper la parole, et il se souvient de toute la conversation.
@@ -68,6 +70,7 @@ Les fichiers créés par Claude Code atterrissent dans `workspace/`. Pas de micr
 | `voice.py` | Écoute (STT) et parole (TTS) avec Gradium |
 | `agents/` | Les agents pilotables : Claude Code, Codex, Gemini |
 | `jarvis.md` | La personnalité de Jarvis (son prompt système) |
+| `fillers.py` | Les phrases d'attente, communes à toutes les features |
 | `mcp.json` | Les outils MCP donnés à Claude Code (vide au départ) |
 | `workspace/` | Le dossier où l'agent travaille |
 | `static/` | La page : orbe, transcription, panneau d'activité |
@@ -81,16 +84,20 @@ Ce qui se passe à chaque phrase :
 
 ## Sécurité : ce que Claude Code a le droit de faire
 
-Par défaut, c'est verrouillé :
+La personne qui parle à Jarvis peut conduire et n'est pas technicienne : **elle ne valide jamais d'action technique**.
 
-| Sans demander | Avec ton autorisation (carte dans le panneau) |
+| Permis, sans question | Refusé, sans question |
 |---|---|
-| Lire et modifier les fichiers de `workspace/` | Commandes système (shell, PowerShell) |
-| Recherche web | Lire ou écrire hors de `workspace/` |
-| | Lire une page web (WebFetch) |
-| | Outils MCP |
+| Lire les fichiers du projet | Tout accès hors du dossier du projet |
+| Modifier les fichiers de `workspace/` | Lire un fichier `.env` |
+| Recherche web | Modifier les droits et le garde-fou de Jarvis |
+| Commandes de lecture dans le projet : `ls`, `cat`, `head`, `tail`, `wc`, `find`, `grep` non récursif | Écrire ailleurs que dans `workspace/`, autres commandes, WebFetch, outils MCP |
 
-Quand Claude Code veut faire quelque chose de sensible, Jarvis te dit « J'ai besoin de ton autorisation » et une carte **Autoriser / Refuser** apparaît. Sans réponse au bout de 2 minutes, c'est refusé.
+Quand une action est refusée, Jarvis dit simplement qu'il ne peut pas le faire. Les évolutions de son code et de ses réglages se font dans une session Claude Code de développement, lancée depuis la racine du projet.
+
+Le garde-fou est `workspace/.claude/hooks/rester_dans_le_projet.py`. Il lit les chemins écrits dans les commandes : un programme qui fabrique un chemin lui-même lui échappe, c'est pourquoi les commandes hors de la liste restent refusées. Il a besoin de la commande `python3`. Testé sous Mac uniquement : sous Windows, vérifie qu'il s'exécute.
+
+Pour retrouver les cartes **Autoriser / Refuser** devant l'écran, mets `JARVIS_ASK_PERMISSIONS=true` dans `.env`.
 
 Autres protections :
 
@@ -138,7 +145,7 @@ Mets `JARVIS_AGENT=codex` ou `JARVIS_AGENT=gemini` dans `.env`. L'outil doit êt
 
 | Agent | Installation | Remarques |
 |---|---|---|
-| `claude` | `npm i -g @anthropic-ai/claude-code` | Testé. Streaming mot à mot, autorisations dans le panneau, interruption propre |
+| `claude` | `npm i -g @anthropic-ai/claude-code` | Testé. Streaming mot à mot, refus sans question, interruption propre |
 | `codex` | `npm i -g @openai/codex` | Expérimental. Sandbox limitée au workspace. Réponse lue d'un bloc (pas de streaming) |
 | `gemini` | `npm i -g @google/gemini-cli` | Expérimental. Mode `auto_edit` : le shell est désactivé |
 
@@ -163,7 +170,11 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_END_OF_TURN` | `0.8` | Seuil de fin de phrase (0.5 à 0.95) |
 | `JARVIS_BARGE_IN` | `true` | Couper la parole à Jarvis en parlant |
 | `JARVIS_KEYWORDS` | `Jarvis` | Mots à bien reconnaître, séparés par des virgules |
-| `JARVIS_PERMISSION_TIMEOUT` | `120` | Secondes avant refus automatique |
+| `JARVIS_ASK_PERMISSIONS` | `false` | `true` : cartes Autoriser / Refuser, uniquement devant l'écran |
+| `JARVIS_PERMISSION_TIMEOUT` | `120` | Avec les cartes : secondes avant refus automatique |
+| `JARVIS_FILLER_DELAY` | `4` | Secondes de silence avant une phrase d'attente (0 = aucune) |
+| `JARVIS_FILLER_REPEAT` | `12` | Secondes entre deux phrases d'attente |
+| `JARVIS_FILLER_MAX` | `3` | Nombre maximum de phrases d'attente par réponse |
 | `JARVIS_PORT` | `8000` | Port du serveur local |
 | `JARVIS_OPEN_BROWSER` | `true` | Ouvrir la page au démarrage |
 | `DEBUG` | `false` | Logs détaillés dans le terminal |

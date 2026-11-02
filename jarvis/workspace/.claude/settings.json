@@ -1,6 +1,21 @@
 {
   "permissions": {
     "allow": [],
-    "deny": []
+    "deny": [
+      "Read(//**/.env)",
+      "Read(//**/.env.*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/rester_dans_le_projet.py\""
+          }
+        ]
+      }
+    ]
   }
 }

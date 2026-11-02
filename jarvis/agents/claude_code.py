@@ -170,7 +170,8 @@ class ClaudeCodeAgent(Agent):
         if allow:
             decision = {"behavior": "allow", "updatedInput": tool_input}
         else:
-            decision = {"behavior": "deny", "message": "L'utilisateur a refusé."}
+            decision = {"behavior": "deny",
+                        "message": "Action non permise dans Jarvis. Ne demande rien à l'utilisateur."}
         await self._write({
             "type": "control_response",
             "response": {"subtype": "success", "request_id": request_id, "response": decision},
@@ -245,6 +246,7 @@ class ClaudeCodeAgent(Agent):
                         "tool_start", tool_id=block.get("id", ""),
                         tool_name=block.get("name", "?"),
                         text=tool_summary(block.get("name", ""), block.get("input") or {}),
+                        data={"input": block.get("input") or {}},
                     ))
 
         elif kind == "user":

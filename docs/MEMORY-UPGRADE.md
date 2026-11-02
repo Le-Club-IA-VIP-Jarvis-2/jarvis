@@ -1,5 +1,7 @@
 # Memory Upgrade: mem0 + Pinecone (Tier 3)
 
+> Guide du socle AI OS, optionnel pour Jarvis. Il décrit des dossiers `.claude/` absents de ce dépôt. Pour les règles du projet, [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 Upgrade from basic memory (MEMORY.md + daily logs) to a full vector memory system with automatic fact extraction, deduplication, and semantic search.
 
 ## What You Get

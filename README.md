@@ -9,6 +9,9 @@ Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claud
 
 ---
 
+> [!IMPORTANT]
+> Tu travailles sur le projet ? Lis d'abord [CONTRIBUTING.md](CONTRIBUTING.md) : il fait référence pour les branches, le rangement et les règles de conception.
+
 ## Sommaire
 
 - [Ce que contient ce dépôt](#ce-que-contient-ce-dépôt)
@@ -83,7 +86,7 @@ Tous les autres réglages (voix, modèle, seuil de fin de phrase…) sont décri
 
 ### Ce que Claude Code a le droit de faire
 
-Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les commandes système, les fichiers hors de ce dossier, les outils MCP et la lecture de pages web passent par une carte **Autoriser / Refuser** à l'écran, qui montre l'action complète. Sans réponse au bout de 2 minutes, c'est refusé.
+La personne qui parle à Jarvis ne valide jamais d'action technique. Jarvis lit le dossier du projet et n'écrit que dans `jarvis/workspace/`. Tout le reste est refusé sans question, et il ne sort jamais du dossier du projet. Il ne peut lire ni les fichiers `.env` ni modifier son code. Le détail est dans [jarvis/README.md](jarvis/README.md).
 
 > [!WARNING]
 > Claude Code garde tes conversations **en clair** sur le disque (`~/.claude/projects/`). Tout ce que tu dis à Jarvis, y compris des données clients, y reste.
@@ -92,11 +95,11 @@ Par défaut, Claude Code ne modifie librement que `jarvis/workspace/`. Les comma
 
 ## Les 3 features métier
 
-Chaque feature a son dossier dans `data/`, avec un `README.md` qui explique **quoi faire**, et un dossier `docs/` pour sa spécification. Rien n'est codé : la première étape est d'écrire la spécification et de la faire valider.
+Chaque feature a son dossier dans `data/`, avec un `README.md` qui explique **quoi faire**, et un dossier `docs/` pour sa spécification. La première étape est d'écrire la spécification et de la faire valider.
 
 Elles sont liées : une **estimation** peut déboucher sur un **mandat**, et les mandats sont rapprochés des **acquéreurs** dont les critères correspondent.
 
-**Une branche par feature** : `feature/estimations`, `feature/mandats` et `feature/acquereurs`. Chacun travaille dans la branche de sa feature, ne modifie que son dossier `data/<feature>/`, et passe par une pull request relue pour fusionner dans `main`. Les commandes exactes sont dans le README de chaque feature.
+**Une branche par développeur** : chacun crée sa branche `<prenom>/<feature>` depuis la branche de sa feature, et n'y fait ni merge ni pull request. Les règles complètes sont dans [CONTRIBUTING.md](CONTRIBUTING.md), qui fait référence.
 
 ---
 
@@ -292,13 +295,17 @@ C'est normal : ce skill a besoin d'une clé API. Soit tu l'ajoutes dans `.env` (
 │   ├── voice.py           # Écoute (STT) et parole (TTS) avec Gradium
 │   ├── agents/            # Les agents pilotables : Claude Code, Codex, Gemini
 │   ├── jarvis.md          # La personnalité de Jarvis (son prompt système)
+│   ├── fillers.py         # Les phrases d'attente, communes à toutes les features
 │   ├── workspace/         # Le dossier où l'agent travaille
+│   │   └── .claude/       # Ses droits, son garde-fou et les skills des features
 │   └── static/            # La page : orbe, transcription, panneau d'activité
 ├── data/                  # Données locales et features métier
+│   ├── schema/            # Le format commun : propriétaire, bien, critères
 │   ├── estimations/       # Feature Estimations (README + docs/)
 │   ├── mandats/           # Feature Mandats (README + docs/)
 │   └── acquereurs/        # Feature Acquéreurs (README + docs/)
 ├── CLAUDE.md              # Instructions pour Claude Code dans ce dépôt
+├── CONTRIBUTING.md        # Les règles de l'équipe, qui font référence
 ├── config/                # Socle AI OS : préférences (langue, fuseau horaire...)
 ├── context/               # Socle AI OS : ton business + ta voix
 ├── memory/                # Socle AI OS : MEMORY.md + journaux quotidiens

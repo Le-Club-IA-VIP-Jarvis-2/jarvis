@@ -1,0 +1,29 @@
+{
+  "version_schema": 1,
+  "type_fiche": "estimation",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-01-15",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Exemple" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000000" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "1 rue de l'Exemple" },
+    "code_postal": { "etat": "renseigne", "valeur": "69000" },
+    "ville": { "etat": "renseigne", "valeur": "Ville fictive" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 72 },
+    "surface_terrain_m2": { "etat": "sans_objet" },
+    "pieces": { "etat": "renseigne", "valeur": 3 },
+    "etage": { "etat": "renseigne", "valeur": 2 },
+    "parking": { "etat": "renseigne", "valeur": { "present": true, "detail": "box en sous-sol" } },
+    "ascenseur": { "etat": "renseigne", "valeur": true },
+    "dpe": { "etat": "inconnu" }
+  },
+  "feature": {
+    "projet": { "etat": "renseigne", "valeur": "Vendre avant l'été" }
+  }
+}

@@ -1,3 +1,5 @@
+> **Note historique.** Ces notes peuvent être dépassées. `CONTRIBUTING.md` et le code font référence.
+
 # Projet Jarvis (agence immobilière)
 
 Repo : https://github.com/Le-Club-IA-VIP-Jarvis-2/jarvis (privé, user = ADMIN). Racine locale : /home/brian/www-wsl/_107_jarvis_tberton (WSL).

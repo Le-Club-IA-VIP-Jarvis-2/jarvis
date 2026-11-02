@@ -36,6 +36,7 @@ import gradium  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
+import fillers  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
@@ -55,12 +56,21 @@ END_OF_TURN = float(os.environ.get("JARVIS_END_OF_TURN", "0.8"))
 BARGE_IN = os.environ.get("JARVIS_BARGE_IN", "true").lower() == "true"
 PERMISSION_TIMEOUT = float(os.environ.get("JARVIS_PERMISSION_TIMEOUT", "120"))
 KEYWORDS = [w for w in os.environ.get("JARVIS_KEYWORDS", "Jarvis").split(",") if w.strip()]
+# Secondes de silence avant une phrase d'attente (0 : désactivé), puis entre deux phrases.
+FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
+FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))
+FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne pas lasser
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
 # Phrases qui arrêtent la tâche en cours au lieu d'être envoyées à l'agent.
 STOP_WORDS = {"stop", "stoppe", "arrete", "arrete tout", "annule", "annule tout",
               "tais toi", "stop jarvis", "jarvis stop", "laisse tomber"}
+
+# L'utilisateur de la voix ne valide rien de technique : ce qui n'est pas permis
+# par workspace/.claude/settings.json est refusé sans question. Mettre à true
+# seulement pour retrouver les cartes Autoriser / Refuser, devant l'écran.
+ASK_PERMISSIONS = os.environ.get("JARVIS_ASK_PERMISSIONS", "false").lower() == "true"
 
 # Voix françaises « flagship » de Gradium. Une voix clonée ou créée dans
 # Gradium Studio marche aussi : mets son voice_id dans JARVIS_VOICE.
@@ -145,6 +155,9 @@ class Hub:
             await self.agent.stop()
         if self._pump:
             self._pump.cancel()
+        for timer in self._perm_timers.values():
+            timer.cancel()
+        self._perm_timers.clear()
         STATE_FILE.unlink(missing_ok=True)
         self.activity.clear()
         await self.start_agent(resume=False)
@@ -164,6 +177,11 @@ class Hub:
     async def _on_event(self, ev: AgentEvent) -> None:
         if ev.kind == "session":
             save_state({"agent": AGENT_NAME, "session_id": ev.data["session_id"]})
+            return
+
+        if ev.kind == "permission_request" and not ASK_PERMISSIONS:
+            log.info("Action refusée sans question : %s %s", ev.tool_name, ev.text)
+            await self.agent.respond_permission(ev.tool_id, False)
             return
 
         turn = self.activity[-1] if self.activity else None
@@ -191,6 +209,12 @@ class Hub:
             turn["ended"] = time.time()
             if not turn["reply"].strip():
                 turn["reply"] = ev.text
+            if not self.agent.busy:
+                # Des messages envoyés pendant le travail sont traités ensemble :
+                # sans ça, les tours précédents resteraient « en cours » à l'écran.
+                for earlier in self.activity:
+                    if earlier["status"] == "running":
+                        earlier["status"], earlier["ended"] = "done", time.time()
 
         # L'entrée complète de l'outil n'est envoyée que pour une demande
         # d'autorisation : tu dois voir exactement ce que tu acceptes.
@@ -209,6 +233,14 @@ class Hub:
             timer.cancel()
         await self.agent.respond_permission(request_id, allow)
         await self.broadcast({"type": "permission_answered", "id": request_id, "allow": allow})
+
+    def oldest_permission(self) -> str | None:
+        """La demande d'autorisation en attente depuis le plus longtemps."""
+        return next(iter(self._perm_timers), None)
+
+    async def deny_all_permissions(self) -> None:
+        for request_id in list(self._perm_timers):
+            await self.answer_permission(request_id, False)
 
     async def _permission_timeout(self, request_id: str) -> None:
         await asyncio.sleep(PERMISSION_TIMEOUT)
@@ -235,6 +267,10 @@ class VoiceSession:
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
         self._send_lock = asyncio.Lock()
+        self.last_activity = 0.0  # dernier son entendu (voix de Jarvis ou de l'utilisateur)
+        self.text_open = False    # un bloc de texte de l'agent est en cours
+        self.activity_now = fillers.THINKING  # ce que l'agent fait en ce moment
+        self._filler_task: asyncio.Task | None = None
 
     # -- envoi vers le navigateur
     async def send_json(self, payload: dict) -> None:
@@ -265,6 +301,7 @@ class VoiceSession:
     # -- ce que tu dis
     async def on_user_text(self, text: str) -> None:
         await self.send_json({"type": "transcript", "role": "user", "text": text})
+        self.last_activity = time.monotonic()  # ne pas parler par-dessus l'utilisateur
         if BARGE_IN and self.speaking and normalize(text):
             log.debug("barge-in : %r", text)
             # Tu parles pendant que Jarvis parle : il se tait et n'enchaîne pas
@@ -279,6 +316,7 @@ class VoiceSession:
         if normalize(phrase) in STOP_WORDS:
             self.muted = True
             await self.shut_up()
+            await HUB.deny_all_permissions()
             await HUB.agent.interrupt()
             return
         try:
@@ -287,12 +325,54 @@ class VoiceSession:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
 
+    # -- phrases d'attente
+    def _stop_fillers(self) -> None:
+        if self._filler_task:
+            self._filler_task.cancel()
+            self._filler_task = None
+
+    async def _filler_loop(self) -> None:
+        """Comble les blancs tant que l'agent travaille sans rien dire."""
+        said, last, last_key = 0, None, None
+        while said < FILLER_MAX and not self.muted:
+            await asyncio.sleep(0.5)
+            now = time.monotonic()
+            if self.speaking or self.text_open or HUB.oldest_permission():
+                self.last_activity = now
+            elif now - self.last_activity >= (FILLER_REPEAT if said else FILLER_DELAY):
+                last = fillers.pick(self.activity_now, last_key, last)
+                last_key = self.activity_now.key
+                self.speaker.say(last + " ")
+                self.speaker.end()
+                self.last_activity = now
+                said += 1
+
     # -- ce que fait l'agent
     async def on_agent_event(self, ev: AgentEvent) -> None:
         log.debug("agent %s %r (muted=%s)", ev.kind, ev.text[:60], self.muted)
+        # Seul ce qui s'entend compte : une suite d'actions rapides reste un silence.
+        if ev.kind in ("turn_start", "text_delta", "text_break"):
+            self.last_activity = time.monotonic()
+        if ev.kind == "tool_start":
+            self.activity_now = fillers.describe(ev.tool_name, ev.data.get("input"))
+        elif ev.kind == "tool_end":
+            self.activity_now = fillers.WRAPPING_UP
+        if ev.kind == "text_delta":
+            self.text_open = True
+        elif ev.kind == "text_break":
+            self.text_open = False
+
         if ev.kind == "turn_start":
-            self.muted, self.spoke_this_turn = False, False
-        elif ev.kind == "text_delta" and not self.muted:
+            self.muted, self.spoke_this_turn, self.text_open = False, False, False
+            self.activity_now = fillers.THINKING
+            self._stop_fillers()
+            if FILLER_DELAY > 0 and FILLER_MAX > 0:
+                self._filler_task = asyncio.create_task(self._filler_loop())
+        elif ev.kind == "turn_done":
+            self.text_open = False
+            self._stop_fillers()
+
+        if ev.kind == "text_delta" and not self.muted:
             self.spoke_this_turn = True
             self.speaker.say(ev.text)
         elif ev.kind == "text_break" and not self.muted:
@@ -323,6 +403,7 @@ class VoiceSession:
                 elif msg.get("text"):
                     await self.on_command(json.loads(msg["text"]))
         finally:
+            self._stop_fillers()
             await self.listener.stop()
             await self.speaker.stop()
 
@@ -331,6 +412,7 @@ class VoiceSession:
         if kind == "interrupt":            # bouton « Stop »
             self.muted = True
             await self.shut_up()
+            await HUB.deny_all_permissions()
             await HUB.agent.interrupt()
         elif kind == "permission":         # boutons Autoriser / Refuser
             await HUB.answer_permission(cmd.get("id", ""), bool(cmd.get("allow")))

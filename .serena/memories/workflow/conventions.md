@@ -1,8 +1,9 @@
+> **Note historique.** Ces notes peuvent être dépassées. `CONTRIBUTING.md` et le code font référence.
+
 # Conventions de travail
 
 ## Git
-- Commiter et pousser sur la branche courante. Sur `main` : directement sur `main`, sans branche intermédiaire. Sur une branche de feature : dans cette branche. (Consigne explicite de l'utilisateur.)
-- Branches de feature : `feature/estimations`, `feature/mandats`, `feature/acquereurs` (créées depuis main a144722). Chacun ne modifie que `data/<feature>/`, fusion dans main par PR relue. Documenté dans la section "Ta branche" de chaque README de feature.
+- Chaque développeur travaille sur sa branche `<prenom>/<feature>`, sans merge, rebase ou pull request : voir `CONTRIBUTING.md`.
 - Toujours vérifier l'index (pas de .env, settings.local.json, .jarvis-state.json) avant commit. Jamais de force-push.
 
 ## Environnement / outils

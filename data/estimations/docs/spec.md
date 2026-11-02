@@ -130,6 +130,8 @@ Présents dans le XLS, ces champs ne sont pas demandés à la création d'une es
 
 Le digicode et le numéro de clé sont sensibles : ils ne devraient pas être dictés à Jarvis.
 
+Les noms de champs communs à toutes les features (propriétaire, bien) sont définis dans `data/schema/README.md`. Les libellés ci-dessus décrivent le besoin, et c'est ce format qui fait référence pour l'enregistrement.
+
 ## 4. Ce qu'on demande, selon le type de bien
 
 - **Dans tous les cas : 17 champs** (nom, téléphone, projet, mode de rendu, adresse, ville, type, surface, pièces, chambres, année, parking, extérieur, état, chauffage, DPE, taxe foncière).
@@ -187,11 +189,11 @@ La fiche `avis-de-valeur.html` contient déjà cette checklist, qui réagit à l
 
 ## 7. Contraintes techniques constatées dans Jarvis
 
-- **Le « 100 % vocal » n'est pas encore possible partout.** Démarrer demande un clic sur l'orbe. Surtout, les cartes Autoriser / Refuser ne se valident qu'à la souris (`jarvis/static/index.html`), et une absence de réponse vaut refus après 2 minutes. Une saisie ne doit donc déclencher aucune carte.
-- **Où enregistrer.** Jarvis n'écrit sans carte que dans `jarvis/workspace/`, que git ignore. Écrire dans `data/estimations/` afficherait une carte à chaque enregistrement. Proposition : enregistrer dans `jarvis/workspace/estimations/`.
-- **Contrôle des champs.** Le contrôle des obligatoires doit idéalement être fait par un script plutôt que laissé au modèle. Lancer un script passe aussi par une carte, sauf autorisation précise dans `jarvis/workspace/.claude/settings.json`.
+- **Le « 100 % vocal ».** L'utilisateur ne valide jamais d'action technique : ce qui n'est pas permis est refusé sans question. Démarrer demande encore un clic sur l'orbe.
+- **Où enregistrer.** Jarvis écrit uniquement dans `jarvis/workspace/`, que git ignore : les fiches vont dans `jarvis/workspace/estimations/`. Le stockage définitif des données réelles reste à décider.
+- **Contrôle des champs.** Le contrôle des obligatoires doit idéalement être fait par un script plutôt que laissé au modèle. Ce script devra être ajouté à la liste des commandes permises dans `jarvis/workspace/.claude/settings.json`.
 - **Vocabulaire.** Ajouter les termes métier à `JARVIS_KEYWORDS` (DPE, ALUR, copropriété, T3...) pour améliorer la transcription.
-- **Périmètre.** Ces changements touchent `jarvis/` : à signaler à l'équipe, car le README de la feature limite le travail à `data/estimations/`.
+- **Skill.** Le skill de cette feature est dans `jarvis/workspace/.claude/skills/estimation/`.
 
 ## 8. Données réelles : pas encore
 

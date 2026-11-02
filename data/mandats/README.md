@@ -8,28 +8,24 @@ Rien n'est spécifié ni codé. Ce dossier contient seulement ce README et un do
 
 ## Ta branche
 
-Tout le travail sur cette feature se fait dans la branche **`feature/mandats`**, jamais directement sur `main`.
+Chaque développeur travaille sur sa propre branche, créée depuis `feature/mandats` :
 
 ```bash
 git fetch origin
-git switch feature/mandats          # la première fois, git crée ta copie locale de la branche
-git pull
-# ... tu travailles dans data/mandats/ ...
-git add data/mandats
-git commit -m "mandats : ce que tu as fait"
-git push
+git switch -c <prenom>/mandats origin/feature/mandats
 ```
 
-- **Ne modifie que `data/mandats/`.** Si tu dois toucher autre chose (README racine, `jarvis/`, une autre feature), préviens l'équipe avant.
-- **Récupère régulièrement les nouveautés de `main`** : `git fetch origin && git merge origin/main`.
-- **Quand la spec est prête**, ouvre une pull request de `feature/mandats` vers `main` et fais-la relire par quelqu'un d'autre.
+- **Ne modifie que `data/mandats/` et le skill de ta feature (`jarvis/workspace/.claude/skills/mandat/`).** Pour toucher à autre chose (fichiers communs, `data/schema/`, une autre feature), demande d'abord l'accord.
+- **Ne fais ni merge, ni rebase, ni pull request, et ne pousse ni sur `main` ni sur `feature/mandats`.** Le responsable des fusions s'en charge. Préviens-le quand ton travail est prêt.
+
+Les règles complètes sont dans [CONTRIBUTING.md](../../CONTRIBUTING.md), qui fait référence.
 
 ## Ce que tu as à faire
 
 1. **Écrire la spécification** dans `docs/spec.md`, en répondant aux questions ci-dessous. Si une question ne s'applique pas, écris pourquoi.
 2. **Faire valider le cadre légal** (voir plus bas) puis la spec complète par la direction de l'agence, avant d'écrire la moindre ligne de code.
 3. **Préparer 3 à 5 mandats fictifs** dans `docs/exemples/`, pour pouvoir tester sans données réelles.
-4. **Seulement ensuite**, choisir la forme technique (skill AI OS, outil JARVIS ou autre). Ce choix n'est pas encore fait.
+4. **Seulement ensuite**, écrire le skill à partir de `docs/modele-skill.md`, dans `jarvis/workspace/.claude/skills/mandat/`.
 
 ## Questions à trancher
 

@@ -1,5 +1,7 @@
 # Setup — AI OS (Local Edition)
 
+> Guide du socle AI OS, optionnel pour Jarvis. Il décrit des dossiers `.claude/` absents de ce dépôt. Pour les règles du projet, [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 This guide gets you from zero to a working AI OS in your editor. No server, no deployment. Everything runs on your computer.
 
 Total time: about 10 minutes, most of it installing the prerequisites once.

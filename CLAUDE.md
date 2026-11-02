@@ -2,6 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## À lire en premier
+
+`CONTRIBUTING.md` fait référence pour les branches, le rangement, les règles de conception et la sécurité des données. S'il contredit ce fichier, `docs/`, `.serena/` ou un ancien message, c'est lui qui s'applique. Signale toute contradiction à l'utilisateur.
+
+Le reste de ce fichier décrit le socle AI OS. Ses skills, agents, hooks et règles (`.claude/`) ne sont pas dans ce dépôt : ne pars pas du principe qu'ils existent. Le travail se fait dans `jarvis/` et `data/`.
+
 This is the **Local Edition** of the AI OS. It runs entirely on your machine through Claude Code in VS Code (or any terminal). There is no server, no webapp, no VPS, no always-on bot. You talk to it directly in the Claude Code chat, exactly like a normal Claude Code session, and it gives you skills, memory, and structured workflows on top.
 
 ## Language
@@ -80,6 +86,15 @@ What this means in practice:
 - Technical API references -> `docs/references/`
 - Runtime data -> `data/` at root or skill-specific `data/` directories
 
+## Données communes des features
+
+`data/schema/` définit le format partagé par Estimations, Mandats et Acquéreurs (propriétaire, bien, statut de saisie, état d'un champ). À lire avant d'écrire une spec, un skill ou une fiche.
+
+- Utilise ces noms de champs tels quels, sans variante. `data/schema/commun.schema.json` fait référence.
+- Un champ utile à une seule feature va dans `feature` et se décrit dans sa spec.
+- S'il manque un champ utile à plusieurs features, propose-le à l'utilisateur au lieu de l'inventer. Ne modifie pas le schéma sans son accord.
+- Aucune donnée réelle de client dans `data/`, exemples compris.
+
 ## Sous-projet `jarvis/` (assistant vocal)
 
 `jarvis/` vient du kit « Jarvis x Gradium » (dépôt d'origine
@@ -95,15 +110,20 @@ abandonné.
 - **Commandes** (depuis `jarvis/`) : `./start.sh` ou `start.bat` (crée
   `.venv`, installe, copie `.env.example`), ou `pip install -r requirements.txt`
   puis `python main.py` → http://127.0.0.1:8000. Pas de tests ni de linter.
+  Les skills des features sont dans `workspace/.claude/skills/` (modèle :
+  `docs/modele-skill.md`).
   Fonctionne sous Windows, Mac et Linux.
 - **Config** : `.env` chargé par python-dotenv **sans écraser** les variables
   déjà définies (compatible `sops exec-env`). Le processus Claude hérite de
   l'environnement : `ANTHROPIC_BASE_URL` et `ANTHROPIC_AUTH_TOKEN` (EUrouter)
   s'y règlent. `GRADIUM_BASE_URL` vaut par défaut le serveur européen.
 - **Sécurité** : `--permission-mode acceptEdits` (écriture libre dans
-  `workspace/` seulement). Tout le reste passe par `--permission-prompt-tool
-  stdio` : carte Autoriser / Refuser dans l'interface, refus automatique après
-  `JARVIS_PERMISSION_TIMEOUT`. `AUTO_ALLOWED_TOOLS` ne contient que `WebSearch`
+  `workspace/` seulement). L'utilisateur de la voix ne valide jamais d'action
+  technique : ce qui n'est pas permis est refusé sans question
+  (`JARVIS_ASK_PERMISSIONS=false`, `main.py`). Avant chaque outil, le hook
+  `workspace/.claude/hooks/rester_dans_le_projet.py` refuse tout accès hors du
+  dossier du projet, aux `.env` et à ses propres garde-fous, et autorise la
+  lecture dans le projet. `AUTO_ALLOWED_TOOLS` ne contient que `WebSearch`
   (WebFetch retiré : risque d'exfiltration après une injection de prompt).
   `--setting-sources project` et `--strict-mcp-config` : seuls
   `workspace/.claude/settings.json` et `mcp.json` comptent. Serveur sur

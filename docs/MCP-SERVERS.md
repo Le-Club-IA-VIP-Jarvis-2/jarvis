@@ -1,5 +1,7 @@
 # MCP Servers
 
+> Guide du socle AI OS, optionnel pour Jarvis. Il décrit des dossiers `.claude/` absents de ce dépôt. Pour les règles du projet, [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 Model Context Protocol (MCP) servers extend Claude Code with external service access. The AI OS works without any MCP servers — they're optional upgrades.
 
 ## How MCP Works

@@ -1,5 +1,7 @@
 # AI OS (Local Edition) — Architecture & Design
 
+> Guide du socle AI OS, optionnel pour Jarvis. Il décrit des dossiers `.claude/` absents de ce dépôt. Pour les règles du projet, [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
+
 > Give this document plus the project folder to any AI or human. They will understand the full system, why it is built this way, and how to extend it.
 
 ---

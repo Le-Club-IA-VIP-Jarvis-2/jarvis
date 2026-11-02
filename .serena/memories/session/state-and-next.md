@@ -1,3 +1,5 @@
+> **Note historique.** Ces notes peuvent être dépassées. `CONTRIBUTING.md` et le code font référence.
+
 # État au 2026-11-01 et suite
 
 ## Fait cette session
