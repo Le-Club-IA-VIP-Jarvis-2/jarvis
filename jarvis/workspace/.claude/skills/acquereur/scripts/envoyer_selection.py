@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Prépare le mail de sélection pour l'acquéreur, après l'accord de l'agent.
+"""Envoie (ou prépare) le mail de sélection pour l'acquéreur, après l'accord de l'agent.
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     python3 .claude/skills/acquereur/scripts/envoyer_selection.py acquereurs/2026-11-03-01.json --confirme
     ... --retirer 2            # sans le bien n° 2 de la carte
     ... --biens bien-04,bien-01  # exactement ces biens, pistes proches comprises
 
-Pour la démo, rien ne part sur internet : le mail est écrit en .eml (s'ouvre
-dans n'importe quelle messagerie) et en .html dans acquereurs/envois/. Un
-connecteur de messagerie (Composio, Gmail) pourra le reprendre plus tard.
+Par défaut (JARVIS_ENVOI=fichier), rien ne part : le mail est écrit en .eml et en
+.html dans acquereurs/envois/. Avec JARVIS_ENVOI=composio ou smtp, il part
+vraiment, mais toujours vers JARVIS_ENVOI_DESTINATAIRE_TEST, jamais vers
+l'acquéreur (voir envoi.py). Une copie .eml est gardée dans tous les cas.
 Sans --confirme, le script refuse : l'agent doit avoir dit oui à voix haute.
 """
 
@@ -23,10 +24,12 @@ from email.utils import format_datetime
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
-from carte import carte_html, mail_html, mail_texte, nom_contact  # noqa: E402
+import envoi  # noqa: E402
+from carte import mail_html, mail_texte, nom_contact  # noqa: E402
 from commun import (WORKSPACE, champ, echec, ecrire_json, lire_json, renseigne,  # noqa: E402
                     repondre, sortie_utf8, valeur)
-from rapprochement import charger_biens, classer, lire_criteres, rapprocher  # noqa: E402
+from rapprochement import charger_biens, classer, lire_criteres  # noqa: E402
+from rapprocher import dessiner  # noqa: E402
 
 EXPEDITEUR = "Agence de démonstration <agence@demo.invalid>"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -94,41 +97,52 @@ def main() -> None:
     msg["To"] = valeur(contact, "email")
     msg["Subject"] = f"Votre sélection de {n} bien{'s' if n > 1 else ''}"
     msg["Date"] = format_datetime(maintenant)
-    msg["X-Jarvis-Demo"] = "mail de demonstration, non envoye"
-    msg.set_content(mail_texte(fiche, retenus))
-    msg.add_alternative(mail_html(fiche, retenus), subtype="html")
+    corps_html, corps_texte = mail_html(fiche, retenus), mail_texte(fiche, retenus)
+    msg["X-Jarvis-Demo"] = "copie locale, donnees fictives"
+    msg.set_content(corps_texte)
+    msg.add_alternative(corps_html, subtype="html")
 
     envois = dossier / "envois"
     envois.mkdir(parents=True, exist_ok=True)
     base = envois / f"{chemin.stem}-{maintenant:%Y%m%d-%H%M%S}"
     base.with_suffix(".eml").write_bytes(bytes(msg))
-    base.with_suffix(".html").write_text(mail_html(fiche, retenus), "utf-8")
+    base.with_suffix(".html").write_text(corps_html, "utf-8")
+    resultat = envoi.envoyer(msg["Subject"], corps_html, corps_texte, valeur(contact, "email"))
 
     feature = fiche.setdefault("feature", {})
     historique = valeur(feature, "envois", []) or []
     historique.append({"date": maintenant.isoformat(timespec="minutes"),
                        "date_lisible": date_lisible(maintenant), "biens": refs,
-                       "destinataire": valeur(contact, "email"), "mode": "fichier_demo",
+                       "destinataire": resultat["destinataire"], "destinataire_prevu": valeur(contact, "email"),
+                       "mode": resultat["mode"], "envoye": resultat["envoye"], "detail": resultat["detail"],
                        "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix()})
     feature["envois"] = renseigne(historique)
     fiche["modifie_le"] = maintenant.date().isoformat()
     ecrire_json(chemin, fiche)
 
-    # La carte affiche maintenant « sélection préparée pour l'envoi ».
-    res = rapprocher(fiche, biens)
-    (dossier / "cartes").mkdir(exist_ok=True)
-    (dossier / "cartes" / f"{chemin.stem}.html").write_text(carte_html(fiche, res, chemin.name), "utf-8")
+    # La carte affiche maintenant l'état de l'envoi.
+    dessiner(fiche, chemin, workspace)
 
     # À l'oral, « monsieur Exemple » plutôt que « M. Exemple ».
     qui = nom_contact(fiche).replace("M. ", "monsieur ", 1).replace("Mme ", "madame ", 1)
     qui = "l'acquéreur" if qui == "Acquéreur sans nom" else qui
+    biens_txt = f"{n} bien{'s' if n > 1 else ''}"
+    if resultat["envoye"]:
+        oral = f"Le mail pour {qui} est parti vers l'adresse de test, avec {biens_txt}."
+    elif resultat["detail"] == "mode fichier":
+        oral = f"Le mail pour {qui} est prêt avec {biens_txt}. En démonstration, il est enregistré sans partir pour de vrai."
+    elif resultat["detail"].startswith("réglages manquants"):
+        oral = "L'envoi réel n'est pas encore réglé, le mail est enregistré. Le détail est à l'écran."
+    else:
+        oral = "L'envoi réel n'a pas marché, le mail est enregistré. Le détail est à l'écran."
     repondre({
         "success": True,
-        "resume_oral": (f"Le mail pour {qui} est prêt avec "
-                        f"{n} bien{'s' if n > 1 else ''}. En démonstration, il est enregistré sans partir pour de vrai."),
+        "resume_oral": oral,
+        "envoi": resultat,
         "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix(),
         "biens_envoyes": refs,
-        "destinataire": valeur(contact, "email"),
+        "destinataire": resultat["destinataire"],
+        "destinataire_prevu": valeur(contact, "email"),
     })
 
 

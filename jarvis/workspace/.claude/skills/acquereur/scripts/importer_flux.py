@@ -6,8 +6,8 @@ Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     python3 .claude/skills/acquereur/scripts/importer_flux.py --source export.zip
     python3 .claude/skills/acquereur/scripts/importer_flux.py --source https://.../Annonces.csv
 
-La source par défaut est la variable JARVIS_FLUX_ANNONCES, sinon le flux de
-démonstration (data/acquereurs/docs/exemples/flux/Annonces.csv). Brancher un vrai
+La source par défaut est la variable JARVIS_FLUX_ANNONCES, sinon le paquet de
+démonstration (data/acquereurs/docs/exemples/flux/). Brancher un vrai
 export d'agence revient à changer cette variable : rien d'autre ne change.
 
 Chaque annonce de vente devient une fiche au format commun dans
@@ -30,7 +30,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import dvf  # noqa: E402
 from commun import (DOSSIER_STOCK, FLUX_DEMO, WORKSPACE, aujourd_hui, echec, ecrire_json,  # noqa: E402
                     lire_json, repondre, sortie_utf8, valeur)
-from poliris import convertir, decouper, lire_source, nom_fichier  # noqa: E402
+from poliris import convertir, decouper, lire_paquet, nom_fichier  # noqa: E402
 
 META = "_import.json"
 
@@ -46,7 +46,7 @@ def dossier_stock(workspace: pathlib.Path) -> pathlib.Path:
 def importer(workspace: pathlib.Path, source: str) -> dict:
     """Lit le flux, remplace le stock, et renvoie le compte rendu de l'import."""
     debut = time.monotonic()
-    texte, encodage = lire_source(source)
+    texte, encodage, config, photos = lire_paquet(source)
     annonces = decouper(texte)
     jour = aujourd_hui()
     fiches, rejets, refs = {}, [], set()
@@ -67,19 +67,36 @@ def importer(workspace: pathlib.Path, source: str) -> dict:
     for ancien in stock.glob("*.json"):  # annule et remplace
         if ancien.stem not in fiches and not ancien.name.startswith("_"):
             ancien.unlink()
+    dossier_photos = stock / "photos"
     for nom, fiche in fiches.items():
+        # Les photos jointes au paquet sont copiées à côté du stock ; une URL est gardée telle quelle.
+        for photo in valeur(fiche["feature"], "photos", []) or []:
+            if photo in photos:
+                dossier_photos.mkdir(exist_ok=True)
+                (dossier_photos / photo).write_bytes(photos[photo].read_bytes())
         ecrire_json(stock / f"{nom}.json", fiche)
     versions = sorted({c[300] for c in annonces if len(c) > 300 and c[300]})
+    agences = sorted({c[0] for c in annonces if c and c[0]})
     meta = {
         "source": source, "encodage": encodage, "format": "Poliris",
-        "versions_format": versions, "importe_le": jour,
-        "source_modifiee": (pathlib.Path(source).stat().st_mtime
-                            if pathlib.Path(source).exists() else None),
+        "versions_format": versions, "version_config": config.get("Version"),
+        "identifiants_agence": agences, "photos_jointes": len(photos), "importe_le": jour,
+        "source_modifiee": date_source(source),
         "annonces_lues": len(annonces), "biens_importes": len(fiches), "rejets": rejets,
         "duree_s": round(time.monotonic() - debut, 2),
     }
     ecrire_json(stock / META, meta)
     return meta
+
+
+def date_source(source: str) -> float | None:
+    """Dernière modification d'un fichier ou d'un dossier source local (None pour une URL)."""
+    chemin = pathlib.Path(source)
+    if not chemin.exists():
+        return None
+    if chemin.is_dir():
+        return max((f.stat().st_mtime for f in chemin.iterdir() if f.is_file()), default=0.0)
+    return chemin.stat().st_mtime
 
 
 def stock_a_jour(workspace: pathlib.Path, source: str) -> bool:
@@ -90,8 +107,7 @@ def stock_a_jour(workspace: pathlib.Path, source: str) -> bool:
         return False
     if meta.get("source") != source:
         return False
-    chemin = pathlib.Path(source)
-    return not chemin.exists() or meta.get("source_modifiee") == chemin.stat().st_mtime
+    return date_source(source) is None or meta.get("source_modifiee") == date_source(source)
 
 
 def communes_du_stock(workspace: pathlib.Path) -> list[tuple[str, str]]:

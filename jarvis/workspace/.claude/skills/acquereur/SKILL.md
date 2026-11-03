@@ -10,7 +10,9 @@ The agent describes a buyer in one sentence (« Nouvel acheteur, il cherche un T
 
 You decide WHAT the buyer wants. The scripts decide WHICH properties match, always the same way: never pick, rank or reject properties yourself.
 
-The properties come from two places, both read by the script: the agency's stock, imported from its listing feed (Poliris format), and the mandates signed by the team, including today's. For each property the script also gives its price per square metre and the median of recent sales in the same town (public DVF data, read from a local cache).
+The properties come from two places, both read by the script: the agency's stock, imported from its listing feed (Poliris format), and the mandates signed by the team, including today's. The agency works on two sectors: the Haut-Rhin (Saint-Louis, the Swiss border, Mulhouse, Altkirch) and the north of Lyon (Caluire, Lyon 4e and 6e, Rillieux-la-Pape, Sathonay, Fontaines-sur-Saône).
+
+For each property the script also gives its price per square metre, the median of recent sales in the same town and its one-year trend (public DVF data, read from a local cache). There is no DVF in Alsace-Moselle: in the Haut-Rhin, the script gives instead the benchmark published by the notaires d'Alsace-Moselle (2024 sales), for the commune, the notaries' sector or the département. It is a benchmark, never a price of the quartier.
 
 Source of truth for the rules: `data/acquereurs/docs/spec.md` (a proposal awaiting validation by the agency's management). Common field names: `data/schema/README.md`. Use them exactly.
 
@@ -44,6 +46,7 @@ The agent hears silence while you work.
 3. **Run** `python3 .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json`.
 4. The JSON answer gives the final record path in `fiche`: use that path from now on in this conversation.
 5. **Speak** `resume_oral` exactly as given, without quotes and without commenting on it, then ask one question:
+   - if `resume_oral` already ends with « Plutôt côté Lyon ou côté Haut-Rhin ? », ask nothing else and wait for the answer, then add the sector (see Parsing rules) and run the matching again;
    - if something was found: « Je lui envoie la sélection ? », preceded by « Comment s'appelle-t-il ? » if `contact.nom` is missing;
    - if nothing was found: offer to widen one criterion, the budget or the area (« Je peux élargir le budget, tu veux ? »).
 
@@ -59,7 +62,7 @@ Send only when the agent answers yes to your question « Je lui envoie la sélec
 2. Run `python3 .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`.
    - « sans le deuxième » : add `--retirer 2` (numbers are the ranks shown on the card).
    - « ajoute la piste de Caluire » or an exact list : `--biens <ref>,<ref>`, using the `ref` values from the matching answer, near matches included.
-3. Speak `resume_oral` as given. It says honestly that, in the demo, the email is saved and not really sent.
+3. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
 
 ### After the selection
 
@@ -67,7 +70,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### The sector price
 
-« C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 600 euros le mètre carré, le secteur se vend autour de 3 500. »). If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
+« C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` and `tendance_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 800 euros le mètre carré, le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an. »). In the Haut-Rhin, `prix_secteur` holds the notaries' benchmark sentence (« Repère des notaires pour les appartements anciens de la commune de Mulhouse : autour de 1 200 euros le mètre carré en 2024, en baisse de 4 pour cent sur un an. »): say it as given, it already names its scale. Never call it the price of the quartier. If it is missing, say « En Alsace, les ventes ne sont pas publiées en données ouvertes, je n'ai pas de repère pour ce bien. » If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
 
 ### Updating the stock
 
@@ -95,8 +98,12 @@ Infer only what is certain, never invent a value, never drop a criterion silentl
 | « entre 200 et 250 000 » | `budget_eur` `{ "minimum": 200000, "maximum": 250000 }` |
 | « 250 » alone, in a budget | 250000, and confirm aloud: « Je note 250 000 euros. » |
 | « 60 mètres carrés minimum », « au moins 60 mètres » | `criteres.surface_habitable_m2` `{ "minimum": 60 }` |
-| « à Villeurbanne ou à Bron », « Lyon 3e » | `criteres.villes` `["Villeurbanne", "Bron"]`, `["Lyon 3e"]` |
-| « peu importe le secteur » | `criteres.villes` `{ "etat": "sans_objet" }` |
+| « à Mulhouse ou à Riedisheim », « Lyon 6e » | `criteres.villes` `["Mulhouse", "Riedisheim"]`, `["Lyon 6e"]` |
+| « côté Lyon », « secteur lyonnais », « côté Haut-Rhin », « en Alsace » | `secteurs` `["Lyon"]` or `["Haut-Rhin"]` (in `feature.criteres_complementaires`) |
+| « près de la frontière suisse », « près de Bâle » | `villes` `["Saint-Louis", "Huningue", "Village-Neuf", "Hégenheim", "Blotzheim"]` |
+| « un loft », « une villa », « un corps de ferme », « une maison de ville » | the type, plus `mots_cles` `["loft"]`, `["villa"]`, `["corps de ferme"]`, `["maison de ville"]` |
+| « terrain viabilisé », « non viabilisé » | `types_bien` `["terrain"]`, `mots_cles` `["viabilisé"]` or `["non viabilisé"]` |
+| « peu importe le secteur », « les deux » | `criteres.villes` `{ "etat": "sans_objet" }`, no `secteurs` |
 | « avec balcon », « terrasse », « jardin », « un extérieur » | `exterieur` `["balcon"]`, `["terrasse"]`, `["jardin"]`, `["exterieur"]`. A balcony request also accepts a terrace or a loggia |
 | « parking », « place de parking » | `parking` `true` |
 | « garage », « box » | `parking` `["garage"]` |
@@ -108,7 +115,7 @@ Infer only what is certain, never invent a value, never drop a criterion silentl
 | « quartier Monplaisir » | `proximite` `["Monplaisir"]` |
 | anything else: « piscine », « vue dégagée », « cheminée », « calme » | `mots_cles` `["piscine"]` |
 
-Keys from `exterieur` down to `mots_cles` go in `feature.criteres_complementaires`, not in `criteres`: the common format does not have them yet.
+`secteurs` and the keys from `exterieur` down to `mots_cles` go in `feature.criteres_complementaires`, not in `criteres`: the common format does not have them yet.
 
 **Required or wished.** Every criterion is required by default (« un T3 avec balcon » : the balcony is required). When the agent softens it (« si possible », « idéalement », « de préférence », « ce serait un plus »), add its key to `feature.criteres_souhaites`, for example `["parking"]` or `["villes"]`. Ask only if the agent hesitates.
 

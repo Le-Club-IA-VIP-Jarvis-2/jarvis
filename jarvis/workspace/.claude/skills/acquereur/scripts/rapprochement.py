@@ -38,7 +38,9 @@ TYPES_BIEN = {"appartement", "maison", "terrain", "local_commercial", "immeuble"
 CRITERES_COMMUNS = {"types_bien", "villes", "surface_habitable_m2", "pieces", "chambres", "budget_eur"}
 CRITERES_COMPLEMENTAIRES = {"exterieur", "parking", "ascenseur", "cave", "etage_minimum",
                             "dpe_maximum", "etats_general", "proximite", "mots_cles",
-                            "surface_terrain_m2"}
+                            "surface_terrain_m2", "secteurs"}
+# Les deux secteurs de l'agence de démonstration, repérés par le département du bien.
+SECTEURS = {"68": "Haut-Rhin", "69": "Lyon"}
 DPE = "ABCDEFG"
 
 # Ce qu'un mot de l'agent peut désigner dans la fiche d'un bien.
@@ -122,7 +124,7 @@ def texte_du_bien(fiche: dict) -> str:
         if isinstance(annexe, dict) and annexe.get("present"):
             morceaux.append(annexe.get("detail") or "")
     for cle in ("secteur", "services_proximite", "points_positifs", "commentaire",
-                "autres_equipements", "autres_annexes", "quartier"):
+                "autres_equipements", "autres_annexes", "quartier", "sous_type_bien"):
         v = valeur(f, cle)
         morceaux += v if isinstance(v, list) else [v or ""]
     return normaliser(" ".join(str(m) for m in morceaux))
@@ -133,9 +135,17 @@ def contient(texte_normalise: str, terme: str) -> bool:
     t = normaliser(terme)
     cle = t[:-1] if len(t) > 3 and t.endswith("s") else t
     for variante in SYNONYMES.get(cle, {cle}):
-        if re.search(rf"\b{re.escape(variante)}s?\b", texte_normalise):
+        # « non viabilisé », « sans jardin », « pas de garage », « rez-de-jardin », « en cours » ne comptent pas.
+        if re.search(rf"(?<!non )(?<!sans )(?<!pas de )(?<!rez de )(?<!en )\b{re.escape(variante)}s?\b",
+                     texte_normalise):
             return True
     return False
+
+
+def secteur(fiche: dict) -> str:
+    """« Haut-Rhin » ou « Lyon », d'après le code postal du bien."""
+    cp = valeur(fiche.get("bien"), "code_postal", "") or ""
+    return SECTEURS.get(cp[:2], cp[:2])
 
 
 def arrondissement(code_postal: str | None) -> str:
@@ -418,6 +428,8 @@ def evaluer(fiche: dict, crit: dict) -> dict[str, tuple[str, str]]:
                 v[cle] = ("a_verifier", "État à vérifier")
             else:
                 v[cle] = ("ok", libelle[etat]) if etat in demande else ("proche", libelle[etat])
+        elif cle == "secteurs":
+            v[cle] = ("ok", "") if secteur(fiche) in demande else ("ecarte", "")
         elif cle in ("proximite", "mots_cles"):
             texte = texte if texte is not None else texte_du_bien(fiche)
             manquants = [t for t in demande if not contient(texte, t)]
@@ -493,6 +505,8 @@ def classer(fiche: dict, crit: dict, souhaites: set[str], cache_dvf: dict | None
         "ecarts": ecarts + [f"Souhait non rempli : {m[0].lower() + m[1:]}" for m in manques],
         "score": score,
         "origine": origine(fiche),
+        "secteur_agence": secteur(fiche),
+        "photo": (valeur(fiche.get("feature"), "photos", []) or [None])[0],
         "dvf": dvf.comparer(fiche, cache_dvf) if cache_dvf is not None else None,
     }
 
@@ -505,7 +519,9 @@ def rapprocher(fiche_acquereur: dict, biens: list[dict], cache_dvf: dict | None 
     """
     crit, souhaites, avert = lire_criteres(fiche_acquereur)
     resultats = [r for r in (classer(f, crit, souhaites, cache_dvf) for f in biens) if r]
-    resultats.sort(key=lambda r: (-r["score"], r["prix_eur"]))
+    # À égalité, le bien le plus proche du budget d'abord : c'est ce qu'un agent présente en premier.
+    _, budget = _fourchette(crit.get("budget_eur"))
+    resultats.sort(key=lambda r: (-r["score"], abs(budget - r["prix_eur"]) if budget else r["prix_eur"]))
     corr = [r for r in resultats if r["categorie"] == "correspond"][:MAX_CORRESPONDANTS]
     proches = [r for r in resultats if r["categorie"] == "proche"][:MAX_PROCHES]
     for i, r in enumerate(corr, 1):
@@ -573,6 +589,8 @@ def resume_criteres(fiche_acquereur: dict) -> list[dict]:
         ajoute("proximite", "Proche " + ", ".join(crit["proximite"]))
     if "mots_cles" in crit:
         ajoute("mots_cles", ", ".join(crit["mots_cles"]).capitalize())
+    if "secteurs" in crit:
+        ajoute("secteurs", "Côté " + " ou ".join(crit["secteurs"]))
     return etiquettes
 
 
@@ -584,10 +602,41 @@ def arrondi_oral(montant: int) -> str:
 def phrase_secteur(r: dict) -> str:
     """« Il est à 3 600 euros le mètre carré, et le secteur se vend autour de 3 400. »"""
     d = r.get("dvf")
+    if d and d.get("repere"):
+        return phrase_repere(d)
     if not d or "mediane_m2" not in d:
         return ""
-    return (f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré, et le secteur "
-            f"se vend autour de {arrondi_oral(d['mediane_m2'])}.")
+    texte = (f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré, et le secteur "
+             f"se vend autour de {arrondi_oral(d['mediane_m2'])}")
+    return texte + tendance_orale(d.get("tendance") or {}) + "."
+
+
+def phrase_repere(d: dict) -> str:
+    """Haut-Rhin : « Repère des notaires pour les appartements anciens de la commune de Mulhouse… »."""
+    from reperes import texte_evolution
+    r = d["repere"]
+    prix = f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré." if d.get("prix_m2") else ""
+    if r["mesure"] == "prix_m2":
+        valeur_orale = f"autour de {arrondi_oral(r['valeur'])} euros le mètre carré"
+    else:
+        montant = f"{int(round(r['valeur'], -3)):,}".replace(",", " ")
+        valeur_orale = f"prix de vente médian autour de {montant} euros"
+    # « du Haut-Rhin », « de la commune de Mulhouse », « du secteur de Saint-Louis »
+    perimetre = r["perimetre"]
+    article = "du" if perimetre == "Haut-Rhin" or perimetre.startswith("secteur") else "de la"
+    evolution = texte_evolution(r.get("evolution_pct"), oral=True)
+    return (f"{prix} Repère des notaires pour les {r['libelle']} {article} {perimetre} : {valeur_orale} "
+            f"en 2024{', ' + evolution if evolution else ''}.")
+
+
+def tendance_orale(t: dict) -> str:
+    """« , en hausse de 4 pour cent sur un an » ; rien si les ventes récentes sont trop peu nombreuses."""
+    if "evolution_pct" not in t:
+        return ""
+    e = t["evolution_pct"]
+    if abs(e) < 1:
+        return ", stable sur un an"
+    return f", en {'hausse' if e > 0 else 'baisse'} de {round(abs(e))} pour cent sur un an"
 
 
 def resume_oral(res: dict) -> str:
@@ -600,6 +649,16 @@ def resume_oral(res: dict) -> str:
             txt += ", un peu au-dessus du budget"
         return txt
 
+    sans_secteur = not ({"villes", "secteurs"} & set(res["criteres"]))
+    repartition = {}
+    for r in corr:
+        repartition[r["secteur_agence"]] = repartition.get(r["secteur_agence"], 0) + 1
+    if corr and sans_secteur and len(repartition) > 1:
+        # Pas de secteur donné : on cherche partout et on le dit, puis Jarvis demande lequel.
+        detail = " et ".join(f"{n} côté {s}" for s, n in sorted(repartition.items(), key=lambda x: -x[1]))
+        return (f"J'ai cherché sur nos deux secteurs : {len(corr)} biens correspondent, {detail}. "
+                f"Le premier est {description(corr[0])}.{phrase_secteur(corr[0])} "
+                f"La sélection est à l'écran. Plutôt côté Lyon ou côté Haut-Rhin ?")
     if corr:
         n = len(corr)
         debut = "J'ai trouvé un bien qui correspond" if n == 1 else f"J'ai trouvé {n} biens qui correspondent"

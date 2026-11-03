@@ -4,12 +4,16 @@ Poliris est le format CSV que les logiciels d'agence utilisent pour diffuser leu
 annonces vers les portails. Référence : « Spécifications Techniques d'Exportation »,
 version 4.09 du 31 mai 2021 (voir data/acquereurs/docs/spec.md, section Sources).
 
-- Fichier Annonces.csv, une annonce par ligne, champs entre guillemets séparés
+- Le paquet envoyé aux portails contient Annonces.csv, Config.txt, Photos.cfg et
+  les photos (spécification, « Fichiers à fournir »).
+- Annonces.csv : une annonce par ligne (CRLF), champs entre guillemets séparés
   par !# , repérés par leur RANG (le rang n'est pas écrit dans le fichier).
-- 329 rangs en 4.09, 333 ou 334 dans les versions récentes : on lit par rang et
-  les colonnes en plus ou en moins sont tolérées.
+- 329 rangs en 4.09, 334 dans la version 4.11 : on lit par rang et les colonnes
+  en plus ou en moins sont tolérées. Les rangs non lus (latitude, longitude...)
+  restent dans le flux sans servir ici.
 - Encodage non imposé : UTF-8 ou Windows-1252, détecté à la lecture.
-- La source peut être Annonces.csv, l'archive .zip envoyée aux portails, ou une URL.
+- La source peut être un dossier (le paquet décompressé), Annonces.csv seul,
+  l'archive .zip envoyée aux portails, ou une URL vers l'un d'eux.
 
 La conversion n'invente rien : un champ vide dans le flux reste absent de la fiche.
 """
@@ -35,16 +39,20 @@ R = {
     "nb_parkings": 43, "nb_boxes": 44, "terrasse": 48, "calme": 63, "climatisation": 64,
     "piscine": 65, "cheminee": 68, "vue_degagee": 78, "cp_reel": 108, "ville_reelle": 109,
     "numero_mandat": 112, "date_mandat": 113, "recent": 162, "travaux": 163,
-    "id_technique": 175, "dpe": 177, "parquet": 191, "transport_station": 194,
-    "charges_annuelles": 260, "version": 301, "sf_terrasse": 329,
+    "photo1": 85, "titre_photo1": 94,
+    "id_technique": 175, "dpe": 177, "sous_type": 181, "parquet": 191, "transport_station": 194,
+    "constructible": 223, "viabilise": 250, "copropriete": 258, "charges_annuelles": 260,
+    "version": 301, "sf_terrasse": 329,
 }
-NB_RANGS = 329
 VENTES = {"vente", "vente de prestige"}
 TYPES = {
     "appartement": "appartement", "maison/villa": "maison", "maison avec terrain": "maison",
     "chateau": "maison", "hotel particulier": "maison", "terrain": "terrain",
+    "villa": "maison", "maison d'architecte": "maison", "ferme": "maison", "propriete": "maison",
+    "studio": "appartement", "duplex": "appartement", "loft": "appartement",
+    "loft/atelier/surface": "appartement", "lo/atelier/surface": "appartement",  # loft habitable
     "boutique": "local_commercial", "local": "local_commercial", "bureaux": "local_commercial",
-    "lo/atelier/surface": "local_commercial", "immeuble": "immeuble", "batiment": "immeuble",
+    "immeuble": "immeuble", "batiment": "immeuble",
 }
 TYPES_NORMALISES = {normaliser(k): v for k, v in TYPES.items()}  # « Maison/villa » -> « maison villa »
 EQUIPEMENTS = {"piscine": "piscine", "calme": "calme", "vue_degagee": "vue dégagée",
@@ -53,6 +61,30 @@ TAILLE_MAX = 50 * 1024 * 1024
 
 
 # ------------------------------------------------------------------ lecture
+
+def lire_paquet(source: str) -> tuple[str, str, dict, dict]:
+    """Le paquet Poliris : (texte d'Annonces.csv, encodage, Config.txt, photos {nom: octets})."""
+    config, photos = {}, {}
+    chemin = pathlib.Path(source)
+    if not re.match(r"^https?://", source) and chemin.is_dir():
+        fichiers = {f.name: f for f in chemin.iterdir() if f.is_file()}
+        annonces = next((f for n, f in fichiers.items() if n.lower() == "annonces.csv"), None)
+        if not annonces:
+            raise ValueError("Annonces.csv absent du dossier")
+        texte, encodage = lire_source(str(annonces))
+        for nom, f in fichiers.items():
+            if nom.lower() == "config.txt":
+                config = _config(f.read_text("utf-8", errors="replace"))
+            elif re.search(r"\.(jpe?g|png|gif|bmp)$", nom, re.IGNORECASE):
+                photos[nom] = f
+        return texte, encodage, config, photos
+    texte, encodage = lire_source(source)
+    return texte, encodage, config, photos
+
+
+def _config(texte: str) -> dict:
+    return dict(l.split("=", 1) for l in texte.splitlines() if "=" in l)
+
 
 def lire_source(source: str) -> tuple[str, str]:
     """Le texte d'Annonces.csv depuis un fichier, une archive .zip ou une URL.
@@ -128,8 +160,9 @@ def _date(texte: str) -> str | None:
 def _locution(texte: str, mots: tuple[str, ...]) -> str | None:
     """La locution du descriptif autour d'un mot : « jardin arboré », « box en sous-sol »."""
     for mot in mots:
-        m = re.search(rf"\b((?:place de |grand |petite? |beau |belle )?{mot}s?\b[^.,;!?<]{{0,30}})",
-                      texte, re.IGNORECASE)
+        # « rez-de-jardin » n'est pas un jardin, « en cours » n'est pas une cour.
+        m = re.search(rf"(?<!rez-de-)(?<!en )(?<!au )\b((?:place de |grand |petite? |beau |belle )?{mot}s?\b"
+                      rf"[^.,;!?<]{{0,30}})", texte, re.IGNORECASE)
         if m:
             return " ".join(m.group(1).split()).rstrip(" -").lower()
     return None
@@ -230,10 +263,21 @@ def convertir(champs: list[str], importe_le: str) -> tuple[dict | None, str]:
     if _champ(champs, "descriptif"):
         f["commentaire"] = renseigne(_champ(champs, "descriptif").replace("<BR>", " "))
     equipements = [lib for nom, lib in EQUIPEMENTS.items() if _oui_non(_champ(champs, nom))]
+    if type_bien == "terrain":
+        if _oui_non(_champ(champs, "constructible")) is not None:
+            equipements.append("constructible" if _oui_non(_champ(champs, "constructible")) else "non constructible")
+        if _oui_non(_champ(champs, "viabilise")) is not None:
+            equipements.append("viabilisé" if _oui_non(_champ(champs, "viabilise")) else "non viabilisé")
     if equipements:
         f["autres_equipements"] = renseigne(equipements)
     if _champ(champs, "numero_mandat"):
         f["numero_mandat"] = renseigne(_champ(champs, "numero_mandat"))
+    if _champ(champs, "sous_type"):
+        f["sous_type_bien"] = renseigne(_champ(champs, "sous_type"))
+    if _champ(champs, "id_agence"):
+        f["identifiant_agence"] = renseigne(_champ(champs, "id_agence"))
+    if _champ(champs, "photo1"):
+        f["photos"] = renseigne([_champ(champs, "photo1")])
 
     fiche = {"version_schema": 1, "type_fiche": "mandat", "statut_saisie": "a_completer",
              "cree_le": _date(_champ(champs, "date_mandat")) or importe_le, "modifie_le": importe_le,

@@ -25,11 +25,11 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import dvf  # noqa: E402
-from carte import carte_html  # noqa: E402
+from carte import carte_html, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
                     renseigne, repondre, sortie_utf8)
-from rapprochement import charger_biens, rapprocher, resume_oral  # noqa: E402
+from rapprochement import charger_biens, phrase_repere, rapprocher, resume_oral, tendance_orale  # noqa: E402
 
 NOM_DEFINITIF = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 
@@ -51,6 +51,34 @@ def nom_libre(dossier: pathlib.Path) -> pathlib.Path:
 def manquants(fiche: dict) -> list[str]:
     """Les champs obligatoires jamais abordés. Un champ « inconnu » ne bloque pas."""
     return [f"{bloc}.{cle}" for bloc, cle in OBLIGATOIRES if champ(fiche.get(bloc), cle)[0] == "absent"]
+
+
+def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: list | None = None):
+    """Rapproche, enregistre la sélection, puis écrit la carte. Renvoie (res, carte)."""
+    dossier = workspace / "acquereurs"
+    biens, avert_biens = charger_biens(workspace)
+    res = rapprocher(fiche, biens, dvf.lire_cache(workspace))
+    res["avertissements"] = (avert or []) + avert_biens + res["avertissements"]
+    manquants_dvf = sorted({r["dvf"]["manquant"] for r in res["correspondants"] + res["proches"]
+                            if r["dvf"] and "manquant" in r["dvf"]})
+    for r in res["correspondants"] + res["proches"]:
+        if r["dvf"] and "manquant" in r["dvf"]:
+            r["dvf"] = {"en_cours": True}
+    dvf.lancer_en_arriere_plan(workspace, manquants_dvf)
+
+    fiche.setdefault("feature", {})["selection"] = renseigne({
+        "date": aujourd_hui(),
+        "correspondants": [r["ref"] for r in res["correspondants"]],
+        "proches": [r["ref"] for r in res["proches"]],
+    })
+    ecrire_json(chemin, fiche)
+
+    for r in res["correspondants"] + res["proches"]:
+        r["photo_data"] = photo_en_ligne(workspace, r.get("photo"))
+    carte = dossier / "cartes" / f"{chemin.stem}.html"
+    carte.parent.mkdir(parents=True, exist_ok=True)
+    carte.write_text(carte_html(fiche, res, chemin.name), "utf-8")
+    return res, carte
 
 
 def main() -> None:
@@ -99,39 +127,28 @@ def main() -> None:
         except (OSError, ValueError) as exc:
             avert.append(f"Flux d'annonces illisible, stock précédent utilisé : {exc}")
 
-    biens, avert_biens = charger_biens(workspace)
-    res = rapprocher(fiche, biens, dvf.lire_cache(workspace))
-    res["avertissements"] = avert + avert_biens + res["avertissements"]
-    manquants_dvf = sorted({r["dvf"]["manquant"] for r in res["correspondants"] + res["proches"]
-                            if r["dvf"] and "manquant" in r["dvf"]})
-    for r in res["correspondants"] + res["proches"]:
-        if r["dvf"] and "manquant" in r["dvf"]:
-            r["dvf"] = {"en_cours": True}
-    dvf.lancer_en_arriere_plan(workspace, manquants_dvf)
-
-    fiche.setdefault("feature", {})["selection"] = renseigne({
-        "date": aujourd_hui(),
-        "correspondants": [r["ref"] for r in res["correspondants"]],
-        "proches": [r["ref"] for r in res["proches"]],
-    })
-    ecrire_json(chemin, fiche)
-
-    carte = dossier / "cartes" / f"{chemin.stem}.html"
-    carte.parent.mkdir(parents=True, exist_ok=True)
-    carte.write_text(carte_html(fiche, res, chemin.name), "utf-8")
+    res, carte = dessiner(fiche, chemin, workspace, avert)
 
     def compact(r):
-        c = {k: r[k] for k in ("rang", "ref", "origine", "titre_oral", "prix", "alertes", "ecarts")}
-        if r["dvf"] and "mediane_m2" in r["dvf"]:
-            d = r["dvf"]
+        c = {k: r[k] for k in ("rang", "ref", "origine", "secteur_agence", "titre_oral", "prix", "alertes", "ecarts")}
+        d = r["dvf"] or {}
+        if "mediane_m2" in d:
+            t = d.get("tendance") or {}
             c["prix_secteur"] = (f"{d['prix_m2']} euros le m2, secteur {d['mediane_m2']} euros le m2 "
                                  f"(médiane DVF de {d['ventes']} ventes {d['de_comparables']}, {d['zone']}, {d['periode']})")
+            c["tendance_secteur"] = (f"{tendance_orale(t).lstrip(', ')} ({t['de']}, ventes de {t['periode']})"
+                                     if "evolution_pct" in t else "pas assez de ventes récentes pour une tendance")
+        elif d.get("sans_dvf"):
+            # Pas de DVF en Alsace-Moselle : la phrase du repère des notaires, prête à être dite.
+            c["prix_secteur"] = (phrase_repere(d).strip() if d.get("repere") else
+                                 "prix du secteur indisponible : pas de ventes publiques en Alsace-Moselle")
         return c
 
     repondre({
         "success": True,
         "fiche": chemin.relative_to(workspace).as_posix(),
         "carte": carte.relative_to(workspace).as_posix(),
+        "secteurs_trouves": sorted({r["secteur_agence"] for r in res["correspondants"]}),
         "resume_oral": resume_oral(res),
         "correspondants": [compact(r) for r in res["correspondants"]],
         "proches": [compact(r) for r in res["proches"]],
