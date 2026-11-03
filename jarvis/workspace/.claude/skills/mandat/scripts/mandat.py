@@ -17,6 +17,7 @@ import datetime
 import json
 import logging
 import os
+import sys
 import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO
@@ -487,3 +488,169 @@ def ecrire_pdf(html: str, cible: Path) -> None:
     if resultat.err:
         raise RuntimeError("Le PDF n'a pas pu être produit.")
     ecrire_atomique(cible, tampon.getvalue())
+
+
+# --- Chemins et réglages ------------------------------------------------------
+#
+# Deux racines bien séparées : la configuration (reglages.json,
+# obligatoires.json) se trouve toujours dans le dépôt, jamais dans le
+# workspace. Le workspace (où vivent les fiches, les brouillons, les PDF et
+# le registre) vaut `MANDAT_WORKSPACE` pendant les tests, sinon le vrai
+# dossier `jarvis/workspace/` du dépôt. `charger_reglages` ne transforme pas
+# les chemins qu'il lit : c'est au point d'usage (`apercu`) de les résoudre.
+
+
+def racine_depot() -> Path:
+    """Racine du dépôt, calculée depuis l'emplacement de ce script."""
+    return Path(__file__).resolve().parents[6]
+
+
+def dossier_workspace() -> Path:
+    """Dossier des fiches, brouillons, PDF et registre.
+
+    Vaut `MANDAT_WORKSPACE` si la variable d'environnement est définie et
+    non vide (réservé aux tests), sinon `jarvis/workspace/` dans le dépôt.
+    """
+    variable = os.environ.get("MANDAT_WORKSPACE", "")
+    if variable:
+        return Path(variable)
+    return Path(__file__).resolve().parents[4]
+
+
+def _dossier_config() -> Path:
+    """Dossier de configuration (reglages.json, obligatoires.json), dans le dépôt."""
+    return racine_depot() / "data" / "mandats" / "docs"
+
+
+def charger_reglages() -> dict:
+    """Charge `reglages.json` tel quel, sans résoudre les chemins qu'il contient."""
+    return charger_json(_dossier_config() / "reglages.json")
+
+
+def _chemin_reglage(valeur: str) -> Path:
+    """Résout un chemin de `reglages.json` (modele, agence) contre la racine du dépôt.
+
+    Un chemin déjà absolu est utilisé tel quel : les tests y passent le
+    modèle et l'agence de test, hors du dépôt.
+    """
+    chemin = Path(valeur)
+    return chemin if chemin.is_absolute() else racine_depot() / chemin
+
+
+# --- Interface en ligne de commande -------------------------------------------
+#
+# `main` ne lève jamais d'exception : toute erreur attendue ou non est
+# traduite en un message court, en français, dans le JSON de sortie. La
+# sortie standard ne contient jamais que cette seule ligne de JSON, jamais
+# de trace Python (contrainte globale du projet).
+
+
+class ErreurMandat(Exception):
+    """Refus attendu (fiche hors cadre, extension invalide, etc.), message court en français."""
+
+
+def fiche_autorisee(arg: str, workspace: Path) -> Path:
+    """Résout `arg` en chemin de fiche, et refuse tout ce qui sort du cadre.
+
+    `arg` est résolu contre le dossier courant (comme le ferait un shell),
+    en suivant les liens symboliques. Le résultat doit se trouver
+    strictement dans `workspace/mandats/`, avoir l'extension `.json`, et
+    exister. Ne charge jamais le contenu du fichier.
+    """
+    brut = Path(arg)
+    chemin = (brut if brut.is_absolute() else Path.cwd() / brut).resolve()
+    dossier_mandats = (workspace / "mandats").resolve()
+
+    try:
+        a_l_interieur = chemin.relative_to(dossier_mandats) != Path(".")
+    except ValueError:
+        a_l_interieur = False
+    if not a_l_interieur:
+        raise ErreurMandat("Fiche refusée : elle doit se trouver dans mandats/.")
+
+    if chemin.suffix != ".json":
+        raise ErreurMandat("Fiche refusée : l'extension doit être .json.")
+
+    if not chemin.is_file():
+        raise ErreurMandat(f"Fiche introuvable : {chemin.name}.")
+
+    return chemin
+
+
+def apercu(fiche_path: Path, reglages: dict) -> dict:
+    """Contrôle une fiche, calcule les montants et rend le brouillon HTML.
+
+    N'écrit jamais la fiche elle-même : seul le brouillon
+    `<stem>-brouillon.html`, à côté d'elle, est produit. Renvoie
+    {"ok", "manquants", "inconnus", "honoraires_ttc_eur", "net_vendeur_eur",
+    "ecart_estimation_pct", "alertes"}.
+    """
+    fiche = charger_json(fiche_path)
+    if fiche.get("type_fiche") != "mandat":
+        raise ErreurMandat("Fiche refusée : ce n'est pas un mandat.")
+
+    regles = charger_json(_dossier_config() / "obligatoires.json")
+    manquants, inconnus = controler(fiche, regles)
+    montants = calculer(fiche, reglages)
+
+    agence = charger_json(_chemin_reglage(reglages["agence"]))
+    html = rendre_html(
+        contexte(fiche, agence, True, montants), _chemin_reglage(reglages["modele"])
+    )
+    cible_brouillon = fiche_path.parent / f"{fiche_path.stem}-brouillon.html"
+    ecrire_atomique(cible_brouillon, html.encode("utf-8"))
+
+    return {
+        "ok": True,
+        "manquants": manquants,
+        "inconnus": inconnus,
+        "honoraires_ttc_eur": montants["honoraires_ttc_eur"],
+        "net_vendeur_eur": montants["net_vendeur_eur"],
+        "ecart_estimation_pct": montants["ecart_estimation_pct"],
+        "alertes": montants["alertes"],
+    }
+
+
+def main(argv: list[str], reglages: dict | None = None) -> int:
+    """Point d'entrée de la ligne de commande : `<apercu|valider> mandats/<fichier>.json`.
+
+    Imprime exactement une ligne de JSON sur la sortie standard, et renvoie
+    0 si `ok` vaut vrai, sinon 1. N'écrit jamais `argparse` : on veut
+    maîtriser nous-mêmes la sortie (jamais de trace sur stderr).
+    """
+    try:
+        if reglages is None:
+            reglages = charger_reglages()
+
+        if len(argv) != 2 or argv[0] not in {"apercu"}:
+            raise ErreurMandat("Usage : mandat.py <apercu|valider> mandats/<fichier>.json")
+
+        commande, arg_fiche = argv
+        chemin_fiche = fiche_autorisee(arg_fiche, dossier_workspace())
+
+        if commande == "apercu":
+            resultat = apercu(chemin_fiche, reglages)
+    except ErreurMandat as erreur:
+        resultat = {"ok": False, "erreur": str(erreur)}
+    except json.JSONDecodeError:
+        resultat = {"ok": False, "erreur": "Fiche illisible : le JSON est invalide."}
+    except jinja2.TemplateNotFound:
+        resultat = {"ok": False, "erreur": f"Modèle introuvable : {reglages['modele']}"}
+    except FileNotFoundError as erreur:
+        nom = Path(erreur.filename).name if erreur.filename else str(erreur)
+        resultat = {"ok": False, "erreur": f"Fichier introuvable : {nom}"}
+    except ValueError as erreur:
+        resultat = {"ok": False, "erreur": str(erreur)}
+    except Exception as erreur:
+        resultat = {"ok": False, "erreur": f"Erreur inattendue ({type(erreur).__name__})."}
+
+    print(json.dumps(resultat, ensure_ascii=False))
+    return 0 if resultat["ok"] else 1
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if hasattr(sys.stderr, "reconfigure"):
+        sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+    sys.exit(main(sys.argv[1:]))
