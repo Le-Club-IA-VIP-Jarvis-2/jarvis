@@ -76,10 +76,14 @@ def test_fiche_dans_un_sous_dossier_est_refusee(mandat, espace, capsys):
     assert aucun_ecrit(espace / "mandats")
 
 
-# --- 2. reprise après plantage : seulement sur la dernière ligne -----------------
+# --- 2. reprise après plantage : seulement pour un contenu identique -------------
 
 
-def test_reprise_seulement_si_la_ligne_est_la_derniere_du_registre(mandat, espace):
+def test_reprise_d_une_ligne_ancienne_si_le_contenu_est_identique(mandat, espace):
+    """Avec l'empreinte, la reprise n'a plus besoin d'être la dernière ligne :
+    une fiche au contenu identique est le même mandat, elle garde son numéro
+    et son PDF existant n'est pas réécrit.
+    """
     fiche_a = copier_fiche(espace, "complet-appartement", "a")
     assert mandat.valider(fiche_a, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
     pdf_1 = espace / "mandats" / "mandat-0001.pdf"
@@ -93,11 +97,11 @@ def test_reprise_seulement_si_la_ligne_est_la_derniere_du_registre(mandat, espac
     assert mandat.valider(fiche_b, REGLAGES_TEST) == {"ok": True, "numero_mandat": 2}
 
     nouvelle_a = copier_fiche(espace, "complet-appartement", "a")
-    assert mandat.valider(nouvelle_a, REGLAGES_TEST) == {"ok": True, "numero_mandat": 3}
+    assert mandat.valider(nouvelle_a, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
 
     assert pdf_1.read_bytes() == contenu_pdf_1
     lignes = mandat.lire_registre(espace / "mandats" / "registre.csv")
-    assert [ligne["numero_mandat"] for ligne in lignes] == ["1", "2", "3"]
+    assert [ligne["numero_mandat"] for ligne in lignes] == ["1", "2"]
 
 
 # --- 3. fiche déjà numérotée : le registre doit la connaître ----------------------

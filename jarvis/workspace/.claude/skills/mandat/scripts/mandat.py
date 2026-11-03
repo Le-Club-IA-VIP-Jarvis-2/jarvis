@@ -19,6 +19,7 @@ validations simultanées n'est pas traitée.
 import copy
 import csv
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -706,22 +707,34 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
 # --- Registre et validation (commande `valider`) ----------------------------
 #
 # Le registre (`registre.csv`, à côté des fiches) attribue un numéro à
-# chaque mandat validé. Il suit trois cas, dans cet ordre : une fiche déjà
-# numérotée (numéro entier >= 1, connu du registre pour ce nom de fiche)
-# renvoie son numéro sans rien écrire (hormis le PDF, s'il manque) ; si la
-# dernière ligne du registre désigne cette fiche et qu'aucune autre fiche
-# du dossier ne porte ce numéro (plantage entre l'écriture du registre et
-# celle de la fiche), ce numéro est repris sans nouvelle ligne ; sinon le
-# numéro vaut max(registre) + 1. L'écriture sur
-# le disque se fait dans cet ordre : le PDF, puis le registre, puis la
-# fiche, pour qu'un plantage en cours de route laisse toujours une fiche
-# non numérotée tant que le registre ne la connaît pas.
+# chaque mandat validé, avec l'empreinte (SHA-256) de la fiche telle
+# qu'elle était juste avant sa numérotation. Il suit trois cas, dans cet
+# ordre : une fiche déjà numérotée (numéro entier >= 1, connu du registre
+# pour ce nom de fiche) renvoie son numéro sans rien écrire (hormis le PDF,
+# s'il manque) ; si une ligne du registre désigne cette fiche et qu'aucune
+# autre fiche du dossier ne porte ce numéro, la fiche doit avoir la même
+# empreinte (plantage entre l'écriture du registre et celle de la fiche) :
+# ce numéro est alors repris sans nouvelle ligne, sinon la fiche a été
+# réécrite après sa validation et elle est refusée ; enfin le numéro vaut
+# max(registre) + 1. L'écriture sur le disque se fait dans cet ordre : le
+# PDF, puis le registre, puis la fiche, pour qu'un plantage en cours de
+# route laisse toujours une fiche non numérotée tant que le registre ne la
+# connaît pas.
 
-_COLONNES_REGISTRE = ["numero_mandat", "valide_le", "fiche", "pdf"]
+_COLONNES_REGISTRE = ["numero_mandat", "valide_le", "fiche", "pdf", "empreinte"]
+# Registre écrit avant l'ajout de l'empreinte : encore lisible, mais ses
+# lignes ne permettent aucune reprise.
+_COLONNES_REGISTRE_SANS_EMPREINTE = ["numero_mandat", "valide_le", "fiche", "pdf"]
+
+
+def empreinte_fiche(fiche: dict) -> str:
+    """SHA-256 du JSON canonique de la fiche (clés triées, sans espaces)."""
+    canonique = json.dumps(fiche, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(canonique.encode("utf-8")).hexdigest()
 
 
 def lire_registre(chemin: Path) -> list[dict]:
-    """Lit le registre (colonnes numero_mandat;valide_le;fiche;pdf), en UTF-8.
+    """Lit le registre (colonnes numero_mandat;valide_le;fiche;pdf;empreinte), en UTF-8.
 
     Renvoie une liste vide si le fichier n'existe pas encore. Tolère le BOM
     qu'Excel ajoute parfois (`utf-8-sig`). Un registre modifié à la main et
@@ -741,13 +754,15 @@ def lire_registre(chemin: Path) -> list[dict]:
 
     if entetes is None:
         return []
-    if set(entetes) != set(_COLONNES_REGISTRE):
+    if set(entetes) not in (set(_COLONNES_REGISTRE), set(_COLONNES_REGISTRE_SANS_EMPREINTE)):
         raise ErreurMandat("Registre illisible : colonnes inattendues.")
 
     for ligne in lignes:
         numero = ligne.get("numero_mandat")
         if not numero or not re.fullmatch(r"[0-9]+", numero):
             raise ErreurMandat("Registre illisible : numéro de mandat invalide.")
+        if ligne.get("empreinte") is None:
+            ligne["empreinte"] = ""
 
     return lignes
 
@@ -836,10 +851,12 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     sans toucher au registre ni à la fiche, en ne régénérant le PDF que
     s'il a disparu. Un numéro déjà présent dans la fiche doit être un entier
     >= 1 et figurer au registre pour ce nom de fiche, sinon la fiche est
-    refusée. Renvoie {"ok": True, "numero_mandat": N}, ou {"ok": False,
-    "manquants", "inconnus"} si des obligatoires manquent ou si le prix et
-    les honoraires ne permettent pas de calculer les montants (rien n'est
-    écrit dans ce cas).
+    refusée. Une fiche que le registre connaît déjà, mais dont l'empreinte
+    a changé (fiche réécrite sans son numéro), est refusée sans rien écrire.
+    Renvoie {"ok": True, "numero_mandat": N}, ou {"ok": False, "manquants",
+    "inconnus"} si des obligatoires manquent ou si le prix et les honoraires
+    ne permettent pas de calculer les montants (rien n'est écrit dans ce
+    cas).
     """
     fiche = _charger_fiche_mandat(fiche_path)
     registre_path = fiche_path.parent / "registre.csv"
@@ -860,6 +877,23 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
             _rendre_pdf_definitif(fiche, reglages, cible_pdf)
         return {"ok": True, "numero_mandat": numero}
 
+    # Dernière ligne du registre qui désigne encore cette fiche. Une ligne
+    # dont le numéro est porté par une autre fiche du dossier (l'ancienne,
+    # renommée) est périmée et ignorée.
+    lignes = lire_registre(registre_path)
+    ligne_existante = None
+    for ligne in reversed(lignes):
+        if ligne["fiche"] == fiche_path.name and not _numero_deja_attribue_ailleurs(
+            fiche_path.parent, fiche_path.name, int(ligne["numero_mandat"])
+        ):
+            ligne_existante = ligne
+            break
+    if ligne_existante is not None and ligne_existante["empreinte"] != empreinte_fiche(fiche):
+        raise ErreurMandat(
+            f"Ce mandat a déjà été validé sous le numéro {int(ligne_existante['numero_mandat'])} : "
+            "il ne peut plus être modifié."
+        )
+
     regles = charger_config(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
     montants = calculer(fiche, reglages)
@@ -873,19 +907,6 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
         manquants.append("bien.prix_vente_eur")
     if manquants or inconnus:
         return {"ok": False, "manquants": manquants, "inconnus": inconnus}
-
-    lignes = lire_registre(registre_path)
-    ligne_existante = None
-    if lignes and lignes[-1]["fiche"] == fiche_path.name:
-        ligne_existante = lignes[-1]
-
-    if ligne_existante is not None and _numero_deja_attribue_ailleurs(
-        fiche_path.parent, fiche_path.name, int(ligne_existante["numero_mandat"])
-    ):
-        # La ligne désigne encore ce nom de fichier, mais une autre fiche
-        # (probablement l'ancienne, renommée) porte déjà ce numéro : on
-        # l'ignore, comme s'il n'y avait pas de ligne pour cette fiche.
-        ligne_existante = None
 
     aujourdhui = datetime.date.today().isoformat()
     if ligne_existante is not None:
@@ -904,7 +925,9 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     fiche_numerotee["modifie_le"] = aujourdhui
 
     cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
-    _rendre_pdf_definitif(fiche_numerotee, reglages, cible_pdf)
+    # En reprise, un PDF déjà produit pour ce contenu n'est jamais réécrit.
+    if ligne_existante is None or not cible_pdf.is_file():
+        _rendre_pdf_definitif(fiche_numerotee, reglages, cible_pdf)
 
     if ligne_existante is None:
         lignes.append({
@@ -912,6 +935,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
             "valide_le": valide_le,
             "fiche": fiche_path.name,
             "pdf": cible_pdf.name,
+            "empreinte": empreinte_fiche(fiche),
         })
         _ecrire_registre(registre_path, lignes)
 

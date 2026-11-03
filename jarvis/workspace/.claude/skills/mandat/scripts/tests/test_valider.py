@@ -89,7 +89,7 @@ def test_premiere_validation_numerote_produit_le_pdf_et_le_registre(mandat, monk
 
     lignes = mandat.lire_registre(tmp_path / "mandats" / "registre.csv")
     assert len(lignes) == 1
-    assert set(lignes[0]) == {"numero_mandat", "valide_le", "fiche", "pdf"}
+    assert set(lignes[0]) == {"numero_mandat", "valide_le", "fiche", "pdf", "empreinte"}
     assert lignes[0]["numero_mandat"] == "1"
     assert lignes[0]["valide_le"] == AUJOURDHUI
     assert lignes[0]["fiche"] == "complet-appartement.json"
@@ -192,10 +192,11 @@ def test_ligne_de_registre_sans_numero_dans_la_fiche_reprend_ce_numero(mandat, m
     monkeypatch.chdir(tmp_path)
     fiche = copier_fiche(tmp_path, "complet-appartement")
 
+    empreinte = mandat.empreinte_fiche(lire_fiche(fiche))
     registre = tmp_path / "mandats" / "registre.csv"
     registre.write_text(
-        "numero_mandat;valide_le;fiche;pdf\n"
-        "7;2026-01-02;complet-appartement.json;mandat-0007.pdf\n",
+        "numero_mandat;valide_le;fiche;pdf;empreinte\n"
+        f"7;2026-01-02;complet-appartement.json;mandat-0007.pdf;{empreinte}\n",
         encoding="utf-8",
     )
 
@@ -424,3 +425,110 @@ def test_main_valider_modele_avec_champ_manquant_renvoie_le_code_1(mandat, monke
     resultat = json.loads(capsys.readouterr().out)
     assert code == 1
     assert resultat["erreur"] == "Le modèle affiche des champs manquants : adresse."
+
+
+# --- empreinte : une fiche validée puis réécrite ne reprend pas son numéro -------
+
+MESSAGE_DEJA_VALIDE = "Ce mandat a déjà été validé sous le numéro 1 : il ne peut plus être modifié."
+
+
+def reecrire_sans_numero(fiche, nouveau_prix):
+    """Ce que fait Jarvis quand il réécrit toute la fiche : il repart du
+    contenu d'avant la validation, sans numero_mandat, et change le prix."""
+    donnees = json.loads((DOSSIER_FIXTURES / "complet-appartement.json").read_text(encoding="utf-8"))
+    donnees["bien"]["prix_vente_eur"] = {"etat": "renseigne", "valeur": nouveau_prix}
+    fiche.write_text(json.dumps(donnees, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def etat_du_dossier(dossier):
+    return {chemin.name: chemin.read_bytes() for chemin in sorted(dossier.iterdir())}
+
+
+def test_registre_garde_l_empreinte_de_la_fiche_avant_numerotation(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    attendu = mandat.empreinte_fiche(lire_fiche(fiche))
+
+    mandat.valider(fiche, REGLAGES_TEST)
+
+    lignes = mandat.lire_registre(tmp_path / "mandats" / "registre.csv")
+    assert lignes[0]["empreinte"] == attendu
+    assert len(attendu) == 64
+
+
+def test_empreinte_ne_depend_ni_de_l_ordre_des_cles_ni_de_la_mise_en_forme(mandat):
+    assert mandat.empreinte_fiche({"a": 1, "b": {"c": "é"}}) == mandat.empreinte_fiche({"b": {"c": "é"}, "a": 1})
+    assert mandat.empreinte_fiche({"a": 1}) != mandat.empreinte_fiche({"a": 2})
+
+
+def test_fiche_validee_puis_reecrite_sans_numero_est_refusee(mandat, monkeypatch, tmp_path, capsys):
+    """Scénario Morel : « change le prix du mandat » après la validation."""
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    assert mandat.valider(fiche, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
+
+    reecrire_sans_numero(fiche, 355000)
+    avant = etat_du_dossier(tmp_path / "mandats")
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=REGLAGES_TEST)
+
+    assert code == 1
+    assert json.loads(capsys.readouterr().out) == {"ok": False, "erreur": MESSAGE_DEJA_VALIDE}
+    assert etat_du_dossier(tmp_path / "mandats") == avant
+
+
+def test_fiche_reecrite_refusee_meme_apres_d_autres_validations(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    assert mandat.valider(fiche, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
+    autre = copier_fiche(tmp_path, "maison-sans-estimation")
+    assert mandat.valider(autre, REGLAGES_TEST) == {"ok": True, "numero_mandat": 2}
+
+    reecrire_sans_numero(fiche, 355000)
+    avant = etat_du_dossier(tmp_path / "mandats")
+
+    with pytest.raises(mandat.ErreurMandat, match="^" + MESSAGE_DEJA_VALIDE.replace(".", "[.]") + "$"):
+        mandat.valider(fiche, REGLAGES_TEST)
+
+    assert etat_du_dossier(tmp_path / "mandats") == avant
+
+
+def test_ligne_de_registre_sans_empreinte_ne_permet_pas_la_reprise(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    registre = tmp_path / "mandats" / "registre.csv"
+    registre.write_text(
+        "numero_mandat;valide_le;fiche;pdf\n"
+        "1;2026-01-02;complet-appartement.json;mandat-0001.pdf\n",
+        encoding="utf-8",
+    )
+    avant = etat_du_dossier(tmp_path / "mandats")
+
+    with pytest.raises(mandat.ErreurMandat, match="déjà été validé sous le numéro 1"):
+        mandat.valider(fiche, REGLAGES_TEST)
+
+    assert etat_du_dossier(tmp_path / "mandats") == avant
+
+
+def test_reprise_ne_reecrit_pas_un_pdf_existant(mandat, monkeypatch, tmp_path):
+    """Plantage entre le registre et la fiche : le PDF du mandat existe déjà."""
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    empreinte = mandat.empreinte_fiche(lire_fiche(fiche))
+    (tmp_path / "mandats" / "registre.csv").write_text(
+        "numero_mandat;valide_le;fiche;pdf;empreinte\n"
+        f"1;2026-01-02;complet-appartement.json;mandat-0001.pdf;{empreinte}\n",
+        encoding="utf-8",
+    )
+    pdf = tmp_path / "mandats" / "mandat-0001.pdf"
+    pdf.write_bytes(b"%PDF-deja-produit")
+
+    assert mandat.valider(fiche, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
+
+    assert pdf.read_bytes() == b"%PDF-deja-produit"
+    assert lire_fiche(fiche)["feature"]["numero_mandat"] == {"etat": "renseigne", "valeur": 1}
