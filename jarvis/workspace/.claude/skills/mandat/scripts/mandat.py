@@ -11,8 +11,13 @@ d'Amine en brouillon HTML. `valider` numérote au registre et produit le PDF.
 `bien.prix_vente_eur` est le prix affiché, honoraires inclus. Le net vendeur
 vaut ce prix moins les honoraires TTC, quelle que soit la partie qui les
 supporte (`feature.honoraires_charge`).
+
+On suppose un seul processus Jarvis à la fois : la concurrence entre deux
+validations simultanées n'est pas traitée.
 """
 
+import copy
+import csv
 import datetime
 import json
 import logging
@@ -20,7 +25,7 @@ import os
 import sys
 import tempfile
 from decimal import ROUND_HALF_UP, Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 from pathlib import Path
 
 import jinja2
@@ -577,6 +582,18 @@ def fiche_autorisee(arg: str, workspace: Path) -> Path:
     return chemin
 
 
+def _charger_fiche_mandat(fiche_path: Path) -> dict:
+    """Charge une fiche JSON et refuse tout ce qui n'est pas un mandat.
+
+    Partagé par `apercu` et `valider` : ni l'un ni l'autre ne doit traiter
+    une fiche d'une autre feature (par exemple une estimation).
+    """
+    fiche = charger_json(fiche_path)
+    if fiche.get("type_fiche") != "mandat":
+        raise ErreurMandat("Fiche refusée : ce n'est pas un mandat.")
+    return fiche
+
+
 def apercu(fiche_path: Path, reglages: dict) -> dict:
     """Contrôle une fiche, calcule les montants et rend le brouillon HTML.
 
@@ -585,9 +602,7 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     {"ok", "manquants", "inconnus", "honoraires_ttc_eur", "net_vendeur_eur",
     "ecart_estimation_pct", "alertes"}.
     """
-    fiche = charger_json(fiche_path)
-    if fiche.get("type_fiche") != "mandat":
-        raise ErreurMandat("Fiche refusée : ce n'est pas un mandat.")
+    fiche = _charger_fiche_mandat(fiche_path)
 
     regles = charger_json(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
@@ -611,6 +626,114 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     }
 
 
+# --- Registre et validation (commande `valider`) ----------------------------
+#
+# Le registre (`registre.csv`, à côté des fiches) attribue un numéro à
+# chaque mandat validé. Il suit trois cas, dans cet ordre : une fiche déjà
+# numérotée renvoie son numéro sans rien écrire (hormis le PDF, s'il
+# manque) ; une ligne de registre déjà présente pour cette fiche (plantage
+# entre les deux écritures précédentes) fait reprendre ce numéro sans
+# nouvelle ligne ; sinon le numéro vaut max(registre) + 1. L'écriture sur
+# le disque se fait dans cet ordre : le PDF, puis le registre, puis la
+# fiche, pour qu'un plantage en cours de route laisse toujours une fiche
+# non numérotée tant que le registre ne la connaît pas.
+
+_COLONNES_REGISTRE = ["numero_mandat", "valide_le", "fiche", "pdf"]
+
+
+def lire_registre(chemin: Path) -> list[dict]:
+    """Lit le registre (colonnes numero_mandat;valide_le;fiche;pdf), en UTF-8.
+
+    Renvoie une liste vide si le fichier n'existe pas encore.
+    """
+    if not chemin.is_file():
+        return []
+    with open(chemin, "r", encoding="utf-8", newline="") as fichier:
+        return list(csv.DictReader(fichier, delimiter=";"))
+
+
+def _ecrire_registre(chemin: Path, lignes: list[dict]) -> None:
+    """Réécrit tout le registre (en-tête puis `lignes`), atomiquement."""
+    tampon = StringIO()
+    redacteur = csv.writer(tampon, delimiter=";", lineterminator="\n")
+    redacteur.writerow(_COLONNES_REGISTRE)
+    for ligne in lignes:
+        redacteur.writerow([ligne[colonne] for colonne in _COLONNES_REGISTRE])
+    ecrire_atomique(chemin, tampon.getvalue().encode("utf-8"))
+
+
+def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
+    """Calcule les montants, rend le modèle en définitif et produit le PDF."""
+    montants = calculer(fiche, reglages)
+    agence = charger_json(_chemin_reglage(reglages["agence"]))
+    html = rendre_html(
+        contexte(fiche, agence, False, montants), _chemin_reglage(reglages["modele"])
+    )
+    ecrire_pdf(html, cible_pdf)
+
+
+def valider(fiche_path: Path, reglages: dict) -> dict:
+    """Numérote une fiche au registre et produit son PDF définitif.
+
+    Idempotent : revalider une fiche déjà numérotée renvoie le même numéro
+    sans toucher au registre ni à la fiche, en ne régénérant le PDF que
+    s'il a disparu. Renvoie {"ok": True, "numero_mandat": N}, ou
+    {"ok": False, "manquants", "inconnus"} si des obligatoires manquent
+    (rien n'est écrit dans ce cas).
+    """
+    fiche = _charger_fiche_mandat(fiche_path)
+
+    numero_existant = fiche.get("feature", {}).get("numero_mandat")
+    if isinstance(numero_existant, dict) and numero_existant.get("etat") == "renseigne":
+        numero = numero_existant["valeur"]
+        cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
+        if not cible_pdf.is_file():
+            _rendre_pdf_definitif(fiche, reglages, cible_pdf)
+        return {"ok": True, "numero_mandat": numero}
+
+    regles = charger_json(_dossier_config() / "obligatoires.json")
+    manquants, inconnus = controler(fiche, regles)
+    if manquants or inconnus:
+        return {"ok": False, "manquants": manquants, "inconnus": inconnus}
+
+    registre_path = fiche_path.parent / "registre.csv"
+    lignes = lire_registre(registre_path)
+    ligne_existante = next(
+        (ligne for ligne in lignes if ligne["fiche"] == fiche_path.name), None
+    )
+
+    if ligne_existante is not None:
+        numero = int(ligne_existante["numero_mandat"])
+    else:
+        numero = max((int(ligne["numero_mandat"]) for ligne in lignes), default=0) + 1
+
+    aujourdhui = datetime.date.today().isoformat()
+    fiche_numerotee = copy.deepcopy(fiche)
+    fiche_numerotee.setdefault("feature", {})
+    fiche_numerotee["feature"]["numero_mandat"] = {"etat": "renseigne", "valeur": numero}
+    fiche_numerotee["feature"]["statut_mandat"] = {"etat": "renseigne", "valeur": "valide"}
+    fiche_numerotee["feature"]["valide_le"] = {"etat": "renseigne", "valeur": aujourdhui}
+    fiche_numerotee["statut_saisie"] = "complete"
+    fiche_numerotee["modifie_le"] = aujourdhui
+
+    cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
+    _rendre_pdf_definitif(fiche_numerotee, reglages, cible_pdf)
+
+    if ligne_existante is None:
+        lignes.append({
+            "numero_mandat": str(numero),
+            "valide_le": aujourdhui,
+            "fiche": fiche_path.name,
+            "pdf": cible_pdf.name,
+        })
+        _ecrire_registre(registre_path, lignes)
+
+    contenu_fiche = json.dumps(fiche_numerotee, ensure_ascii=False, indent=2) + "\n"
+    ecrire_atomique(fiche_path, contenu_fiche.encode("utf-8"))
+
+    return {"ok": True, "numero_mandat": numero}
+
+
 def main(argv: list[str], reglages: dict | None = None) -> int:
     """Point d'entrée de la ligne de commande : `<apercu|valider> mandats/<fichier>.json`.
 
@@ -622,7 +745,7 @@ def main(argv: list[str], reglages: dict | None = None) -> int:
         if reglages is None:
             reglages = charger_reglages()
 
-        if len(argv) != 2 or argv[0] not in {"apercu"}:
+        if len(argv) != 2 or argv[0] not in {"apercu", "valider"}:
             raise ErreurMandat("Usage : mandat.py <apercu|valider> mandats/<fichier>.json")
 
         commande, arg_fiche = argv
@@ -630,6 +753,8 @@ def main(argv: list[str], reglages: dict | None = None) -> int:
 
         if commande == "apercu":
             resultat = apercu(chemin_fiche, reglages)
+        else:
+            resultat = valider(chemin_fiche, reglages)
     except ErreurMandat as erreur:
         resultat = {"ok": False, "erreur": str(erreur)}
     except json.JSONDecodeError:
@@ -644,7 +769,13 @@ def main(argv: list[str], reglages: dict | None = None) -> int:
     except Exception as erreur:
         resultat = {"ok": False, "erreur": f"Erreur inattendue ({type(erreur).__name__})."}
 
-    print(json.dumps(resultat, ensure_ascii=False))
+    try:
+        sortie = json.dumps(resultat, ensure_ascii=False)
+    except (TypeError, ValueError):
+        resultat = {"ok": False, "erreur": "Erreur inattendue (sortie illisible)."}
+        sortie = json.dumps(resultat, ensure_ascii=False)
+
+    print(sortie)
     return 0 if resultat["ok"] else 1
 
 
