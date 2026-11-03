@@ -710,8 +710,8 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
 # chaque mandat validé, avec l'empreinte (SHA-256) de la fiche telle
 # qu'elle était juste avant sa numérotation. Il suit trois cas, dans cet
 # ordre : une fiche déjà numérotée (numéro entier >= 1, connu du registre
-# pour ce nom de fiche) renvoie son numéro sans rien écrire (hormis le PDF,
-# s'il manque) ; si une ligne du registre désigne cette fiche et qu'aucune
+# pour ce nom de fiche, même empreinte) renvoie son numéro sans rien écrire
+# (hormis le PDF, s'il manque), et elle est refusée si son contenu a changé ; si une ligne du registre désigne cette fiche et qu'aucune
 # autre fiche du dossier ne porte ce numéro, la fiche doit avoir la même
 # empreinte (plantage entre l'écriture du registre et celle de la fiche) :
 # ce numéro est alors repris sans nouvelle ligne, sinon la fiche a été
@@ -727,9 +727,25 @@ _COLONNES_REGISTRE = ["numero_mandat", "valide_le", "fiche", "pdf", "empreinte"]
 _COLONNES_REGISTRE_SANS_EMPREINTE = ["numero_mandat", "valide_le", "fiche", "pdf"]
 
 
+# Champs que `valider` écrit lui-même : ils sont exclus de l'empreinte, pour
+# qu'une fiche ait la même empreinte avant et après sa numérotation.
+_CHAMPS_DE_VALIDATION = ("numero_mandat", "statut_mandat", "valide_le")
+_CLES_DE_VALIDATION = ("statut_saisie", "modifie_le")
+
+
 def empreinte_fiche(fiche: dict) -> str:
-    """SHA-256 du JSON canonique de la fiche (clés triées, sans espaces)."""
-    canonique = json.dumps(fiche, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    """SHA-256 du JSON canonique de la fiche (clés triées, sans espaces).
+
+    Les champs écrits par la validation (numéro, statut du mandat, date de
+    validation, statut de saisie, date de modification) n'y entrent pas.
+    """
+    contenu = {cle: valeur for cle, valeur in fiche.items() if cle not in _CLES_DE_VALIDATION}
+    if isinstance(contenu.get("feature"), dict):
+        contenu["feature"] = {
+            cle: valeur for cle, valeur in contenu["feature"].items()
+            if cle not in _CHAMPS_DE_VALIDATION
+        }
+    canonique = json.dumps(contenu, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(canonique.encode("utf-8")).hexdigest()
 
 
@@ -847,9 +863,10 @@ def _numero_deja_attribue_ailleurs(dossier: Path, nom_fiche: str, numero: int) -
 def valider(fiche_path: Path, reglages: dict) -> dict:
     """Numérote une fiche au registre et produit son PDF définitif.
 
-    Idempotent : revalider une fiche déjà numérotée renvoie le même numéro
-    sans toucher au registre ni à la fiche, en ne régénérant le PDF que
-    s'il a disparu. Un numéro déjà présent dans la fiche doit être un entier
+    Idempotent : revalider une fiche déjà numérotée et inchangée renvoie le
+    même numéro sans toucher au registre ni à la fiche, en ne régénérant le
+    PDF que s'il a disparu ; si son contenu a changé depuis la validation
+    (empreinte différente), elle est refusée. Un numéro déjà présent dans la fiche doit être un entier
     >= 1 et figurer au registre pour ce nom de fiche, sinon la fiche est
     refusée. Une fiche que le registre connaît déjà, mais dont l'empreinte
     a changé (fiche réécrite sans son numéro), est refusée sans rien écrire.
@@ -866,12 +883,16 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
         numero = numero_existant.get("valeur")
         if not isinstance(numero, int) or isinstance(numero, bool) or numero < 1:
             raise ErreurMandat("Numéro de mandat invalide dans la fiche.")
-        connu = any(
-            int(ligne["numero_mandat"]) == numero and ligne["fiche"] == fiche_path.name
-            for ligne in lire_registre(registre_path)
-        )
-        if not connu:
+        lignes_du_mandat = [
+            ligne for ligne in lire_registre(registre_path)
+            if int(ligne["numero_mandat"]) == numero and ligne["fiche"] == fiche_path.name
+        ]
+        if not lignes_du_mandat:
             raise ErreurMandat("Numéro de mandat absent du registre : fiche refusée.")
+        if lignes_du_mandat[-1]["empreinte"] != empreinte_fiche(fiche):
+            raise ErreurMandat(
+                f"Ce mandat a déjà été validé sous le numéro {numero} : il ne peut plus être modifié."
+            )
         cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
         if not cible_pdf.is_file():
             _rendre_pdf_definitif(fiche, reglages, cible_pdf)

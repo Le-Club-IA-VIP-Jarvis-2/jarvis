@@ -532,3 +532,50 @@ def test_reprise_ne_reecrit_pas_un_pdf_existant(mandat, monkeypatch, tmp_path):
 
     assert pdf.read_bytes() == b"%PDF-deja-produit"
     assert lire_fiche(fiche)["feature"]["numero_mandat"] == {"etat": "renseigne", "valeur": 1}
+
+
+# --- empreinte : une fiche numérotée puis modifiée est refusée --------------------
+
+
+def test_empreinte_ignore_les_champs_ecrits_par_la_validation(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    avant = mandat.empreinte_fiche(lire_fiche(fiche))
+
+    mandat.valider(fiche, REGLAGES_TEST)
+
+    assert mandat.empreinte_fiche(lire_fiche(fiche)) == avant
+
+
+def test_fiche_numerotee_dont_le_prix_change_est_refusee(mandat, monkeypatch, tmp_path, capsys):
+    """Jarvis change le prix en gardant numero_mandat : le mandat signé et le
+    registre gardent l'ancien prix, la revalidation doit être refusée."""
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    assert mandat.valider(fiche, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
+
+    donnees = lire_fiche(fiche)
+    donnees["bien"]["prix_vente_eur"] = {"etat": "renseigne", "valeur": 355000}
+    fiche.write_text(json.dumps(donnees, ensure_ascii=False, indent=2), encoding="utf-8")
+    avant = etat_du_dossier(tmp_path / "mandats")
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=REGLAGES_TEST)
+
+    assert code == 1
+    assert json.loads(capsys.readouterr().out) == {"ok": False, "erreur": MESSAGE_DEJA_VALIDE}
+    assert etat_du_dossier(tmp_path / "mandats") == avant
+
+
+def test_fiche_numerotee_dont_seule_la_date_de_modification_change_reste_valide(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    mandat.valider(fiche, REGLAGES_TEST)
+
+    donnees = lire_fiche(fiche)
+    donnees["modifie_le"] = "2030-01-01"
+    fiche.write_text(json.dumps(donnees, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    assert mandat.valider(fiche, REGLAGES_TEST) == {"ok": True, "numero_mandat": 1}
