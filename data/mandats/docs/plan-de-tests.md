@@ -7,7 +7,7 @@ Règles de référence : `spec.md` (sections 5 et 6) et le skill `jarvis/workspa
 ## Prérequis
 
 - **Script de Brian livré** (`apercu` et `valider`) et autorisé dans `jarvis/workspace/.claude/settings.json`. Sans lui, le skill échoue dès le premier tour, puisqu'il lance `apercu` après chaque information ajoutée.
-- **Trois fiches d'estimation fictives** : Morel et Petit au 12 rue des Tilleuls (scénarios 1 et 2), Lambert à 245 000 € (scénario 5), au format commun avec `type_fiche` = `estimation`. Elles n'existent pas encore : à préparer dans `exemples/estimations/`.
+- **Trois fiches d'estimation fictives** : Morel et Petit au 12 rue des Tilleuls (scénarios 1 et 2), Lambert à 245 000 € (scénario 5), dans `exemples/estimations/`.
 - Avant chaque scénario : copier les fiches nécessaires dans `jarvis/workspace/estimations/` ou `jarvis/workspace/mandats/`, et vider ces dossiers des autres fiches. Ces copies ne se commitent pas.
 - Nouvelle conversation pour chaque scénario, pour que « ce bien » ne renvoie pas au scénario précédent.
 
@@ -90,7 +90,7 @@ Attendu : `mandat-04-roux-brouillon.json`. Aucune fiche présente.
 
 ## Scénario 5 : Lambert, les quatre alertes
 
-Attendu : `mandat-05-lambert-incoherences.json`. Fiche présente : une estimation Lambert à 245 000 € (à préparer).
+Attendu : `mandat-05-lambert-incoherences.json`. Fiche présente : estimation Lambert (245 000 €).
 
 Dicter les valeurs de l'exemple. Jarvis doit **signaler sans corriger** :
 

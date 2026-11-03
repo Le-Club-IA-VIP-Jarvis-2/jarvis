@@ -10,6 +10,18 @@ Cinq mandats **entièrement fictifs** (noms, téléphones, adresses inventés), 
 | `mandat-04-roux-brouillon.json` | brouillon | Saisie à peine commencée, copropriété « je ne sais pas », honoraires donnés en pourcentage (décision 3) |
 | `mandat-05-lambert-incoherences.json` | à compléter | Les quatre alertes de la spec (section 6) : honoraires à 12 % du prix, prix 22 % au-dessus de l'estimation, propriétaire de 16 ans, lot sans numéro |
 
+## Estimations fictives (`estimations/`)
+
+Trois fiches d'estimation, point de départ des scénarios 1, 2 et 5 du plan de tests (`../plan-de-tests.md`). Chacune reprend **exactement** les propriétaires et le bien du mandat correspondant, sans le prix de vente : Jarvis recopie tout ce que l'estimation contient, donc un champ en plus fausserait la comparaison avec le mandat attendu. Leur statut est « à compléter », puisque l'estimation ne remplit pas toute sa liste d'obligatoires.
+
+| Fichier | Prix estimé (`feature.prix`) | Mandat attendu |
+|---|---|---|
+| `estimation-01-morel.json` | 340 000 € | `mandat-01` |
+| `estimation-02-petit.json` | 185 000 €, même adresse que Morel | `mandat-02` |
+| `estimation-05-lambert.json` | 245 000 €, pour l'alerte « prix éloigné de plus de 15 % » | `mandat-05` |
+
+Le prix est toujours une valeur unique : le format d'une fourchette n'est pas encore fixé par la feature Estimations.
+
 ## Choix provisoires (à valider avec Brian)
 
 La spec nomme ces champs sans fixer leur structure. Proposition retenue dans les exemples :
