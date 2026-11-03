@@ -1,6 +1,6 @@
 # Mandat de vente vocal avec Jarvis : spécification
 
-**État : proposition à valider par la direction.** Rien n'est codé. Les niveaux « obligatoire » ci-dessous sont une proposition, pas une règle de l'agence. Rédigée par Amine, à relire avec Brian.
+**État : relue et approuvée par Brian le 2026-11-03, cadre légal encore à confirmer par la direction (section 9).** Les niveaux « obligatoire » ci-dessous sont une proposition, pas une règle de l'agence. Rédigée par Amine. Répartition du travail : section 12.
 
 ## 1. Le besoin
 
@@ -10,7 +10,7 @@ Préparer un mandat simple de vente avec Jarvis, 100 % à la voix :
 2. Jarvis reprend tout ce qui est déjà connu du bien et du propriétaire, sans le redemander.
 3. Il demande ce qui manque pour le mandat : état civil, lots, prix, honoraires.
 4. Il récapitule, l'agent corrige si besoin, puis Jarvis affiche le mandat rempli à l'écran.
-5. Sur autorisation de l'agent, il produit le PDF et réserve le numéro du registre.
+5. Il demande « Je génère le mandat définitif ? ». Sur un oui de l'agent, il produit le PDF et réserve le numéro du registre.
 
 Exemple fictif :
 
@@ -119,7 +119,7 @@ Tous ces champs sont lus dans `agence.json` (agence fictive), jamais dictés : n
 
 - **Jarvis ne propose jamais de prix ni d'honoraires.** Il enregistre ce que dit l'agent.
 - Sans estimation, le paragraphe « le mandataire a estimé que le prix devait être de… » disparaît du mandat.
-- Si l'agent donne les honoraires en pourcentage, leur montant n'est calculé qu'après validation de la décision 3.
+- Si l'agent donne les honoraires en pourcentage, le script calcule leur montant (jamais le modèle). La base du calcul reste à confirmer : voir la décision 3.
 - Affichés **à l'écran seulement**, jamais dans le mandat : le net vendeur et l'écart entre le prix et l'estimation.
 
 ### 3.6 Durée, actions commerciales, compte rendu
@@ -167,39 +167,64 @@ Les règles communes de `CONTRIBUTING.md` et de la spec Estimations s'appliquent
 
 ## 7. Le livrable
 
-1. **À l'écran :** le mandat rempli, avec une checklist des champs obligatoires qui se coche pendant que l'agent parle, et les montants affichés seulement à l'écran (net vendeur, écart avec l'estimation).
-2. **En PDF**, après la carte Autoriser / Refuser du kit : c'est une action définitive.
+1. **À l'écran :** le brouillon du mandat, avec un bandeau « BROUILLON », les champs remplis en vert et les champs manquants en orange, et les montants affichés seulement à l'écran (net vendeur, écart avec l'estimation).
+2. **En PDF**, après confirmation à la voix : Jarvis récapitule, demande « Je génère le mandat définitif ? », et ne produit le PDF que sur un oui explicite de l'agent. C'est une action définitive. Il n'y a pas de carte Autoriser / Refuser : elle est désactivée par défaut dans Jarvis (`JARVIS_ASK_PERMISSIONS=false`, voir `jarvis/README.md`).
 3. **Au registre des mandats :** le numéro n'est attribué qu'à cette étape, pour qu'un brouillon abandonné ne laisse pas de trou dans la numérotation.
 
 Fiches enregistrées dans `jarvis/workspace/mandats/`, non versionnées.
 
-## 8. Ce qui n'est pas dans la v1
+## 8. Réponses aux questions du README
 
-Réponses aux questions de `data/mandats/README.md` qui ne s'appliquent pas à la démo :
+Les questions de `data/mandats/README.md`, une par une :
 
-- **Mandat exclusif, semi-exclusif, de recherche :** non. Un seul modèle, plus fiable en démonstration.
-- **Cycle de vie commercial** (actif, sous offre, compromis, vendu, expiré, résilié) et **alertes** (échéance, baisse de prix, absence de visites) : à spécifier après la v1.
-- **Diffusion des annonces :** hors v1. Le mandat liste les actions promises, il ne publie rien.
-- **Rapprochement avec les acquéreurs :** le mandat remplit `bien.prix_vente_eur` et les champs du bien au format commun, ce qui permet à la feature Acquéreurs de comparer. Le moment du rapprochement et la personne prévenue sont à décider avec elle.
+| Question du README | Réponse |
+|---|---|
+| Types de mandats : simple, exclusif, semi-exclusif ? | **Simple seulement.** Exclusif et semi-exclusif : **hors V1** (un seul modèle, plus fiable en démonstration) |
+| Mandats de recherche pour des acquéreurs ? | **Hors V1** |
+| Cadre légal (loi Hoguet) | Mentions obligatoires reprises du mandat analysé (section 2), texte juridique fixe. Registre : numéro attribué au PDF définitif (section 7). **À confirmer par la direction** (décision 1) |
+| Contenu : bien, mandants, prix, honoraires et qui les paie | Sections 3.2, 3.3 et 3.5 |
+| Durée, dates de début et de fin | Section 3.6 : 3 mois reconduits, 24 mois maximum. Date de signature portée hors de Jarvis (section 3.1) |
+| Conditions de résiliation | Texte fixe du mandat : révocation après 3 mois avec préavis de 15 jours (section 2) |
+| Statuts : en préparation, actif, sous offre, compromis, vendu, expiré, résilié | V1 : seulement le statut de saisie (brouillon, à compléter, complète). Cycle de vie commercial : **hors V1** |
+| Alertes : échéance, baisse de prix, absence de visites | **Hors V1** |
+| Diffusion : où, et qui met l'annonce à jour | **Hors V1.** Le mandat liste les actions commerciales promises, il ne publie rien |
+| Rapprochement avec les acquéreurs : quand, et qui est prévenu | **Hors V1** pour le déclenchement. Le mandat remplit déjà `bien.prix_vente_eur` et les champs du bien au format commun, ce qui permettra à la feature Acquéreurs de comparer. Le moment et la personne prévenue sont à décider avec elle |
+| Durée de conservation des données (RGPD) | À décider (décision 6) |
 
 ## 9. Décisions à prendre
 
 1. **Le cadre légal (loi Hoguet).** Faire confirmer par la direction ou un juriste : les mentions obligatoires, la tenue et la numérotation du registre, et l'absence du cadastre (décision 5). Prérequis du README avant de coder.
 2. **Le complément d'adresse** (bâtiment, étage, porte) : utile aux trois features pour reconnaître un bien. À ajouter au format commun, avec l'accord de l'équipe.
-3. **Les honoraires en pourcentage.** Jarvis peut-il calculer le montant à partir du pourcentage dit par l'agent ? C'est un calcul, que les règles communes n'autorisent que si la spec validée le prévoit.
+3. **Les honoraires en pourcentage.** Le calcul est accepté (Brian, 2026-11-03) : il est fait par le script, jamais par le modèle. **Reste ouvert :** le pourcentage s'applique-t-il au prix affiché ou au net vendeur ? Question posée à l'agente par Daniel. En attendant, Jarvis enregistre le pourcentage sans calculer le montant.
 4. **La liste des obligatoires** (sections 3 et 4), à valider.
 5. **Le cadastre.** Retiré en v1 parce que l'agent le connaît rarement de tête. Le mandat reste-t-il valable sans ?
 6. **La durée de conservation** de chaque donnée (RGPD). L'état civil et le régime matrimonial sont plus sensibles que les données d'une estimation.
 
 ## 10. Contraintes techniques constatées dans Jarvis
 
-- **Le « 100 % vocal ».** L'agent ne valide jamais d'action technique. La seule confirmation est la carte Autoriser / Refuser du PDF, qui est une décision métier.
+- **Le « 100 % vocal ».** L'agent ne valide jamais d'action technique. La seule confirmation est le oui à « Je génère le mandat définitif ? », qui est une décision métier.
 - **Où enregistrer.** Jarvis écrit uniquement dans `jarvis/workspace/`. Les fiches vont dans `jarvis/workspace/mandats/`, et le registre dans un fichier du même dossier.
 - **Lire les estimations.** Le skill mandat doit pouvoir lire `jarvis/workspace/estimations/` sans le modifier.
-- **Script de remplissage.** Le remplissage du modèle, les montants en lettres, le numéro du registre et le contrôle des obligatoires sont faits par un script, pas par le modèle. Il devra être ajouté aux commandes permises dans `jarvis/workspace/.claude/settings.json` (fichier commun : accord du responsable du socle).
+- **Script de remplissage.** Le remplissage du modèle, les montants en lettres, le calcul des honoraires, le numéro du registre et le contrôle des obligatoires sont faits par un script (écrit par Brian), pas par le modèle d'IA. Deux commandes :
+  - `apercu <fiche>` : remplit le modèle, affiche le brouillon à l'écran et renvoie la liste des champs manquants.
+  - `valider <fiche>` : refuse s'il manque un champ obligatoire. Sinon, attribue le numéro, ajoute la ligne au registre et crée le PDF.
+  Le script devra être ajouté aux commandes permises dans `jarvis/workspace/.claude/settings.json` (fichier commun : accord du responsable du socle).
+- **Le modèle du mandat.** Texte du mandat à trous, en syntaxe Jinja2 : `{{ champ }}` pour un trou, `{% if %}` pour un paragraphe conditionnel (régime matrimonial, copropriété, estimation), `{% for %}` pour les propriétaires et les lots.
 - **Vocabulaire.** Ajouter à `JARVIS_KEYWORDS` : mandat, mandant, tantièmes, Carrez, copropriété, régime matrimonial, acquêts, honoraires.
 - **Skill.** Le skill de cette feature sera dans `jarvis/workspace/.claude/skills/mandat/`.
 
 ## 11. Données réelles : pas encore
 
 Un mandat contient plus de données personnelles qu'une estimation : date et lieu de naissance, nationalité, régime matrimonial. Les règles de `data/mandats/README.md` s'appliquent : aucune donnée réelle tant que le stockage, le chiffrement (SOPS) et l'inférence en Europe (EUrouter) ne sont pas en place. **Les premiers tests se font avec 3 à 5 mandats fictifs**, à préparer dans `docs/exemples/`, dont deux biens à la même adresse pour tester la section 5.
+
+## 12. Répartition du travail
+
+Décidée avec Brian le 2026-11-03.
+
+| Qui | Quoi |
+|---|---|
+| Amine | Le modèle du mandat à trous (Jinja2) et sa mise en page à l'écran (bandeau BROUILLON, champs remplis en vert, manquants en orange) |
+| Amine | Les données fictives : agence (`agence.json`), propriétaires et biens (`exemples/`) |
+| Amine | Le skill `jarvis/workspace/.claude/skills/mandat/SKILL.md` : ce que Jarvis demande, dans quel ordre, et quand il appelle le script |
+| Amine | Les tests |
+| Brian | Le script `apercu` / `valider` (section 10), avec un modèle d'exemple pour montrer la syntaxe. Livraison prévue le 2026-11-04 au soir au plus tard |
