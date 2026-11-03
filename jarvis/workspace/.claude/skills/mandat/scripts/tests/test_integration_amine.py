@@ -57,7 +57,7 @@ def copier_dans_mandats(tmp_path, source):
 
 
 def prefixe(chemin):
-    """Les quatre premiers segments du nom, par exemple 'mandat-01'."""
+    """Les deux premiers segments du nom, par exemple 'mandat-01'."""
     return "-".join(chemin.stem.split("-")[:2])
 
 

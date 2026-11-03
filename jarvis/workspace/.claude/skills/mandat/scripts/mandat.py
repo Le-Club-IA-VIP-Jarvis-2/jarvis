@@ -22,15 +22,25 @@ import datetime
 import json
 import logging
 import os
+import re
+import shutil
 import sys
 import tempfile
 from decimal import ROUND_HALF_UP, Decimal
 from io import BytesIO, StringIO
 from pathlib import Path
 
-import jinja2
-from num2words import num2words
-from xhtml2pdf import pisa
+# Dépendances tierces : si l'une manque, le module reste importable et
+# `main` répond par une seule ligne de JSON au lieu d'une trace Python.
+try:
+    import jinja2
+    from num2words import num2words
+    from xhtml2pdf import pisa
+except ImportError as _erreur_import:
+    jinja2 = num2words = pisa = None
+    DEPENDANCE_ABSENTE = _erreur_import.name or "inconnue"
+else:
+    DEPENDANCE_ABSENTE = None
 
 # --- Filtres et mise en forme ----------------------------------------------
 #
@@ -125,20 +135,47 @@ def date_longue(valeur) -> str:
 _MANQUANT, _INCONNU, _REMPLI = "manquant", "inconnu", "rempli"
 
 
+def _refuser_constante(nom: str):
+    """Refuse NaN, Infinity et -Infinity, que le JSON standard n'admet pas."""
+    raise ValueError(f"Constante JSON refusée : {nom}.")
+
+
 def charger_json(chemin: Path) -> dict:
-    """Charge un fichier JSON en UTF-8. Les erreurs ne sont pas rattrapées ici."""
+    """Charge un fichier JSON en UTF-8, sans NaN ni Infinity.
+
+    Les erreurs ne sont pas rattrapées ici : JSON invalide ou constante
+    refusée lèvent une ValueError, un encodage invalide une
+    UnicodeDecodeError (elle aussi une ValueError).
+    """
     with open(chemin, "r", encoding="utf-8") as fichier:
-        return json.load(fichier)
+        return json.load(fichier, parse_constant=_refuser_constante)
+
+
+def charger_config(chemin: Path) -> dict:
+    """Charge un fichier de configuration (réglages, obligatoires, agence).
+
+    Un fichier illisible devient une `ErreurMandat` qui le nomme, pour ne
+    pas le confondre avec une fiche illisible. Un fichier absent laisse
+    remonter `FileNotFoundError`.
+    """
+    try:
+        return charger_json(chemin)
+    except ValueError:
+        raise ErreurMandat(f"Configuration illisible : {chemin.name}.")
 
 
 def _classer(noeud):
-    """Classe un nœud final : rempli, inconnu ou manquant, avec sa valeur connue."""
+    """Classe un nœud final : rempli, inconnu ou manquant, avec sa valeur connue.
+
+    Un champ `renseigne` dont la valeur est None, vide ou une liste vide
+    compte comme manquant.
+    """
     if isinstance(noeud, dict) and "etat" in noeud:
         etat = noeud["etat"]
         if etat == "renseigne":
             valeur = noeud.get("valeur")
-            if isinstance(valeur, list):
-                return (_REMPLI, valeur) if valeur else (_MANQUANT, None)
+            if valeur is None or valeur == "" or valeur == []:
+                return (_MANQUANT, None)
             return (_REMPLI, valeur)
         if etat == "sans_objet":
             return (_REMPLI, None)
@@ -466,24 +503,48 @@ def ecrire_atomique(cible: Path, contenu: bytes) -> None:
     Passe par un fichier temporaire dans le même dossier que `cible` (pour
     que `os.replace` reste une opération atomique sur le même système de
     fichiers), écrit dans le fichier, le fait suivre sur le disque, puis le
-    remplace à la place de `cible`. En cas d'erreur, le fichier temporaire
-    est supprimé avant que l'exception ne remonte.
+    remplace à la place de `cible`. Le fichier écrit garde les droits de
+    `cible` si elle existait, sinon reçoit 0644 (au lieu du 0600 de
+    `mkstemp`). En cas d'erreur, le fichier temporaire est supprimé (au
+    mieux) et c'est l'exception d'origine qui remonte.
     """
-    chemin_temp = None
+    descripteur, nom_temp = tempfile.mkstemp(
+        prefix="." + cible.name, suffix=".tmp", dir=str(cible.parent)
+    )
+    chemin_temp = Path(nom_temp)
     try:
-        descripteur, nom_temp = tempfile.mkstemp(
-            prefix="." + cible.name, suffix=".tmp", dir=str(cible.parent)
-        )
-        chemin_temp = Path(nom_temp)
-        with os.fdopen(descripteur, "wb") as fichier:
+        try:
+            fichier = os.fdopen(descripteur, "wb")
+        except Exception:
+            os.close(descripteur)
+            raise
+        with fichier:
             fichier.write(contenu)
             fichier.flush()
             os.fsync(fichier.fileno())
+        _donner_droits(chemin_temp, cible)
         os.replace(chemin_temp, cible)
     except Exception:
-        if chemin_temp is not None and chemin_temp.exists():
+        try:
             chemin_temp.unlink()
+        except OSError:
+            pass
         raise
+
+
+def _donner_droits(chemin_temp: Path, cible: Path) -> None:
+    """Copie les droits de `cible` sur le temporaire, ou 0644 si elle n'existe pas.
+
+    Sans effet là où les droits POSIX n'existent pas (Windows) : les erreurs
+    sont ignorées.
+    """
+    try:
+        if cible.exists():
+            shutil.copymode(cible, chemin_temp)
+        else:
+            os.chmod(chemin_temp, 0o644)
+    except OSError:
+        pass
 
 
 def ecrire_pdf(html: str, cible: Path) -> None:
@@ -529,7 +590,7 @@ def _dossier_config() -> Path:
 
 def charger_reglages() -> dict:
     """Charge `reglages.json` tel quel, sans résoudre les chemins qu'il contient."""
-    return charger_json(_dossier_config() / "reglages.json")
+    return charger_config(_dossier_config() / "reglages.json")
 
 
 def _chemin_reglage(valeur: str) -> Path:
@@ -559,8 +620,9 @@ def fiche_autorisee(arg: str, workspace: Path) -> Path:
 
     `arg` est résolu contre le dossier courant (comme le ferait un shell),
     en suivant les liens symboliques. Le résultat doit se trouver
-    strictement dans `workspace/mandats/`, avoir l'extension `.json`, et
-    exister. Ne charge jamais le contenu du fichier.
+    directement dans `workspace/mandats/` (pas dans un sous-dossier, qui
+    aurait son propre registre et ses propres numéros), avoir l'extension
+    `.json`, et exister. Ne charge jamais le contenu du fichier.
     """
     brut = Path(arg)
     chemin = (brut if brut.is_absolute() else Path.cwd() / brut).resolve()
@@ -572,6 +634,8 @@ def fiche_autorisee(arg: str, workspace: Path) -> Path:
         a_l_interieur = False
     if not a_l_interieur:
         raise ErreurMandat("Fiche refusée : elle doit se trouver dans mandats/.")
+    if chemin.parent != dossier_mandats:
+        raise ErreurMandat("La fiche doit être directement dans mandats/.")
 
     if chemin.suffix != ".json":
         raise ErreurMandat("Fiche refusée : l'extension doit être .json.")
@@ -586,9 +650,21 @@ def _charger_fiche_mandat(fiche_path: Path) -> dict:
     """Charge une fiche JSON et refuse tout ce qui n'est pas un mandat.
 
     Partagé par `apercu` et `valider` : ni l'un ni l'autre ne doit traiter
-    une fiche d'une autre feature (par exemple une estimation).
+    une fiche d'une autre feature (par exemple une estimation). Une fiche
+    illisible (encodage, JSON invalide, NaN, structure inattendue) devient
+    une `ErreurMandat` au message court en français.
     """
-    fiche = charger_json(fiche_path)
+    try:
+        fiche = charger_json(fiche_path)
+    except UnicodeDecodeError:
+        raise ErreurMandat("Fiche illisible : encodage non UTF-8.")
+    except ValueError:
+        raise ErreurMandat("Fiche illisible : le JSON est invalide.")
+    if not isinstance(fiche, dict):
+        raise ErreurMandat("Fiche illisible : format inattendu.")
+    for cle in ("feature", "bien"):
+        if cle in fiche and not isinstance(fiche[cle], dict):
+            raise ErreurMandat("Fiche illisible : format inattendu.")
     if fiche.get("type_fiche") != "mandat":
         raise ErreurMandat("Fiche refusée : ce n'est pas un mandat.")
     return fiche
@@ -604,11 +680,11 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     """
     fiche = _charger_fiche_mandat(fiche_path)
 
-    regles = charger_json(_dossier_config() / "obligatoires.json")
+    regles = charger_config(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
     montants = calculer(fiche, reglages)
 
-    agence = charger_json(_chemin_reglage(reglages["agence"]))
+    agence = charger_config(_chemin_reglage(reglages["agence"]))
     html = rendre_html(
         contexte(fiche, agence, True, montants), _chemin_reglage(reglages["modele"])
     )
@@ -630,10 +706,12 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
 #
 # Le registre (`registre.csv`, à côté des fiches) attribue un numéro à
 # chaque mandat validé. Il suit trois cas, dans cet ordre : une fiche déjà
-# numérotée renvoie son numéro sans rien écrire (hormis le PDF, s'il
-# manque) ; une ligne de registre déjà présente pour cette fiche (plantage
-# entre les deux écritures précédentes) fait reprendre ce numéro sans
-# nouvelle ligne ; sinon le numéro vaut max(registre) + 1. L'écriture sur
+# numérotée (numéro entier >= 1, connu du registre pour ce nom de fiche)
+# renvoie son numéro sans rien écrire (hormis le PDF, s'il manque) ; si la
+# dernière ligne du registre désigne cette fiche et qu'aucune autre fiche
+# du dossier ne porte ce numéro (plantage entre l'écriture du registre et
+# celle de la fiche), ce numéro est repris sans nouvelle ligne ; sinon le
+# numéro vaut max(registre) + 1. L'écriture sur
 # le disque se fait dans cet ordre : le PDF, puis le registre, puis la
 # fiche, pour qu'un plantage en cours de route laisse toujours une fiche
 # non numérotée tant que le registre ne la connaît pas.
@@ -667,7 +745,7 @@ def lire_registre(chemin: Path) -> list[dict]:
 
     for ligne in lignes:
         numero = ligne.get("numero_mandat")
-        if not numero or not numero.isdigit():
+        if not numero or not re.fullmatch(r"[0-9]+", numero):
             raise ErreurMandat("Registre illisible : numéro de mandat invalide.")
 
     return lignes
@@ -686,7 +764,7 @@ def _ecrire_registre(chemin: Path, lignes: list[dict]) -> None:
 def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
     """Calcule les montants, rend le modèle en définitif et produit le PDF."""
     montants = calculer(fiche, reglages)
-    agence = charger_json(_chemin_reglage(reglages["agence"]))
+    agence = charger_config(_chemin_reglage(reglages["agence"]))
     html = rendre_html(
         contexte(fiche, agence, False, montants), _chemin_reglage(reglages["modele"])
     )
@@ -699,16 +777,16 @@ def _numero_deja_attribue_ailleurs(dossier: Path, nom_fiche: str, numero: int) -
     Sert à détecter une ligne de registre devenue périmée : si `nom_fiche`
     a été renommée puis remplacée par une nouvelle fiche du même nom, la
     ligne qui la désignait encore pointe en réalité vers l'ancienne fiche,
-    identifiable par son propre `feature.numero_mandat`. Risque résiduel :
-    une ancienne fiche supprimée ou déplacée hors du dossier n'est plus
-    visible ici et peut encore induire cette détection en erreur.
+    identifiable par son propre `feature.numero_mandat`. Une ancienne fiche
+    supprimée ou déplacée hors du dossier n'est plus visible ici : c'est
+    pourquoi `valider` ne reprend que la dernière ligne du registre.
     """
     for chemin in dossier.glob("*.json"):
         if chemin.name == nom_fiche:
             continue
         try:
             autre = charger_json(chemin)
-        except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+        except (ValueError, OSError):
             continue
         if not isinstance(autre, dict):
             continue
@@ -728,32 +806,50 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
 
     Idempotent : revalider une fiche déjà numérotée renvoie le même numéro
     sans toucher au registre ni à la fiche, en ne régénérant le PDF que
-    s'il a disparu. Renvoie {"ok": True, "numero_mandat": N}, ou
-    {"ok": False, "manquants", "inconnus"} si des obligatoires manquent
-    (rien n'est écrit dans ce cas).
+    s'il a disparu. Un numéro déjà présent dans la fiche doit être un entier
+    >= 1 et figurer au registre pour ce nom de fiche, sinon la fiche est
+    refusée. Renvoie {"ok": True, "numero_mandat": N}, ou {"ok": False,
+    "manquants", "inconnus"} si des obligatoires manquent ou si le prix et
+    les honoraires ne permettent pas de calculer les montants (rien n'est
+    écrit dans ce cas).
     """
     fiche = _charger_fiche_mandat(fiche_path)
+    registre_path = fiche_path.parent / "registre.csv"
 
     numero_existant = fiche.get("feature", {}).get("numero_mandat")
     if isinstance(numero_existant, dict) and numero_existant.get("etat") == "renseigne":
-        numero = numero_existant["valeur"]
-        if not isinstance(numero, int) or isinstance(numero, bool):
+        numero = numero_existant.get("valeur")
+        if not isinstance(numero, int) or isinstance(numero, bool) or numero < 1:
             raise ErreurMandat("Numéro de mandat invalide dans la fiche.")
+        connu = any(
+            int(ligne["numero_mandat"]) == numero and ligne["fiche"] == fiche_path.name
+            for ligne in lire_registre(registre_path)
+        )
+        if not connu:
+            raise ErreurMandat("Numéro de mandat absent du registre : fiche refusée.")
         cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
         if not cible_pdf.is_file():
             _rendre_pdf_definitif(fiche, reglages, cible_pdf)
         return {"ok": True, "numero_mandat": numero}
 
-    regles = charger_json(_dossier_config() / "obligatoires.json")
+    regles = charger_config(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
+    montants = calculer(fiche, reglages)
+    if montants["honoraires_ttc_eur"] is None and "feature.honoraires_ttc_eur" not in manquants:
+        manquants.append("feature.honoraires_ttc_eur")
+    if (
+        montants["net_vendeur_eur"] is None
+        and _montant_connu(fiche, "bien.prix_vente_eur") is None
+        and "bien.prix_vente_eur" not in manquants
+    ):
+        manquants.append("bien.prix_vente_eur")
     if manquants or inconnus:
         return {"ok": False, "manquants": manquants, "inconnus": inconnus}
 
-    registre_path = fiche_path.parent / "registre.csv"
     lignes = lire_registre(registre_path)
-    ligne_existante = next(
-        (ligne for ligne in lignes if ligne["fiche"] == fiche_path.name), None
-    )
+    ligne_existante = None
+    if lignes and lignes[-1]["fiche"] == fiche_path.name:
+        ligne_existante = lignes[-1]
 
     if ligne_existante is not None and _numero_deja_attribue_ailleurs(
         fiche_path.parent, fiche_path.name, int(ligne_existante["numero_mandat"])
@@ -797,14 +893,26 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     return {"ok": True, "numero_mandat": numero}
 
 
+# Classe d'exception du modèle introuvable, ou une classe jamais levée si
+# jinja2 manque (pour que la clause `except` de `main` reste valide).
+_TemplateNotFound = jinja2.TemplateNotFound if jinja2 is not None else type("_Jamais", (Exception,), {})
+
+
 def main(argv: list[str], reglages: dict | None = None) -> int:
     """Point d'entrée de la ligne de commande : `<apercu|valider> mandats/<fichier>.json`.
 
     Imprime exactement une ligne de JSON sur la sortie standard, et renvoie
-    0 si `ok` vaut vrai, sinon 1. N'écrit jamais `argparse` : on veut
-    maîtriser nous-mêmes la sortie (jamais de trace sur stderr).
+    0 si `ok` vaut vrai, sinon 1. N'utilise pas `argparse`, qui écrirait
+    lui-même sur stderr et quitterait avec son propre code : on garde la
+    main sur la sortie. Une dépendance absente donne elle aussi une ligne
+    de JSON, et aucune trace Python n'est imprimée.
     """
     try:
+        if DEPENDANCE_ABSENTE is not None:
+            raise ErreurMandat(
+                f"Dépendances du mandat absentes : {DEPENDANCE_ABSENTE}. "
+                "Installer requirements.txt du skill."
+            )
         if reglages is None:
             reglages = charger_reglages()
 
@@ -822,7 +930,7 @@ def main(argv: list[str], reglages: dict | None = None) -> int:
         resultat = {"ok": False, "erreur": str(erreur)}
     except json.JSONDecodeError:
         resultat = {"ok": False, "erreur": "Fiche illisible : le JSON est invalide."}
-    except jinja2.TemplateNotFound:
+    except _TemplateNotFound:
         resultat = {"ok": False, "erreur": f"Modèle introuvable : {reglages['modele']}"}
     except FileNotFoundError as erreur:
         nom = Path(erreur.filename).name if erreur.filename else str(erreur)
