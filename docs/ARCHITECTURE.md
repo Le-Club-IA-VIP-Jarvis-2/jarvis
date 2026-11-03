@@ -238,3 +238,21 @@ MCP servers add token overhead to context. For operations that always follow the
 | Power skills (API keys) | Varies by usage |
 | Optional mem0 + Pinecone memory | ~$0.04/month |
 | **Minimum viable AI OS** | **$20/month** (Claude Pro) |
+
+---
+
+## Nouvel acquéreur (Jarvis)
+
+> Section ajoutée par la feature Acquéreurs. Détail : [data/acquereurs/docs/nouvel-acquereur.md](../data/acquereurs/docs/nouvel-acquereur.md).
+
+The `acquereur` skill follows the same split: Claude turns the agent's sentence into search criteria (the WHAT), and deterministic scripts do the HOW.
+
+| Step | Script | Data |
+|---|---|---|
+| Import the agency stock | `importer_flux.py` | Poliris listing feed, converted to the common record format |
+| Match buyer and properties | `rapprocher.py` | Stock and team mandates, DVF price cache |
+| Show the card | `rapprocher.py` | Card (no script), with the DVF sector price in Lyon and the notaries' benchmark in the Haut-Rhin |
+| Send the selection | `envoyer_selection.py` | `.eml` file, or Composio or SMTP to a test address, only after the agent says yes |
+
+Runtime needs only the Python standard library. Searches never touch the network: DVF prices and the notaries' benchmarks come from local files.
+
