@@ -1,6 +1,14 @@
 {
   "permissions": {
-    "allow": [],
+    "allow": [
+      "Skill(estimation)",
+      "Skill(mandat)",
+      "Skill(acquereur)",
+      "Bash(python3 .claude/skills/acquereur/scripts/rapprocher.py:*)",
+      "Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*)",
+      "Bash(python3 .claude/skills/acquereur/scripts/envoyer_selection.py:*)",
+      "Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*)"
+    ],
     "deny": [
       "Read(//**/.env)",
       "Read(//**/.env.*)"
@@ -12,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/rester_dans_le_projet.py\""
+            "command": "for P in python3 python py; do \"$P\" -c '' </dev/null >/dev/null 2>&1 && break; P=; done; [ -n \"$P\" ] || { echo 'Refusé par le garde-fou de Jarvis : Python introuvable.' >&2; exit 2; }; exec \"$P\" -I \"$CLAUDE_PROJECT_DIR/.claude/hooks/rester_dans_le_projet.py\""
           }
         ]
       }
