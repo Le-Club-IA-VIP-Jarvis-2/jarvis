@@ -63,7 +63,8 @@ Ne les modifie pas sans l'accord du responsable du socle :
 - `jarvis/jarvis.md` : personnalité et ton
 - `jarvis/fillers.py` : phrases d'attente. Une feature ne crée pas les siennes, elle demande à y ajouter son sujet si besoin
 - `jarvis/workspace/.claude/settings.json` et `hooks/` : droits et garde-fou
-- `data/schema/` : format commun
+- `data/schema/` : format commun et glossaire
+- `jarvis/vocabulaire.txt` : mots que l'écoute doit bien reconnaître, un par ligne, sans espace. Une feature demande à y ajouter les siens
 - Les dossiers des autres features
 
 ## Le format commun des données

@@ -4,7 +4,7 @@ Le format partagé par les features Estimations, Mandats et Acquéreurs. Il perm
 
 **État : version 1.** Elle vient des deux fiches d'estimation et de la structure du mandat. Tout changement se propose à l'équipe avant d'être fait ici.
 
-La référence technique est `commun.schema.json`. Un exemple fictif est dans `exemples/`.
+La référence technique est `commun.schema.json`. Un exemple fictif est dans `exemples/`. Le vocabulaire métier est dans `glossaire.md`.
 
 ## Les règles
 

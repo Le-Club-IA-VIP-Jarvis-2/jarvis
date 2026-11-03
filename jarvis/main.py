@@ -55,7 +55,12 @@ GREETING = os.environ.get("JARVIS_GREETING", "Bonjour, je t'écoute.")
 END_OF_TURN = float(os.environ.get("JARVIS_END_OF_TURN", "0.8"))
 BARGE_IN = os.environ.get("JARVIS_BARGE_IN", "true").lower() == "true"
 PERMISSION_TIMEOUT = float(os.environ.get("JARVIS_PERMISSION_TIMEOUT", "120"))
-KEYWORDS = [w for w in os.environ.get("JARVIS_KEYWORDS", "Jarvis").split(",") if w.strip()]
+# Vocabulaire à bien reconnaître : vocabulaire.txt, plus JARVIS_KEYWORDS. Gradium
+# refuse les espaces dans un mot et en accepte 500 au maximum.
+KEYWORDS = list(dict.fromkeys(
+    (ROOT / "vocabulaire.txt").read_text("utf-8").split()
+    + os.environ.get("JARVIS_KEYWORDS", "").replace(",", " ").split()
+))[:500]
 # Secondes de silence avant une phrase d'attente (0 : désactivé), puis entre deux phrases.
 FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
 FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))

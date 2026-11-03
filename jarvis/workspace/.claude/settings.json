@@ -1,6 +1,10 @@
 {
   "permissions": {
-    "allow": [],
+    "allow": [
+      "Skill(estimation)",
+      "Skill(mandat)",
+      "Skill(acquereur)"
+    ],
     "deny": [
       "Read(//**/.env)",
       "Read(//**/.env.*)"
