@@ -14,6 +14,9 @@ READ_COMMANDS = {"ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "cd"}
 
 # (mot cherché dans l'action, ce qu'on lit, ce qu'on écrit)
 SUBJECTS = [
+    # Scripts du skill acquereur : avant « acquereur », qui est aussi dans leur chemin.
+    ("rapprocher", "les biens", "la recherche des biens"),
+    ("envoyer_selection", "les envois", "l'envoi de la sélection"),
     ("estimation", "les estimations", "l'estimation"),
     ("mandat", "les mandats", "le mandat"),
     ("acquereur", "les acquéreurs", "la fiche de l'acquéreur"),
