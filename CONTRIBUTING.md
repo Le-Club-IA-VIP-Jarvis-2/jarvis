@@ -59,7 +59,7 @@ La forme technique est décidée : chaque feature est un skill de Jarvis.
 
 Ne les modifie pas sans l'accord du responsable du socle :
 
-- `jarvis/main.py`, `voice.py`, `agents/`, `static/`
+- `jarvis/main.py`, `voice.py`, `fiches.py`, `agents/`, `static/`
 - `jarvis/jarvis.md` : personnalité et ton
 - `jarvis/fillers.py` : phrases d'attente. Une feature ne crée pas les siennes, elle demande à y ajouter son sujet si besoin
 - `jarvis/workspace/.claude/settings.json` et `hooks/` : droits et garde-fou
@@ -88,6 +88,7 @@ Lis `data/schema/README.md` avant toute conception.
 **Dans la saisie**
 - Les informations peuvent arriver en vrac : Jarvis les range et ne redemande pas ce qui a été dit.
 - Il demande les champs obligatoires manquants, et propose le reste une seule fois.
+- Il répond d'abord, sans outil : le bloc `<fiche>` de son message enregistre aussitôt la fiche (`jarvis/fiches.py`, voir `docs/modele-skill.md`).
 - Il n'invente jamais de valeur : ce qui n'a pas été dit reste vide.
 - La dernière information donnée remplace la précédente.
 - Il relit le téléphone, l'e-mail et l'adresse, signale les incohérences sans les corriger, et récapitule avant d'enregistrer.

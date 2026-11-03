@@ -6,7 +6,7 @@ Copie ce modèle dans `jarvis/workspace/.claude/skills/<skill>/SKILL.md`, puis r
 ---
 name: <skill>
 description: <What it does, in one sentence>. Use when the user says "<phrase 1>", "<phrase 2>".
-allowed-tools: Read, Write, Edit, Bash(ls:*)
+allowed-tools: Read, Bash(ls:*)
 ---
 
 # <Titre>
@@ -31,13 +31,13 @@ Everything you write is read aloud in French.
 
 ## Workflow
 
-1. **Start.** Check `<feature>/` in the working directory for a file to resume.
+1. **Start.** For a new capture, read nothing. Only if the agent asks to resume, run `ls <feature>/` and read the matching file.
 2. **Parse the speech.** One sentence can fill several fields, in any order.
-3. **Save the draft** after each turn that adds or changes information.
+3. **Answer at once, with no tool.** Reply with a very brief acknowledgement and the next question, then end the message with one fiche block (see Storage). Never mention saving.
 4. **Ask for missing required fields**, one or two at a time.
 5. **Offer the optional fields** once, in a single question.
 6. **Recap** aloud and ask for confirmation.
-7. **Save the final status** only after confirmation.
+7. **Send the final status** only after confirmation.
 
 ## Parsing rules
 
@@ -62,7 +62,15 @@ Everything you write is read aloud in French.
 
 ## Storage
 
-Save to `<feature>/<YYYY-MM-DD>-<NN>.json` in the working directory, with no personal data in the file name. The file follows `data/schema/commun.schema.json`, with `type_fiche` set to `<estimation, mandat or acquereur>`.
+Never write the file yourself. Every message that adds or changes information ends with exactly one block, on its own line. Jarvis removes it before speaking and updates the file at once:
+
+<fiche>{"type":"<estimation, mandat or acquereur>","nouvelle":true,"champs":{"bien.pieces":4,"bien.dpe":{"etat":"inconnu"}}}</fiche>
+
+- `champs` holds only what changed in this message. A plain value means `renseigne`, and `null` removes a wrong field. `proprietaires[].nom` becomes `proprietaires.0.nom`.
+- Add `"nouvelle":true` to the first block of a new capture only.
+- To resume, add `"reprendre":"<file name without .json>"` to the first block.
+- Add `"statut":"a_completer"` or `"statut":"complete"` only after the recap is confirmed.
+- If you hear « la fiche n'a pas été enregistrée », send the block again.
 ```
 
 Avant de finir, vérifie que :

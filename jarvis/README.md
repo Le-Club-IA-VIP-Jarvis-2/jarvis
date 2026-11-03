@@ -169,6 +169,7 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_WORKDIR` | `./workspace` | Dossier de travail de l'agent |
 | `JARVIS_END_OF_TURN` | `0.8` | Seuil de fin de phrase (0.5 à 0.95) |
 | `JARVIS_BARGE_IN` | `true` | Couper la parole à Jarvis en parlant |
+| `JARVIS_END_OF_TURN_HORIZON` | `2` | Silence anticipé pour la fin de phrase : 0 = 0,5 s, 1 = 1 s, 2 = 2 s, 3 = 3 s |
 | `JARVIS_KEYWORDS` | | Mots à bien reconnaître, séparés par des virgules, en plus de `vocabulaire.txt` |
 | `JARVIS_ASK_PERMISSIONS` | `false` | `true` : cartes Autoriser / Refuser, uniquement devant l'écran |
 | `JARVIS_PERMISSION_TIMEOUT` | `120` | Avec les cartes : secondes avant refus automatique |

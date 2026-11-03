@@ -1,7 +1,7 @@
 ---
 name: estimation
 description: Voice capture of a real estate valuation (avis de valeur). Use when the user says "nouvelle estimation", "créer une estimation", "faire une estimation", or asks to resume or complete an estimation.
-allowed-tools: Read, Write, Edit, Bash(ls:*)
+allowed-tools: Read, Bash(ls:*)
 ---
 
 # Estimation vocale
@@ -27,13 +27,13 @@ Everything you write is read aloud in French.
 
 1. **Start.** For a new estimation, read nothing: no earlier file, spec or schema. Only if the agent asks to resume one, run `ls estimations/` and read the matching file.
 2. **Parse the agent's speech.** One sentence can fill several fields, in any order.
-3. **Answer without tools.** While capturing, use no tool at all: keep the information in the conversation and answer at once with a very brief acknowledgement and the next question. Write the file only at the recap confirmation (step 7), or as `brouillon` when the agent stops or changes subject. Never mention saving anything.
+3. **Answer at once, with no tool.** Use no tool while capturing. Reply with a very brief acknowledgement and the next question, then end your message with one fiche block (see Storage). Saving is instant and silent: never mention it, never repeat back what was said.
 4. **Ask for missing required fields**, following the order of the tables below. Group related questions (« Combien de pièces et de chambres ? »).
 5. **Offer the optional fields** in one single question once required fields are handled. Accept a refusal without insisting.
 6. **Recap** the essentials aloud, naming any field still unknown, and ask for confirmation.
-7. **Save the final status** only after confirmation, then say it is saved in a few words.
+7. **Send the final status** only after confirmation, then say it is saved in a few words.
 
-The agent can interrupt, add something else or go back at any time. If they stop midway, save the file as `brouillon` and say it can be resumed later.
+The agent can interrupt, add something else or go back at any time. If they stop midway, say it can be resumed later: the fiche stays `brouillon`.
 
 ## Parsing rules
 
@@ -115,7 +115,7 @@ If `bien.type_bien` is terrain, local_commercial, immeuble or autre, ask only th
 
 ## Free fields, saved if said, never asked
 
-`proprietaires[].civilite`, `proprietaires[].prenom`, `proprietaires[].adresse_personnelle`, `bien.grenier`, and in `feature`: `historique`, `bureaux`, `hauteur_sous_plafond`, `surfaces_pieces`, `secteur`, `surface_sejour`, `niveaux`, `autres_annexes`, `autres_equipements`, `autres_frais`, `surface_carrez_m2`, `commentaire`.
+`proprietaires[].civilite` (monsieur, madame, societe), `proprietaires[].prenom`, `proprietaires[].adresse_personnelle`, `bien.grenier`, and in `feature`: `historique`, `bureaux`, `hauteur_sous_plafond`, `surfaces_pieces`, `secteur`, `surface_sejour`, `niveaux`, `autres_annexes`, `autres_equipements`, `autres_frais`, `surface_carrez_m2`, `commentaire`.
 
 ## Price
 
@@ -123,27 +123,22 @@ Record a value or a range only if the agent states it, in `feature.prix`. Never 
 
 ## Storage
 
-Save to `estimations/<YYYY-MM-DD>-<NN>.json` in the working directory, where `NN` is the next free two-digit number for that day: run `ls estimations/` once, just before the first save. No personal data in the file name.
+Never write the file yourself. Every message that adds or changes information ends with exactly one block, on its own line. Jarvis removes it before speaking and updates the file at once:
 
-The file follows the common format described in `data/schema/README.md`, and `data/schema/commun.schema.json` is the reference. Use its key names exactly.
-
-```json
-{
-  "version_schema": 1,
-  "type_fiche": "estimation",
-  "statut_saisie": "brouillon",
-  "cree_le": "2026-01-31",
-  "proprietaires": [
-    { "nom": { "etat": "renseigne", "valeur": "Exemple" } }
-  ],
-  "bien": {
-    "dpe": { "etat": "inconnu" }
-  },
-  "feature": {
-    "projet": { "etat": "renseigne", "valeur": "Vendre avant l'été" }
-  }
-}
 ```
+C'est noté. Combien de chambres ?
+<fiche>{"type":"estimation","nouvelle":true,"champs":{"proprietaires.0.nom":"Exemple","bien.type_bien":"maison","bien.pieces":4,"bien.dpe":{"etat":"inconnu"},"bien.parking":{"present":true,"detail":"box"},"feature.projet":"Vendre avant l'été"}}</fiche>
+```
+
+- `type` is always `estimation`.
+- `champs` holds only what changed in this message, as compact JSON. Key names come from the tables above; `proprietaires[].nom` becomes `proprietaires.0.nom`, and the next owner uses `proprietaires.1`.
+- A plain value means `renseigne`. Use `{"etat":"inconnu"}` or `{"etat":"sans_objet"}` for the other states, and `null` to remove a field that was wrong.
+- Add `"nouvelle":true` to the first block of a new estimation, and only there.
+- To resume, add `"reprendre":"<file name without .json>"` to the first block.
+- Add `"statut":"a_completer"` or `"statut":"complete"` only after the recap is confirmed.
+- If you hear « la fiche n'a pas été enregistrée », send the block again.
+
+The saved file follows `data/schema/commun.schema.json`.
 
 Values of `statut_saisie`:
 
@@ -151,4 +146,4 @@ Values of `statut_saisie`:
 - `a_completer`: confirmed, but a required field is `inconnu` or missing.
 - `complete`: confirmed, and every required field is `renseigne` or `sans_objet`.
 
-Check the status yourself against the required lists above before saving, and tell the agent which fields remain if it is `a_completer`.
+Check the status yourself against the required lists above before confirming, and tell the agent which fields remain if it is `a_completer`.

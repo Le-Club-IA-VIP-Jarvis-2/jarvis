@@ -36,13 +36,16 @@ class Listener:
         on_error: Callable[[str], Awaitable[None]],
         end_of_turn: float = 0.8,
         keywords: list[str] | None = None,
+        horizon: int = 2,
     ):
         self.client = client
         self.language = language
         self.on_text, self.on_turn, self.on_error = on_text, on_turn, on_error
-        # Seuil sur la probabilité « silence pendant les 2 prochaines secondes ».
+        # Seuil sur la probabilité de silence pendant les prochaines secondes.
         # Plus haut = Jarvis attend plus longtemps avant de répondre.
         self.end_of_turn = end_of_turn
+        # Durée de ce silence : 0 = 0,5 s, 1 = 1 s, 2 = 2 s, 3 = 3 s.
+        self.horizon = horizon
         self.keywords = keywords or []
         self.audio: asyncio.Queue[bytes] = asyncio.Queue(maxsize=200)
         self._task: asyncio.Task | None = None
@@ -75,7 +78,7 @@ class Listener:
                 await asyncio.sleep(3)
 
     async def _session(self) -> None:
-        config = {"language": self.language, "delay_in_frames": 8}
+        config = {"language": self.language, "delay_in_frames": 7}  # le minimum, soit 560 ms
         if self.keywords:
             config["keywords"] = {"words": self.keywords, "boost": 3}
         async with self.client.stt_realtime(
@@ -110,7 +113,7 @@ class Listener:
                 if not vad or not words or flushing:
                     quiet_steps = 0
                     continue
-                prob = vad[min(2, len(vad) - 1)]["inactivity_prob"]
+                prob = vad[min(self.horizon, len(vad) - 1)]["inactivity_prob"]
                 quiet_steps = quiet_steps + 1 if prob > self.end_of_turn else 0
                 if quiet_steps >= 2:
                     # Tu as fini de parler : on demande à Gradium de livrer

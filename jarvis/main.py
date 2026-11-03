@@ -37,6 +37,7 @@ from fastapi.responses import FileResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 import fillers  # noqa: E402
+from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
@@ -53,6 +54,7 @@ WORKDIR = pathlib.Path(
 ).resolve()
 GREETING = os.environ.get("JARVIS_GREETING", "Bonjour, je t'écoute.")
 END_OF_TURN = float(os.environ.get("JARVIS_END_OF_TURN", "0.8"))
+END_OF_TURN_HORIZON = int(os.environ.get("JARVIS_END_OF_TURN_HORIZON", "2"))
 BARGE_IN = os.environ.get("JARVIS_BARGE_IN", "true").lower() == "true"
 PERMISSION_TIMEOUT = float(os.environ.get("JARVIS_PERMISSION_TIMEOUT", "120"))
 # Vocabulaire à bien reconnaître : vocabulaire.txt, plus JARVIS_KEYWORDS. Gradium
@@ -134,11 +136,15 @@ class Hub:
         self.activity: list[dict] = []   # un élément par tour de l'agent
         self._pump: asyncio.Task | None = None
         self._perm_timers: dict[str, asyncio.Task] = {}
+        self._filter = StreamFilter()
+        self.fiches = FicheStore(WORKDIR)
 
     async def start_agent(self, resume: bool = True) -> None:
         state = load_state() if resume else {}
         if state.get("agent") != AGENT_NAME:
             state = {}
+        self._filter = StreamFilter()
+        self.fiches = FicheStore(WORKDIR, state.get("fiche"))
         self.agent = create_agent(AGENT_NAME, AgentConfig(
             workdir=WORKDIR,
             system_prompt=(ROOT / "jarvis.md").read_text("utf-8"),
@@ -179,11 +185,52 @@ class Hub:
             except Exception:
                 log.exception("Erreur en traitant l'événement %s", ev.kind)
 
+    def _save_state(self, session_id: str | None) -> None:
+        save_state({"agent": AGENT_NAME, "session_id": session_id, "fiche": self.fiches.current})
+
+    async def _warn_fiche(self, reason: object) -> None:
+        """Une fiche non enregistrée se dit à voix haute : l'utilisateur ne regarde pas l'écran."""
+        log.error("Fiche non enregistrée : %s", reason)
+        if self.session:
+            self.session.speaker.say("Attention, la fiche n'a pas été enregistrée. ")
+            self.session.speaker.end()
+            await self.session.on_error(f"Fiche non enregistrée : {reason}")
+
+    async def _apply_block(self, block: str) -> None:
+        try:
+            self.fiches.apply(block)
+        except (FicheError, OSError) as exc:
+            await self._warn_fiche(exc)
+            return
+        self._save_state(self.agent.session_id)
+
     async def _on_event(self, ev: AgentEvent) -> None:
         if ev.kind == "session":
-            save_state({"agent": AGENT_NAME, "session_id": ev.data["session_id"]})
+            self._save_state(ev.data["session_id"])
             return
 
+        # Les blocs de fiche ne sont ni lus à voix haute, ni affichés.
+        if ev.kind == "text_delta":
+            spoken, blocks, opened = self._filter.feed(ev.text)
+            ev.text = spoken
+            if spoken:
+                await self._dispatch(ev)
+            if opened:  # la phrase est finie : la voix n'attend pas la fin du bloc
+                await self._dispatch(AgentEvent("text_break"))
+            for block in blocks:
+                await self._apply_block(block)
+            return
+        if ev.kind in ("text_break", "turn_done"):
+            rest, broken = self._filter.flush()
+            if rest:
+                await self._dispatch(AgentEvent("text_delta", text=rest))
+            if broken:
+                await self._warn_fiche("bloc incomplet")
+            if ev.kind == "turn_done":
+                ev.text = strip_blocks(ev.text)
+        await self._dispatch(ev)
+
+    async def _dispatch(self, ev: AgentEvent) -> None:
         if ev.kind == "permission_request" and not ASK_PERMISSIONS:
             log.info("Action refusée sans question : %s %s", ev.tool_name, ev.text)
             await self.agent.respond_permission(ev.tool_id, False)
@@ -266,7 +313,8 @@ class VoiceSession:
         self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
                                                    api_key=GRADIUM_API_KEY)
         self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
-                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS)
+                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
+                                 horizon=END_OF_TURN_HORIZON)
         self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
         self.muted = False        # True : on ne lit plus la suite du tour en cours
