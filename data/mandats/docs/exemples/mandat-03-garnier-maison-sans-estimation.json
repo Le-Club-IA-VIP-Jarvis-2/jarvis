@@ -34,7 +34,12 @@
         { "date_naissance": "1968-01-23", "lieu_naissance": "Saint-Étienne", "nationalite": "française" }
       ]
     },
-    "situation_familiale": { "etat": "renseigne", "valeur": { "situation": "divorce" } },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "divorce" }
+      ]
+    },
     "residence_fiscale": { "etat": "renseigne", "valeur": "France" },
     "copropriete": { "etat": "renseigne", "valeur": false },
     "lots": { "etat": "sans_objet" },

@@ -34,7 +34,12 @@
         { "date_naissance": "1990-11-05", "lieu_naissance": "Lyon", "nationalite": "française" }
       ]
     },
-    "situation_familiale": { "etat": "renseigne", "valeur": { "situation": "celibataire" } },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "celibataire" }
+      ]
+    },
     "residence_fiscale": { "etat": "renseigne", "valeur": "France" },
     "copropriete": { "etat": "renseigne", "valeur": true },
     "lots": {

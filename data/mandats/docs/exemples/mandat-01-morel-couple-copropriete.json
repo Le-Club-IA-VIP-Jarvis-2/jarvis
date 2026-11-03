@@ -49,7 +49,10 @@
     },
     "situation_familiale": {
       "etat": "renseigne",
-      "valeur": { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Lyon 3e" }
+      "valeur": [
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Lyon 3e" },
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Lyon 3e" }
+      ]
     },
     "residence_fiscale": { "etat": "renseigne", "valeur": "France" },
     "copropriete": { "etat": "renseigne", "valeur": true },

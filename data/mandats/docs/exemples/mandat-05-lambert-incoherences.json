@@ -32,7 +32,12 @@
         { "date_naissance": "2010-05-12", "lieu_naissance": "Lyon", "nationalite": "française" }
       ]
     },
-    "situation_familiale": { "etat": "renseigne", "valeur": { "situation": "pacse" } },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "pacse" }
+      ]
+    },
     "copropriete": { "etat": "renseigne", "valeur": true },
     "lots": {
       "etat": "renseigne",

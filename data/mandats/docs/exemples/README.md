@@ -16,7 +16,7 @@ La spec nomme ces champs sans fixer leur structure. Proposition retenue dans les
 
 - `feature.complement_adresse` : rangé ici en attendant la décision 2 (ajout au format commun, dans `bien`).
 - `feature.etat_civil` : liste dans le même ordre que `proprietaires`, chaque élément avec `date_naissance` (AAAA-MM-JJ), `lieu_naissance`, `nationalite`, `profession`.
-- `feature.situation_familiale` : un seul objet pour le bien, avec `situation` (`celibataire`, `marie`, `pacse`, `divorce`, `veuf`), et si marié `regime_matrimonial`, `date_mariage`, `mairie_mariage`.
+- `feature.situation_familiale` : liste dans le même ordre que `proprietaires` (deux co-propriétaires ne sont pas forcément mariés ensemble), chaque élément avec `situation` (`celibataire`, `marie`, `pacse`, `divorce`, `veuf`), et si marié `regime_matrimonial`, `date_mariage`, `mairie_mariage`.
 - `feature.lots` : liste avec `numero`, `description`, `tantiemes`, `principal` (oui ou non), `surface_privative_m2`, `date_attestation_surface`. Un élément de lot omet ce qui n'a pas été dit.
 - `feature.numero_mandat` : `sans_objet` tant que le PDF définitif n'est pas produit (le numéro est attribué à ce moment-là).
 
