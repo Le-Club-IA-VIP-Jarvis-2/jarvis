@@ -87,7 +87,7 @@ def _bien(r: dict) -> str:
     lieu = r["lieu"] + (f" · {r['secteur']}" if r.get("secteur") else "")
     classe = "bien proche" if r["categorie"] == "proche" else "bien"
     origine = r.get("origine", "")
-    badge = (f'<span class="origine{" mandat" if origine.startswith("Mandat") else ""}">{e(origine)}</span>'
+    badge = (f'<span class="origine{" mandat" if "mandat" in origine.lower() else ""}">{e(origine)}</span>'
              if origine else "")
     vignette = (f'<img class="vignette" src="{r["photo_data"]}" alt="">' if r.get("photo_data")
                 else '<span class="vignette"></span>')

@@ -7,14 +7,25 @@ Feature **Acquéreurs**, skill `acquereur`. Rédigé par Sébastien pour l'équi
 > « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros. »
 
 1. Jarvis dit « Je note, je cherche les biens. » et crée la fiche de l'acquéreur au format commun (`data/schema`).
-2. Un script parcourt le **stock de l'agence**, lu dans son flux d'annonces au format **Poliris**, plus les **mandats de l'équipe** (le mandat signé dans la journée apparaît « Mandat du jour »). Le rapprochement est tolérant : budget à + 5 % avec une alerte, pistes proches jusqu'à + 10 % ou un critère manqué, critères obligatoires ou souhaités.
+2. Un script parcourt le **stock de l'agence**, lu dans son flux d'annonces au format **Poliris**, plus les **mandats de l'équipe**, mais seulement une fois **validés** : numéro de mandat attribué par `valider` et saisie « complète ». Un brouillon n'est jamais proposé, car on ne peut proposer un bien qu'avec un mandat signé. Le rapprochement est tolérant : budget à + 5 % avec une alerte, pistes proches jusqu'à + 10 % ou un critère manqué, critères obligatoires ou souhaités.
 3. L'agence de démonstration travaille sur **deux secteurs**, le Haut-Rhin et le nord de Lyon. Sans secteur donné, Jarvis cherche sur les deux, le dit, et demande « Plutôt côté Lyon ou côté Haut-Rhin ? ».
-4. Une **carte** s'affiche à l'écran : la fiche de l'acquéreur, les biens numérotés avec photo, origine (« Stock agence » ou « Mandat du jour ») et prix au m².
+4. Une **carte** s'affiche à l'écran : la fiche de l'acquéreur, les biens numérotés avec photo, origine (« Stock agence » ou « Nouveau mandat », et « Mandat du jour » s'il a été validé aujourd'hui) et prix au m².
    - **Secteur lyonnais :** prix du secteur DVF et tendance sur un an (« secteur 3 800 €/m², en hausse de 4 % sur un an, ventes de juillet 2025 à juin 2026 »).
    - **Haut-Rhin :** DVF n'existe pas en Alsace-Moselle. La carte donne le **repère des notaires d'Alsace-Moselle** (« appartements anciens, commune de Mulhouse : 1 160 €/m², en baisse de 4 % sur un an, ventes 2024 »), en précisant son échelle (commune, secteur ou département) et que ce n'est pas un prix du quartier.
 5. Après le **« oui, envoie-la »** de l'agent, et seulement après, Jarvis envoie la sélection : en fichier `.eml` par défaut, ou par un vrai envoi Composio (Gmail) ou SMTP, toujours vers une **adresse de test**, jamais vers l'acquéreur.
 
 Elle répond au test surprise du jury : « une maison avec piscine », « un studio près de la gare », « un loft », « un terrain non viabilisé », « une maison près de la frontière suisse »… Tout critère imprévu passe par une recherche dans le texte des annonces.
+
+### Quels mandats sont proposés
+
+Le skill mandat enregistre la fiche à chaque tour de parole, donc un brouillon peut déjà avoir un prix de vente. Le rapprochement ne retient un mandat de `jarvis/workspace/mandats/` (ou `biens/`) que si :
+
+- `feature.numero_mandat` est à l'état `renseigne`, avec une valeur non vide. Ce numéro n'est attribué que par `valider`, le script du skill mandat (Brian), qui refuse un mandat incomplet et produit le PDF définitif ;
+- `statut_saisie` vaut `complete`.
+
+Tout autre mandat est ignoré sans bruit. Avec `DEBUG=true` dans `jarvis/.env`, une ligne « mandat ignoré : … » est écrite sur la sortie d'erreur. Les 5 mandats fictifs d'Amine (`data/mandats/docs/exemples/`) n'ont pas encore de numéro : aucun n'est proposé, et c'est voulu.
+
+**Libellé :** « Nouveau mandat ». « Mandat du jour » s'affiche seulement si la fiche porte `feature.valide_le` (date de validation, AAAA-MM-JJ) égale à aujourd'hui. Ce champ est une **proposition faite à Brian** pour `valider`. Sans lui, le libellé reste « Nouveau mandat » : `cree_le` est la date du premier brouillon, il n'est jamais utilisé. Le registre des mandats n'a pas encore de format décrit, il n'est donc pas lu.
 
 ## Les fichiers
 
@@ -25,7 +36,8 @@ Elle répond au test surprise du jury : « une maison avec piscine », « un stu
 | `…/scripts/envoyer_selection.py` | Envoie la sélection, seulement avec `--confirme` (le « oui » de l'agent) |
 | `…/scripts/importer_flux.py` | Importe le stock depuis le flux Poliris (dossier, archive .zip ou URL) |
 | `…/scripts/rapprochement.py`, `carte.py`, `poliris.py`, `dvf.py`, `reperes.py`, `envoi.py`, `commun.py` | Modules : règles de rapprochement, carte et mail, lecture Poliris, prix du secteur DVF, repères des notaires, envoi, outils |
-| `…/tests/test_rapprochement.py` | 36 tests, sans clé ni réseau |
+| `…/tests/test_rapprochement.py` | 42 tests, sans clé ni réseau |
+| `…/tests/fixtures/mandats-amine/` | Copie des 5 mandats fictifs d'Amine (`origin/amine/mandats`), pour tester le filtre des mandats |
 | `…/tests/validation_poliris/lancer.ts` | Lance le validateur Poliris d'origine sur le flux |
 | `data/acquereurs/docs/spec.md` | Règles métier et sources |
 | `data/acquereurs/docs/exemples/` | Acquéreurs fictifs, flux Poliris de démonstration, cache DVF, repères des notaires, outil de génération du flux |
@@ -103,7 +115,7 @@ En cas d'échec (clé refusée, réseau), le mail reste en fichier et Jarvis le 
 ## Tester
 
 ```bash
-# 36 tests, sans clé ni réseau
+# 42 tests, sans clé ni réseau
 python3 jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
 
 # Le validateur Poliris d'origine, hors ligne (Node 22 ou Docker)

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import datetime as dt
 import http.server
 import json
 import os
@@ -45,7 +46,7 @@ import reperes  # noqa: E402
 from commun import DVF_GRAINE, FLUX_DEMO, PROJET, WORKSPACE, aujourd_hui, lire_json, valeur  # noqa: E402
 from importer_flux import importer  # noqa: E402
 from poliris import convertir, decouper, lire_paquet  # noqa: E402
-from rapprochement import charger_biens, contient, rapprocher, resume_oral  # noqa: E402
+from rapprochement import charger_biens, contient, origine, rapprocher, resume_oral  # noqa: E402
 
 _urlopen = urllib.request.urlopen
 
@@ -379,32 +380,90 @@ class ReperesNotaires(unittest.TestCase):
                     self.assertLessEqual(abs(valeur(b["bien"], "prix_vente_eur") / r["valeur"] - 1), 0.25)
 
 
-class MandatDuJour(unittest.TestCase):
-    """L'histoire de la démo : on estime, on fait le mandat, on trouve l'acheteur."""
+class MandatsDeLEquipe(unittest.TestCase):
+    """Seul un mandat validé (numéro attribué par `valider`, saisie complète) est proposé.
 
-    def test_mandat_present_et_sans_doublon(self):
-        ws = workspace_importe()
-        try:
-            (ws / "mandats").mkdir()
-            doublon = copy.deepcopy(lire_json(ws / "acquereurs" / "stock" / "LY-003.json"))
-            doublon["cree_le"] = aujourd_hui()
-            (ws / "mandats" / f"{aujourd_hui()}-01.json").write_text(json.dumps(doublon), "utf-8")
-            nouveau = {"version_schema": 1, "type_fiche": "mandat", "statut_saisie": "complete",
-                       "cree_le": aujourd_hui(), "bien": {
-                           "ville": R("Caluire-et-Cuire"), "code_postal": R("69300"), "type_bien": R("appartement"),
-                           "pieces": R(3), "surface_habitable_m2": R(66), "prix_vente_eur": R(249000),
-                           "exterieur": R({"present": True, "detail": "balcon"})}}
-            (ws / "mandats" / f"{aujourd_hui()}-02.json").write_text(json.dumps(nouveau), "utf-8")
-            biens, _ = charger_biens(ws)
-            self.assertEqual(len(biens), 106)  # 105 du stock + 2 mandats - 1 doublon (même n° de mandat)
-            res = rapprocher(fiche(T3_BALCON[0], {**T3_BALCON[1], "secteurs": ["Lyon"]}), biens, dvf.lire_cache(ws))
-            par_ref = {r["ref"]: r for r in res["correspondants"]}
-            self.assertNotIn("LY-003", par_ref)
-            nouveau_ref = f"mandat-{aujourd_hui()}-02"
-            self.assertEqual(par_ref[nouveau_ref]["origine"], "Mandat du jour")
-            self.assertEqual(par_ref[nouveau_ref]["dvf"]["mediane_m2"], 3800)
-        finally:
-            shutil.rmtree(ws)
+    Fixtures : les 5 mandats fictifs d'Amine (origin/amine/mandats, data/mandats/docs/exemples/),
+    copiés tels quels dans fixtures/mandats-amine/ : aucun n'a encore de numéro.
+    """
+
+    FIXTURES = ICI / "fixtures" / "mandats-amine"
+
+    def setUp(self):
+        self.ws = workspace_importe()
+        (self.ws / "mandats").mkdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.ws)
+
+    def deposer(self, nom: str, fiche: dict) -> None:
+        (self.ws / "mandats" / nom).write_text(json.dumps(fiche, ensure_ascii=False), "utf-8")
+
+    def mandats_retenus(self) -> dict:
+        return {b["_ref"]: b for b in charger_biens(self.ws)[0] if b["_source"] == "mandat"}
+
+    def valide(self, nom: str, numero: str = "2026-001", **feature) -> dict:
+        f = lire_json(self.FIXTURES / nom)
+        f["feature"]["numero_mandat"] = R(numero)
+        for cle, v in feature.items():
+            f["feature"][cle] = R(v)
+        return f
+
+    def test_les_cinq_sans_numero_sont_ignores(self):
+        for chemin in sorted(self.FIXTURES.glob("*.json")):
+            shutil.copy(chemin, self.ws / "mandats" / chemin.name)
+        self.assertEqual(len(list((self.ws / "mandats").glob("*.json"))), 5)
+        self.assertEqual(self.mandats_retenus(), {})  # 01 et 03 sont « complete », mais sans numéro
+        self.assertEqual(len(charger_biens(self.ws)[0]), 105)
+
+    def test_mandat_valide_retenu_nouveau_mandat(self):
+        self.deposer("m.json", self.valide("mandat-01-morel-couple-copropriete.json"))
+        retenus = self.mandats_retenus()
+        self.assertEqual(list(retenus), ["mandat-m"])
+        res = rapprocher(fiche({"types_bien": ["appartement"], "villes": ["Lyon 3e"]}), charger_biens(self.ws)[0])
+        r = next(x for x in res["correspondants"] + res["proches"] if x["ref"] == "mandat-m")
+        self.assertEqual(r["origine"], "Nouveau mandat")  # cree_le n'est jamais utilisé
+
+    def test_mandat_du_jour_seulement_avec_date_de_validation(self):
+        hier = (dt.date.fromisoformat(aujourd_hui()) - dt.timedelta(days=1)).isoformat()
+        self.deposer("a.json", self.valide("mandat-01-morel-couple-copropriete.json", "2026-001", valide_le=aujourd_hui()))
+        self.deposer("b.json", self.valide("mandat-03-garnier-maison-sans-estimation.json", "2026-002", valide_le=hier))
+        biens = {b["_ref"]: b for b in charger_biens(self.ws)[0]}
+        self.assertEqual(origine(biens["mandat-a"]), "Mandat du jour")
+        self.assertEqual(origine(biens["mandat-b"]), "Nouveau mandat")
+
+    def test_numero_mais_incomplet_ignore(self):
+        self.deposer("incomplet.json", self.valide("mandat-02-petit-meme-adresse.json"))     # a_completer
+        self.deposer("brouillon.json", self.valide("mandat-04-roux-brouillon.json"))        # brouillon
+        self.deposer("incoherent.json", self.valide("mandat-05-lambert-incoherences.json"))  # a_completer
+        vide = self.valide("mandat-03-garnier-maison-sans-estimation.json", numero=" ")      # numéro vide
+        self.deposer("vide.json", vide)
+        self.assertEqual(self.mandats_retenus(), {})
+
+    def test_doublon_avec_le_stock(self):
+        """Un mandat validé déjà diffusé dans le flux (même numéro) n'apparaît qu'une fois."""
+        stock = lire_json(self.ws / "acquereurs" / "stock" / "LY-003.json")
+        mandat = copy.deepcopy(stock)
+        mandat["statut_saisie"] = "complete"  # même numéro M-LY-103, version validée
+        self.deposer("doublon.json", mandat)
+        biens = charger_biens(self.ws)[0]
+        self.assertEqual(len(biens), 105)
+        refs = {b["_ref"] for b in biens}
+        self.assertIn("mandat-doublon", refs)
+        self.assertNotIn("LY-003", refs)
+
+    def test_journal_en_mode_debug(self):
+        shutil.copy(self.FIXTURES / "mandat-04-roux-brouillon.json", self.ws / "mandats" / "x.json")
+        p = subprocess.run([sys.executable, "-c", "import sys, pathlib; sys.path.insert(0, sys.argv[1]); "
+                            "import rapprochement; rapprochement.charger_biens(pathlib.Path(sys.argv[2]))",
+                            str(SCRIPTS), str(self.ws)], capture_output=True, text=True,
+                           env={**os.environ, "DEBUG": "true"})
+        self.assertIn("mandat ignoré : x.json, pas de numéro de mandat", p.stderr)
+        p = subprocess.run([sys.executable, "-c", "import sys, pathlib; sys.path.insert(0, sys.argv[1]); "
+                            "import rapprochement; rapprochement.charger_biens(pathlib.Path(sys.argv[2]))",
+                            str(SCRIPTS), str(self.ws)], capture_output=True, text=True,
+                           env={**os.environ, "DEBUG": "false"})
+        self.assertEqual(p.stderr, "")  # sans bruit par défaut
 
 
 class PrixDuSecteur(unittest.TestCase):

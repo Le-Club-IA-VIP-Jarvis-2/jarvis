@@ -23,7 +23,7 @@ import re
 import dvf
 
 from commun import (DOSSIER_STOCK, DOSSIERS_MANDATS, aujourd_hui, champ, euros,
-                    euros_oral, lire_json, normaliser, pourcent, valeur)
+                    euros_oral, journal, lire_json, normaliser, pourcent, valeur)
 
 # ------------------------------------------------------------------ réglages
 
@@ -71,12 +71,30 @@ POINTS = {"tolerance": -6, "a_verifier": -4, "proche": -20, "manque": -8, "bonus
 
 # ------------------------------------------------------------------ biens
 
+def mandat_valide(fiche: dict) -> tuple[bool, str]:
+    """Un mandat n'est proposé à un acquéreur qu'une fois validé, donc signé.
+
+    Le skill mandat enregistre un brouillon à chaque tour de parole. Seul `valider`
+    (script du skill mandat) attribue `feature.numero_mandat`, et seulement à une
+    fiche « complete » (data/mandats/docs/spec.md, section 10). On exige les deux.
+    Renvoie (valide, raison du refus).
+    """
+    etat, numero = champ(fiche.get("feature"), "numero_mandat")
+    if etat != "renseigne" or not str(numero or "").strip():
+        return False, "pas de numéro de mandat (pas encore validé)"
+    if fiche.get("statut_saisie") != "complete":
+        return False, f"statut de saisie « {fiche.get('statut_saisie')} »"
+    return True, ""
+
+
 def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
     """Toutes les fiches de biens en vente : un bien avec un prix de vente.
 
     Deux origines, au même format commun :
-    - le stock de l'agence, importé de son flux d'annonces (acquereurs/stock/) ;
-    - les mandats de l'équipe (mandats/, biens/), dont le mandat signé dans la journée.
+    - le stock de l'agence, importé de son flux d'annonces (acquereurs/stock/) :
+      des annonces déjà diffusées, donc sous mandat ;
+    - les mandats de l'équipe (mandats/, biens/), seulement s'ils sont validés
+      (numéro attribué, saisie complète). Un brouillon est ignoré sans bruit.
     Un mandat déjà présent dans le stock (même numéro de mandat) n'est gardé qu'une
     fois, dans sa version mandat, la plus récente.
     Chaque bien reçoit _ref (nom du fichier) et _source (stock ou mandat).
@@ -89,7 +107,7 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
             continue
         for chemin in sorted(dossier.glob("*.json")):
             if chemin.name.startswith("_"):
-                continue  # compte rendu d'import
+                continue  # compte rendu d'import, registre...
             try:
                 fiche = lire_json(chemin)
             except (OSError, ValueError):
@@ -99,6 +117,11 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
                 continue
             if valeur(fiche["bien"], "prix_vente_eur") is None:
                 continue  # pas encore en vente (une estimation, par exemple)
+            if source == "mandat":
+                valide, raison = mandat_valide(fiche)
+                if not valide:
+                    journal(f"mandat ignoré : {chemin.name}, {raison}")
+                    continue
             fiche["_ref"] = chemin.stem if source == "stock" else f"mandat-{chemin.stem}"
             fiche["_source"] = source
             biens.append(fiche)
@@ -109,10 +132,15 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
 
 
 def origine(fiche: dict) -> str:
-    """« Stock agence », ou « Mandat du jour » pour un mandat créé aujourd'hui."""
+    """« Stock agence », « Nouveau mandat », ou « Mandat du jour » s'il a été validé aujourd'hui.
+
+    La date de validation est lue dans `feature.valide_le` (AAAA-MM-JJ), si le script
+    `valider` du skill mandat l'écrit (proposition en attente). Jamais `cree_le`, qui
+    est la date du premier brouillon.
+    """
     if fiche.get("_source") == "stock":
         return "Stock agence"
-    return "Mandat du jour" if fiche.get("cree_le") == aujourd_hui() else "Mandat récent"
+    return "Mandat du jour" if valeur(fiche.get("feature"), "valide_le") == aujourd_hui() else "Nouveau mandat"
 
 
 def texte_du_bien(fiche: dict) -> str:

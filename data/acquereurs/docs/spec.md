@@ -23,9 +23,9 @@ Une fiche de bien est **en vente** quand elle a un `bien.prix_vente_eur` renseig
 | Origine | Dossier | Affiché sur la carte |
 |---|---|---|
 | Le stock de l'agence, importé de son flux d'annonces | `jarvis/workspace/acquereurs/stock/` | « Stock agence » |
-| Les mandats de l'équipe (feature Mandats), et la fiche de bien commune si elle est rangée à part | `jarvis/workspace/mandats/`, `jarvis/workspace/biens/` | « Mandat du jour » s'il est créé aujourd'hui, sinon « Mandat récent » |
+| Les mandats de l'équipe (feature Mandats), et la fiche de bien commune si elle est rangée à part | `jarvis/workspace/mandats/`, `jarvis/workspace/biens/`, **seulement les mandats validés** (`feature.numero_mandat` renseigné et `statut_saisie` à `complete`) | « Nouveau mandat », ou « Mandat du jour » si `feature.valide_le` est aujourd'hui |
 
-Un mandat qui figure aussi dans le stock (même `feature.numero_mandat`) n'apparaît qu'une fois, dans sa version mandat. C'est l'histoire de la démo : on estime, on fait le mandat, et le bien est proposé à l'acheteur dans la minute. Une estimation sans prix de vente n'est pas proposée.
+Un mandat qui figure aussi dans le stock (même `feature.numero_mandat`) n'apparaît qu'une fois, dans sa version mandat. C'est l'histoire de la démo : on estime, on fait le mandat, on le valide, et le bien est proposé à l'acheteur dans la minute. Un brouillon de mandat n'est jamais proposé : on ne peut proposer un bien qu'avec un mandat signé. Une estimation sans prix de vente n'est pas proposée.
 
 ### 2.1 Le flux d'annonces : format Poliris
 
@@ -128,7 +128,7 @@ Un critère est **obligatoire** par défaut. L'agent l'adoucit en disant « si p
 
 ## 5. La carte
 
-Écrite par le script dans `jarvis/workspace/acquereurs/cartes/<fiche>.html`, page autonome sans script : la fiche de l'acquéreur (nom, coordonnées, critères en étiquettes, les souhaités en pointillés), les biens numérotés avec prix, atouts, alertes, origine (« Stock agence » ou « Mandat du jour ») et prix du secteur, les pistes proches avec ce qui ne va pas, la source DVF et sa période, et l'état de l'envoi. Les numéros permettent de dire « sans le deuxième ».
+Écrite par le script dans `jarvis/workspace/acquereurs/cartes/<fiche>.html`, page autonome sans script : la fiche de l'acquéreur (nom, coordonnées, critères en étiquettes, les souhaités en pointillés), les biens numérotés avec prix, atouts, alertes, origine (« Stock agence », « Nouveau mandat » ou « Mandat du jour ») et prix du secteur, les pistes proches avec ce qui ne va pas, la source DVF et sa période, et l'état de l'envoi. Les numéros permettent de dire « sans le deuxième ».
 
 ## 6. L'envoi
 

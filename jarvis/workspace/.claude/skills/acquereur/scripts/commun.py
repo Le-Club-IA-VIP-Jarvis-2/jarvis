@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import pathlib
 import re
 import sys
@@ -50,6 +51,12 @@ def repondre(resultat: dict, code: int = 0) -> None:
 
 def echec(message: str, **extra) -> None:
     repondre({"success": False, "erreur": message, **extra}, code=1)
+
+
+def journal(message: str) -> None:
+    """Une ligne de mise au point sur la sortie d'erreur, seulement avec DEBUG=true (réglage du socle)."""
+    if os.environ.get("DEBUG", "").lower() == "true":
+        print(f"[acquereur] {message}", file=sys.stderr)
 
 
 def aujourd_hui() -> str:
