@@ -5,9 +5,10 @@ Feature du CRM de l'agence : suivre les personnes qui cherchent à acheter (crit
 ## Où on en est
 
 - **Spécification :** `docs/spec.md`, proposition à valider par la direction.
-- **Exemples fictifs :** 3 acquéreurs dans `docs/exemples/`, et le stock d'une agence fictive en flux Poliris dans `docs/exemples/flux/Annonces.csv` (15 biens en vente dans de vraies communes, et une location écartée à l'import).
-- **Prix du secteur :** médianes DVF des communes de la démo dans `docs/exemples/dvf-cache.json` (agrégats de données publiques, aucune vente individuelle).
-- **Skill :** `jarvis/workspace/.claude/skills/acquereur/`. Import du stock, fiche, rapprochement tolérant avec les mandats de l'équipe, prix du secteur, carte à l'écran, mail de sélection préparé en fichier après le « oui » de l'agent.
+- **Documentation pour l'équipe :** [docs/nouvel-acquereur.md](docs/nouvel-acquereur.md) (fichiers, données, variables, tests).
+- **Exemples fictifs :** 3 acquéreurs dans `docs/exemples/`, et le stock d'une agence fictive sur deux secteurs (Haut-Rhin et nord de Lyon) en paquet Poliris dans `docs/exemples/flux/` : 105 annonces validées, avec illustrations.
+- **Prix du secteur :** médianes et tendances DVF des communes lyonnaises dans `docs/exemples/dvf-cache.json` (agrégats de données publiques, aucune vente individuelle). Pas de DVF en Alsace-Moselle : pour le Haut-Rhin, repères des notaires d'Alsace-Moselle (ventes 2024) dans `docs/exemples/reperes-notaires-haut-rhin.json`.
+- **Skill :** `jarvis/workspace/.claude/skills/acquereur/`. Import du stock, fiche, rapprochement tolérant avec les mandats de l'équipe, prix et tendance du secteur, repère des notaires dans le Haut-Rhin, carte, envoi après le « oui » de l'agent.
 - **Brancher un vrai stock :** `JARVIS_FLUX_ANNONCES=/chemin/export.zip` (ou une URL) dans `jarvis/.env`, puis « mets à jour le stock ».
 
 ## Tester
@@ -18,7 +19,7 @@ Les tests n'ont besoin d'aucune clé ni de réseau :
 python3 jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
 ```
 
-À la voix ou au clavier, dans Jarvis : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros », puis « Oui, envoie-la ». La carte s'ouvre à l'écran, et le mail préparé est dans `jarvis/workspace/acquereurs/envois/`.
+À la voix ou au clavier, dans Jarvis : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros », « Côté Lyon », « C'est cher pour le quartier ? », puis « Oui, envoie-la ». La carte s'ouvre à l'écran, et le mail est dans `jarvis/workspace/acquereurs/envois/`.
 
 > [!IMPORTANT]
 > Claude Code ignore les droits de `jarvis/workspace/.claude/settings.json` tant que le dossier n'a pas été approuvé. Une seule fois par poste : lance `claude` dans le dossier du dépôt, accepte la question de confiance, puis quitte. Sans ça, Jarvis répond qu'il ne peut pas lancer la recherche.

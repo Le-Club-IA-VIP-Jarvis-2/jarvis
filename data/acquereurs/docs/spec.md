@@ -1,6 +1,6 @@
 # Nouvel acquéreur avec Jarvis : spécification
 
-**État : proposition à valider par la direction.** Rédigée par Sébastien, mise à jour le 3 novembre 2026 (stock en flux Poliris, prix du secteur DVF). Le skill `jarvis/workspace/.claude/skills/acquereur/` l'applique déjà, pour la démo du hackathon, sur des données fictives. Les tolérances et la liste des champs obligatoires ci-dessous sont des propositions, pas des règles de l'agence.
+**État : proposition à valider par la direction.** Rédigée par Sébastien, mise à jour le 3 novembre 2026 (stock en flux Poliris sur deux secteurs, prix et tendance DVF, repères des notaires dans le Haut-Rhin, envoi réel désactivé par défaut). La documentation pour l'équipe est dans [nouvel-acquereur.md](nouvel-acquereur.md). Le skill `jarvis/workspace/.claude/skills/acquereur/` l'applique déjà, pour la démo du hackathon, sur des données fictives. Les tolérances et la liste des champs obligatoires ci-dessous sont des propositions, pas des règles de l'agence.
 
 ## 1. Le besoin
 
@@ -32,9 +32,10 @@ Un mandat qui figure aussi dans le stock (même `feature.numero_mandat`) n'appar
 Les logiciels d'agence diffusent leur stock vers les portails par un fichier d'échange. Le plus documenté publiquement est le format **Poliris** : un fichier `Annonces.csv`, souvent dans une archive `.zip`, une annonce par ligne, des champs entre guillemets séparés par `!#`, repérés par leur rang.
 
 - `importer_flux.py` lit ce fichier, une archive ou une URL, et convertit chaque **vente** en fiche au format commun. Il n'y a pas de second format interne. Les locations sont écartées.
-- La source est la variable `JARVIS_FLUX_ANNONCES` (fichier, `.zip` ou URL). Par défaut, c'est le flux de démonstration `docs/exemples/flux/Annonces.csv`, qui contient les 15 biens fictifs et une location. Brancher le vrai export d'une agence revient à changer cette variable.
+- La source est la variable `JARVIS_FLUX_ANNONCES` (fichier, `.zip` ou URL). Par défaut, c'est le paquet de démonstration `docs/exemples/flux/` (Annonces.csv, Config.txt, Photos.cfg et photos) : une agence fictive, deux identifiants d'agence, 52 biens dans le Haut-Rhin et 53 dans le secteur lyonnais, validés par le validateur Poliris. Brancher le vrai export d'une agence revient à changer cette variable.
 - L'import « annule et remplace », comme chez les portails : une annonce absente du nouveau flux sort du stock. Un flux local modifié est réimporté automatiquement à la recherche suivante (une dizaine de millisecondes). Une URL est téléchargée par `importer_flux.py`, ou à la première recherche si le stock est vide.
-- Le format a 329 rangs en version 4.09, et 333 à 334 dans les versions récentes. La lecture se fait par rang et tolère les colonnes en plus ou en moins. L'encodage, UTF-8 ou Windows-1252, est détecté.
+- Le format a 329 rangs en version 4.09 et 334 en 4.11, version du flux de démonstration. La lecture se fait par rang et tolère les colonnes en plus ou en moins. L'encodage, UTF-8 ou Windows-1252, est détecté.
+- Rangs ajoutés : 181 sous-type (villa, corps de ferme, maison de ville, loft), 223 et 250 terrain constructible et viabilisé, 85 photo, 298 et 299 position.
 
 Correspondance des rangs utilisés :
 
@@ -63,9 +64,11 @@ Poliris n'a pas de champ « jardin » : le jardin, la cour, la loggia et le type
 
 ### 2.2 Le prix du secteur : DVF
 
-Pour chaque bien proposé, la carte affiche son prix au m² et le **prix médian au m² des ventes comparables** des trois dernières années complètes (2023 à 2025 aujourd'hui), dans la même commune, ou le même arrondissement à Lyon, Paris et Marseille. Jarvis peut dire : « Il est à 3 600 euros le mètre carré, et le secteur se vend autour de 3 500. »
+Pour chaque bien proposé, la carte affiche son prix au m² et le **prix médian au m² des ventes comparables** des 36 derniers mois disponibles (juillet 2023 à juin 2026 aujourd'hui), dans la même commune, ou le même arrondissement à Lyon, Paris et Marseille, avec la **tendance** : les 12 derniers mois contre les 12 précédents, publiée seulement avec au moins 30 ventes de chaque côté. Jarvis peut dire : « Il est à 3 800 euros le mètre carré, et le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an. »
 
-- **Source :** « Demandes de valeurs foncières géolocalisées » (DGFiP, mis en forme par Etalab), un fichier CSV par commune et par année, gratuit, sans clé, sous Licence Ouverte 2.0.
+**Pas de DVF en Alsace-Moselle.** La notice officielle de la DGFiP exclut le Bas-Rhin, le Haut-Rhin et la Moselle, dont les ventes relèvent du livre foncier, et aucune base ouverte équivalente n'existe. Dans le Haut-Rhin, la carte et Jarvis donnent à la place le **repère des notaires d'Alsace-Moselle** (ventes 2024), à l'échelle de la commune, du secteur ou du département, toujours présenté comme un repère et jamais comme un prix du quartier. Détail dans [nouvel-acquereur.md](nouvel-acquereur.md).
+
+- **Source :** « Demandes de valeurs foncières géolocalisées » (DGFiP, mis en forme par Etalab), gratuit, sans clé, sous Licence Ouverte 2.0. La livraison d'octobre 2026 va jusqu'au 30 juin 2026 en fichiers nationaux annuels, qui construisent le cache. Les fichiers par commune, arrêtés à fin 2025, servent seulement au calcul en arrière-plan d'une commune absente du cache.
 - **Comparables :** ventes d'un seul logement (dépendances comprises, sans local commercial), même type de bien, et même nombre de pièces quand il y a au moins 20 ventes, sinon toutes tailles. Les prix au m² hors de 500 à 25 000 € sont écartés.
 - **Pas la section cadastrale :** les biens n'ont pas de référence cadastrale dans le flux, la comparaison se fait donc à la commune ou à l'arrondissement.
 - **Données personnelles :** DVF contient les adresses de vraies ventes. Seuls des agrégats sont gardés (médiane, quartiles, nombre de ventes), jamais une vente ni une adresse, et un groupe de moins de 10 ventes n'est pas publié. Les fichiers téléchargés sont lus en mémoire puis oubliés.
@@ -75,7 +78,10 @@ Pour chaque bien proposé, la carte affiche son prix au m² et le **prix médian
 
 - Format Poliris : « Spécifications Techniques d'Exportation, transfert automatisé d'annonces vers les supports SeLoger.com », version 4.09 du 31 mai 2021, transcrite dans [MeilleursBiens/php-seloger-poliris-feed](https://github.com/MeilleursBiens/php-seloger-poliris-feed/blob/master/SELOGER_POLIRIS.md). La version 4.08 est en PDF sur [gedeon.im](https://gedeon.im/docs/TransfertsSeloger408v6.pdf) et [chronotech.fr](https://www.chronotech.fr/_media/immobilier-passerelle/TransfertsSeloger.4.08.007.pdf).
 - Versions récentes (4.1.17, 333 colonnes) et diffusion vers plusieurs portails : [SpiriitLabs/poliris-bundle](https://github.com/SpiriitLabs/poliris-bundle/blob/main/docs/DOCUMENTATION.md). Contrôles d'un export réel (334 colonnes, encodages) : [fabricevilhon/validateur-poliris](https://github.com/fabricevilhon/validateur-poliris).
-- DVF : [Demandes de valeurs foncières géolocalisées](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees) sur data.gouv.fr (mise à jour du 29 octobre 2026, années 2021 à 2025), fichiers sur `https://files.data.gouv.fr/geo-dvf/latest/csv/`. Codes des communes : [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif), `geo.api.gouv.fr`.
+- DVF : [Demandes de valeurs foncières géolocalisées](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees) sur data.gouv.fr (mise à jour du 29 octobre 2026, ventes de juillet 2021 au 30 juin 2026), fichiers `full-2023.csv.gz` à `full-2026-s1.csv.gz`. Périmètre : [notice descriptive DVF](https://static.data.gouv.fr/resources/demandes-de-valeurs-foncieres/20221017-153319/notice-descriptive-du-fichier-dvf-20221017.pdf) (exclusion du Bas-Rhin, du Haut-Rhin et de la Moselle), et [réponse du livre foncier](https://madada.fr/request/donnees_dvf_a_lechelle_de_la_mos_3) (pas de base équivalente, avril 2024).
+- Validation du flux : [fabricevilhon/validateur-poliris](https://github.com/fabricevilhon/validateur-poliris), dernier commit du 24 septembre 2026, code `app/utils/validator.ts` lancé hors ligne : 0 erreur, 0 avertissement.
+- Haut-Rhin : notaires d'Alsace-Moselle, [« Les marchés immobiliers Alsace-Moselle, mars 2025 »](https://cir-colmar-metz.notaires.fr/storage/file_manager_files/news/alsace-moselle-mars-2025.pdf) (publié le 6 mars 2025, ventes 2024, base PERVAL), dernier dossier publié au 3 novembre 2026. Chiffres relevés dans `docs/exemples/reperes-notaires-haut-rhin.json`.
+- Composio : [exécution d'un outil](https://docs.composio.dev/reference/api-reference/tools/postToolsExecuteByToolSlug), [boîte à outils Gmail](https://docs.composio.dev/toolkits/gmail). Codes des communes : [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif), `geo.api.gouv.fr`.
 - Écartée : l'API DVF du Cerema (`apidf-preprod.cerema.fr`), qui n'a pas répondu en 20 secondes le 3 novembre 2026.
 
 ## 3. Les critères
@@ -126,10 +132,10 @@ Un critère est **obligatoire** par défaut. L'agent l'adoucit en disant « si p
 
 ## 6. L'envoi
 
-- Seulement après un « oui » de l'agent à la question « Je lui envoie la sélection ? ». Le script refuse de tourner sans l'option `--confirme`.
-- **Pour la démo**, rien ne part sur internet : le mail est enregistré en `.eml` (il s'ouvre dans n'importe quelle messagerie) et en `.html` dans `jarvis/workspace/acquereurs/envois/`, et l'envoi est noté dans la fiche (`feature.envois`). Jarvis le dit honnêtement.
-- Le mail ne montre que les biens retenus, sans les alertes internes.
-- Le vrai envoi passera par un connecteur de messagerie (Composio ou Gmail), à décider avec l'équipe (décision 3).
+- Seulement après un « oui » de l'agent à la question « Je lui envoie la sélection ? ». Le script refuse de tourner sans l'option `--confirme`. Cette règle ne change jamais.
+- **Par défaut** (`JARVIS_ENVOI=fichier`), rien ne part : le mail est enregistré en `.eml` et en `.html` dans `jarvis/workspace/acquereurs/envois/`, et Jarvis le dit honnêtement.
+- **Vrai envoi**, désactivé par défaut : `JARVIS_ENVOI=composio` (Gmail par Composio, recommandé au lancement du hackathon) ou `smtp`. Il part **toujours vers `JARVIS_ENVOI_DESTINATAIRE_TEST`**, jamais vers l'acquéreur, avec un sujet « [TEST Jarvis] » et le destinataire prévu rappelé dans le mail. Sans adresse de test, rien ne part. En cas d'échec, le mail reste en fichier et Jarvis le dit.
+- Le mail ne montre que les biens retenus, sans les alertes internes. Les étapes d'activation sont dans [nouvel-acquereur.md](nouvel-acquereur.md).
 
 ## 7. Les champs de la fiche
 
