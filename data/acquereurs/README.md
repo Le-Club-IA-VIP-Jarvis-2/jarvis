@@ -4,7 +4,22 @@ Feature du CRM de l'agence : suivre les personnes qui cherchent à acheter (crit
 
 ## Où on en est
 
-Rien n'est spécifié ni codé. Ce dossier contient seulement ce README et un dossier `docs/` vide.
+- **Spécification :** `docs/spec.md`, proposition à valider par la direction.
+- **Exemples fictifs :** 3 acquéreurs dans `docs/exemples/`, et 15 biens en vente dans `docs/exemples/biens/` (fiches `mandat` au format commun) pour tester le rapprochement tant que les mandats ne sont pas prêts.
+- **Skill :** `jarvis/workspace/.claude/skills/acquereur/`. Fiche, rapprochement tolérant, carte à l'écran, mail de sélection préparé en fichier après le « oui » de l'agent.
+
+## Tester
+
+Les tests n'ont besoin d'aucune clé ni de réseau :
+
+```bash
+python3 jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
+```
+
+À la voix ou au clavier, dans Jarvis : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros », puis « Oui, envoie-la ». La carte s'ouvre à l'écran, et le mail préparé est dans `jarvis/workspace/acquereurs/envois/`.
+
+> [!IMPORTANT]
+> Claude Code ignore les droits de `jarvis/workspace/.claude/settings.json` tant que le dossier n'a pas été approuvé. Une seule fois par poste : lance `claude` dans le dossier du dépôt, accepte la question de confiance, puis quitte. Sans ça, Jarvis répond qu'il ne peut pas lancer la recherche.
 
 ## Ta branche
 

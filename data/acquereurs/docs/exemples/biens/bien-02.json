@@ -1,0 +1,102 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-05",
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "21 rue des Tilleuls"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69008"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 72
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "etages_total": {
+      "etat": "renseigne",
+      "valeur": 4
+    },
+    "ascenseur": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "exterieur": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "balcon filant"
+      }
+    },
+    "cave": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "cave voûtée"
+      }
+    },
+    "parking": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": false
+      }
+    },
+    "etat_general": {
+      "etat": "renseigne",
+      "valeur": "renove"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "D"
+    },
+    "annee_construction": {
+      "etat": "renseigne",
+      "valeur": 1930
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 258000
+    }
+  },
+  "feature": {
+    "secteur": {
+      "etat": "renseigne",
+      "valeur": "Monplaisir, rue commerçante"
+    },
+    "services_proximite": {
+      "etat": "renseigne",
+      "valeur": [
+        "commerces",
+        "ecoles",
+        "transports"
+      ]
+    },
+    "points_positifs": {
+      "etat": "renseigne",
+      "valeur": "Parquet ancien, moulures"
+    }
+  }
+}

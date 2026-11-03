@@ -1,0 +1,21 @@
+{
+  "version_schema": 1,
+  "type_fiche": "acquereur",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-11-03",
+  "contact": {
+    "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+    "nom": { "etat": "renseigne", "valeur": "Exemple" },
+    "telephone": { "etat": "renseigne", "valeur": "0600000001" },
+    "email": { "etat": "renseigne", "valeur": "acquereur.exemple@demo.invalid" }
+  },
+  "criteres": {
+    "types_bien": { "etat": "renseigne", "valeur": ["appartement"] },
+    "pieces": { "etat": "renseigne", "valeur": { "minimum": 3 } },
+    "budget_eur": { "etat": "renseigne", "valeur": { "maximum": 250000 } }
+  },
+  "feature": {
+    "criteres_complementaires": { "etat": "renseigne", "valeur": { "exterieur": ["balcon"] } },
+    "delai": { "etat": "inconnu" }
+  }
+}

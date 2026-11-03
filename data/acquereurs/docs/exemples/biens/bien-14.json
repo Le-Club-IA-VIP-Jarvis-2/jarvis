@@ -1,0 +1,88 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-26",
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "5 place des Tanneurs"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69003"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 63
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "etages_total": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "ascenseur": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "exterieur": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "balcon filant"
+      }
+    },
+    "etat_general": {
+      "etat": "renseigne",
+      "valeur": "a_renover"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "F"
+    },
+    "annee_construction": {
+      "etat": "renseigne",
+      "valeur": 1900
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 236000
+    }
+  },
+  "feature": {
+    "secteur": {
+      "etat": "renseigne",
+      "valeur": "Guillotière, proche commerces"
+    },
+    "services_proximite": {
+      "etat": "renseigne",
+      "valeur": [
+        "commerces",
+        "transports"
+      ]
+    },
+    "points_positifs": {
+      "etat": "renseigne",
+      "valeur": "Dernier étage, vue sur les toits"
+    }
+  }
+}

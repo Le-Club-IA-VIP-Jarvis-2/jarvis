@@ -1,0 +1,14 @@
+{
+  "version_schema": 1,
+  "type_fiche": "acquereur",
+  "statut_saisie": "brouillon",
+  "cree_le": "2026-11-03",
+  "criteres": {
+    "types_bien": { "etat": "renseigne", "valeur": ["appartement"] },
+    "pieces": { "etat": "renseigne", "valeur": { "minimum": 1, "maximum": 1 } }
+  },
+  "feature": {
+    "criteres_complementaires": { "etat": "renseigne", "valeur": { "proximite": ["gare"] } },
+    "financement": { "etat": "renseigne", "valeur": "Investisseur, achat comptant" }
+  }
+}

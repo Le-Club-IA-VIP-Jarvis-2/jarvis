@@ -1,0 +1,84 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-15",
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "9 rue des Hirondelles"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69007"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 45
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 1
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "etages_total": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "ascenseur": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "exterieur": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "balcon"
+      }
+    },
+    "etat_general": {
+      "etat": "renseigne",
+      "valeur": "renove"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "C"
+    },
+    "annee_construction": {
+      "etat": "renseigne",
+      "valeur": 1990
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 189000
+    }
+  },
+  "feature": {
+    "secteur": {
+      "etat": "renseigne",
+      "valeur": "Jean Macé, gare et métro à 2 minutes"
+    },
+    "services_proximite": {
+      "etat": "renseigne",
+      "valeur": [
+        "transports",
+        "commerces"
+      ]
+    }
+  }
+}

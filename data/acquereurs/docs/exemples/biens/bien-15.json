@@ -1,0 +1,44 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-28",
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "Chemin des Vignes"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69500"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Bron"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "terrain"
+    },
+    "surface_terrain_m2": {
+      "etat": "renseigne",
+      "valeur": 700
+    },
+    "etage": {
+      "etat": "sans_objet"
+    },
+    "ascenseur": {
+      "etat": "sans_objet"
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 160000
+    }
+  },
+  "feature": {
+    "secteur": {
+      "etat": "renseigne",
+      "valeur": "Terrain plat, viabilisé, constructible"
+    }
+  }
+}
