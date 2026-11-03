@@ -27,6 +27,7 @@ import shutil
 import sys
 import tempfile
 from decimal import ROUND_HALF_UP, Decimal
+from html import unescape
 from io import BytesIO, StringIO
 from pathlib import Path
 
@@ -761,13 +762,40 @@ def _ecrire_registre(chemin: Path, lignes: list[dict]) -> None:
     ecrire_atomique(chemin, tampon.getvalue().encode("utf-8"))
 
 
+def libelles_manquants(html: str, marqueur: str) -> list[str]:
+    """Libellés que le modèle affiche encore comme manquants, sans doublon.
+
+    `marqueur` est l'attribut que le modèle pose sur un champ manquant (par
+    exemple `class="manque"`) ; le libellé est le texte qui suit, jusqu'à la
+    balise suivante.
+    """
+    libelles = []
+    for brut in re.findall(re.escape(marqueur) + r"[^>]*>([^<]*)", html):
+        libelle = unescape(brut).strip()
+        if libelle and libelle not in libelles:
+            libelles.append(libelle)
+    return libelles
+
+
 def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
-    """Calcule les montants, rend le modèle en définitif et produit le PDF."""
+    """Calcule les montants, rend le modèle en définitif et produit le PDF.
+
+    Refuse avant toute écriture si le rendu affiche encore un champ manquant
+    (marqueur `marqueur_manquant` de reglages.json) : une faute dans le
+    modèle ne doit pas donner un mandat numéroté avec un trou.
+    """
     montants = calculer(fiche, reglages)
     agence = charger_config(_chemin_reglage(reglages["agence"]))
     html = rendre_html(
         contexte(fiche, agence, False, montants), _chemin_reglage(reglages["modele"])
     )
+    marqueur = reglages.get("marqueur_manquant")
+    if marqueur:
+        libelles = libelles_manquants(html, marqueur)
+        if libelles:
+            raise ErreurMandat(
+                f"Le modèle affiche des champs manquants : {', '.join(libelles)}."
+            )
     ecrire_pdf(html, cible_pdf)
 
 

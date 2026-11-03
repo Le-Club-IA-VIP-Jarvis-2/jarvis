@@ -153,3 +153,16 @@ def test_valider_mandat_01_produit_le_pdf_et_le_registre(tmp_path):
     registre = tmp_path / "mandats" / "registre.csv"
     lignes = registre.read_text(encoding="utf-8").splitlines()
     assert len(lignes) == 2
+
+
+def test_modele_amine_emet_le_marqueur_manquant_de_reglages(tmp_path):
+    """Le garde-fou de `valider` dépend de cette convention du modèle d'Amine."""
+    reglages = json.loads((RACINE_DEPOT / "data" / "mandats" / "docs" / "reglages.json").read_text(encoding="utf-8"))
+    marqueur = reglages["marqueur_manquant"]
+    fiche = copier_dans_mandats(tmp_path, _trouver_exemple("mandat-02"))
+
+    resultat = lancer_subprocess(tmp_path, "apercu", f"mandats/{fiche.name}")
+
+    assert resultat.returncode == 0
+    brouillon = tmp_path / "mandats" / f"{fiche.stem}-brouillon.html"
+    assert marqueur in brouillon.read_text(encoding="utf-8")

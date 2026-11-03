@@ -23,6 +23,7 @@ REGLAGES_TEST = {
     "agence": str(AGENCE_TEST),
     "base_pourcentage_honoraires": "prix_affiche",
     "seuil_alerte_estimation_pct": 15,
+    "marqueur_manquant": 'class="manque"',
 }
 
 AUJOURDHUI = datetime.date.today().isoformat()
@@ -385,3 +386,41 @@ def test_sortie_non_serialisable_renvoie_un_message_de_repli(mandat, monkeypatch
     assert code == 1
     assert resultat == {"ok": False, "erreur": "Erreur inattendue (sortie illisible)."}
     assert "Traceback" not in sortie.out
+
+
+# --- garde-fou : le modèle affiche encore un champ manquant ---------------------
+
+
+def reglages_avec_faute_de_modele(tmp_path):
+    """Copie du modèle de test avec une faute de frappe (`bien.viole`)."""
+    modele = tmp_path / "modele-faute.html.j2"
+    texte = MODELE_TEST.read_text(encoding="utf-8")
+    assert "bien.voie" in texte
+    modele.write_text(texte.replace("bien.voie", "bien.viole"), encoding="utf-8")
+    return {**REGLAGES_TEST, "modele": str(modele)}
+
+
+def test_modele_affichant_un_champ_manquant_refuse_sans_rien_ecrire(mandat, monkeypatch, tmp_path):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    avant = fiche.read_bytes()
+
+    with pytest.raises(mandat.ErreurMandat, match="^Le modèle affiche des champs manquants : adresse[.]$"):
+        mandat.valider(fiche, reglages_avec_faute_de_modele(tmp_path))
+
+    assert fiche.read_bytes() == avant
+    assert not (tmp_path / "mandats" / "registre.csv").exists()
+    assert not list((tmp_path / "mandats").glob("mandat-*.pdf"))
+
+
+def test_main_valider_modele_avec_champ_manquant_renvoie_le_code_1(mandat, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    copier_fiche(tmp_path, "complet-appartement")
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=reglages_avec_faute_de_modele(tmp_path))
+
+    resultat = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert resultat["erreur"] == "Le modèle affiche des champs manquants : adresse."

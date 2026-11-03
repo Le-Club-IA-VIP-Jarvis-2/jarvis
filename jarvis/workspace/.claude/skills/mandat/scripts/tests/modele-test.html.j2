@@ -16,7 +16,7 @@
 {%- for p in proprietaires %}
 <p class="proprietaire">{{ p.civilite.valeur }} {{ p.prenom.valeur }} {{ p.nom.valeur }}</p>
 {%- endfor %}
-<p class="adresse">{{ bien.voie.valeur }}</p>
+<p class="adresse">{% if bien.voie is defined and bien.voie.etat == 'renseigne' %}{{ bien.voie.valeur }}{% else %}<span class="manque">adresse</span>{% endif %}</p>
 <p class="prix">{{ bien.prix_vente_eur.valeur|lettres }} euros ({{ bien.prix_vente_eur.valeur|euros }})</p>
 {%- if feature.numero_mandat is defined and feature.numero_mandat.etat == 'renseigne' %}
 <p class="numero">N° {{ feature.numero_mandat.valeur }}</p>
