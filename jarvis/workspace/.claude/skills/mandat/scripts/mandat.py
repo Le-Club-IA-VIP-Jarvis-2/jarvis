@@ -15,11 +15,16 @@ supporte (`feature.honoraires_charge`).
 
 import datetime
 import json
+import logging
+import os
+import tempfile
 from decimal import ROUND_HALF_UP, Decimal
+from io import BytesIO
 from pathlib import Path
 
 import jinja2
 from num2words import num2words
+from xhtml2pdf import pisa
 
 # --- Filtres et mise en forme ----------------------------------------------
 #
@@ -390,3 +395,95 @@ def calculer(fiche: dict, reglages: dict) -> dict:
         "ecart_estimation_pct": ecart_estimation_pct,
         "alertes": alertes,
     }
+
+
+# --- Rendu HTML et PDF -------------------------------------------------------
+#
+# Le script s'adapte au modele d'Amine, pas l'inverse : il lui passe la fiche
+# telle quelle (proprietaires, bien, feature), plus agence, brouillon et
+# apercu, et enregistre les trois filtres. C'est le modele qui affiche les
+# champs manquants, en lisant lui-meme `etat`. `rendre_html` force
+# `autoescape=True` (quelle que soit l'extension du modele) et
+# `ChainableUndefined`, pour qu'un champ absent rende une chaine vide au lieu
+# de faire planter le rendu.
+#
+# Les journaux de xhtml2pdf et de reportlab sont reduits au silence une fois
+# pour toutes ici, pour que la sortie standard ne contienne jamais que le
+# JSON final (contrainte globale du projet).
+
+logging.getLogger("xhtml2pdf").setLevel(logging.CRITICAL)
+logging.getLogger("xhtml2pdf").propagate = False
+logging.getLogger("reportlab").setLevel(logging.CRITICAL)
+logging.getLogger("reportlab").propagate = False
+
+
+def contexte(fiche: dict, agence: dict, brouillon: bool, montants: dict) -> dict:
+    """Construit les variables passees au modele (contrat avec le modele d'Amine).
+
+    `apercu` ne garde que les montants connus de `montants` : une valeur
+    `None` (honoraires, net vendeur ou ecart inconnus) est omise, parce que
+    le modele teste `apercu.x is defined` et afficherait sinon « None ».
+    `alertes` est une liste, jamais None : elle est toujours gardee, meme
+    vide. Fonction pure : ne modifie ni `fiche`, ni `agence`, ni `montants`.
+    """
+    return {
+        "proprietaires": fiche.get("proprietaires", []),
+        "bien": fiche.get("bien", {}),
+        "feature": fiche.get("feature", {}),
+        "agence": agence,
+        "brouillon": brouillon,
+        "apercu": {cle: valeur for cle, valeur in montants.items() if valeur is not None},
+    }
+
+
+def rendre_html(contexte: dict, modele: Path) -> str:
+    """Rend `modele` avec les variables de `contexte`, en HTML.
+
+    Si `modele` est introuvable, laisse remonter `jinja2.TemplateNotFound`
+    (traduit en message utilisateur par la commande appelante).
+    """
+    environnement = jinja2.Environment(
+        loader=jinja2.FileSystemLoader(str(modele.parent)),
+        autoescape=True,
+        undefined=jinja2.ChainableUndefined,
+    )
+    environnement.filters["lettres"] = lettres
+    environnement.filters["euros"] = euros
+    environnement.filters["date_longue"] = date_longue
+    gabarit = environnement.get_template(modele.name)
+    return gabarit.render(**contexte)
+
+
+def ecrire_atomique(cible: Path, contenu: bytes) -> None:
+    """Ecrit `contenu` dans `cible` sans jamais laisser un fichier a moitie ecrit.
+
+    Passe par un fichier temporaire dans le meme dossier que `cible` (pour
+    que `os.replace` reste une operation atomique sur le meme systeme de
+    fichiers), vide dans le fichier, le fait suivre sur le disque, puis le
+    remplace a la place de `cible`. En cas d'erreur, le fichier temporaire
+    est supprime avant que l'exception ne remonte.
+    """
+    chemin_temp = None
+    try:
+        descripteur, nom_temp = tempfile.mkstemp(
+            prefix="." + cible.name, suffix=".tmp", dir=str(cible.parent)
+        )
+        chemin_temp = Path(nom_temp)
+        with os.fdopen(descripteur, "wb") as fichier:
+            fichier.write(contenu)
+            fichier.flush()
+            os.fsync(fichier.fileno())
+        os.replace(chemin_temp, cible)
+    except Exception:
+        if chemin_temp is not None and chemin_temp.exists():
+            chemin_temp.unlink()
+        raise
+
+
+def ecrire_pdf(html: str, cible: Path) -> None:
+    """Produit un PDF a partir du HTML rendu, puis l'ecrit atomiquement dans `cible`."""
+    tampon = BytesIO()
+    resultat = pisa.CreatePDF(html, dest=tampon, encoding="utf-8")
+    if resultat.err:
+        raise RuntimeError("Le PDF n'a pas pu etre produit.")
+    ecrire_atomique(cible, tampon.getvalue())

@@ -1,0 +1,8 @@
+{
+  "nom_commercial": "Agence Test Fictive",
+  "societe": "Test Fictive SARL",
+  "forme_juridique": "SARL",
+  "adresse_siege": "1 rue des Tests, 69000 Lyon",
+  "telephone": "04 00 00 00 00",
+  "email": "contact@test-fictive.example"
+}
