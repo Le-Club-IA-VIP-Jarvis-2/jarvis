@@ -399,15 +399,15 @@ def calculer(fiche: dict, reglages: dict) -> dict:
 
 # --- Rendu HTML et PDF -------------------------------------------------------
 #
-# Le script s'adapte au modele d'Amine, pas l'inverse : il lui passe la fiche
+# Le script s'adapte au modèle d'Amine, pas l'inverse : il lui passe la fiche
 # telle quelle (proprietaires, bien, feature), plus agence, brouillon et
-# apercu, et enregistre les trois filtres. C'est le modele qui affiche les
-# champs manquants, en lisant lui-meme `etat`. `rendre_html` force
-# `autoescape=True` (quelle que soit l'extension du modele) et
-# `ChainableUndefined`, pour qu'un champ absent rende une chaine vide au lieu
+# apercu, et enregistre les trois filtres. C'est le modèle qui affiche les
+# champs manquants, en lisant lui-même `etat`. `rendre_html` force
+# `autoescape=True` (quelle que soit l'extension du modèle) et
+# `ChainableUndefined`, pour qu'un champ absent rende une chaîne vide au lieu
 # de faire planter le rendu.
 #
-# Les journaux de xhtml2pdf et de reportlab sont reduits au silence une fois
+# Les journaux de xhtml2pdf et de reportlab sont réduits au silence une fois
 # pour toutes ici, pour que la sortie standard ne contienne jamais que le
 # JSON final (contrainte globale du projet).
 
@@ -418,12 +418,12 @@ logging.getLogger("reportlab").propagate = False
 
 
 def contexte(fiche: dict, agence: dict, brouillon: bool, montants: dict) -> dict:
-    """Construit les variables passees au modele (contrat avec le modele d'Amine).
+    """Construit les variables passées au modèle (contrat avec le modèle d'Amine).
 
     `apercu` ne garde que les montants connus de `montants` : une valeur
-    `None` (honoraires, net vendeur ou ecart inconnus) est omise, parce que
-    le modele teste `apercu.x is defined` et afficherait sinon « None ».
-    `alertes` est une liste, jamais None : elle est toujours gardee, meme
+    `None` (honoraires, net vendeur ou écart inconnus) est omise, parce que
+    le modèle teste `apercu.x is defined` et afficherait sinon « None ».
+    `alertes` est une liste, jamais None : elle est toujours gardée, même
     vide. Fonction pure : ne modifie ni `fiche`, ni `agence`, ni `montants`.
     """
     return {
@@ -455,13 +455,13 @@ def rendre_html(contexte: dict, modele: Path) -> str:
 
 
 def ecrire_atomique(cible: Path, contenu: bytes) -> None:
-    """Ecrit `contenu` dans `cible` sans jamais laisser un fichier a moitie ecrit.
+    """Écrit `contenu` dans `cible` sans jamais laisser un fichier à moitié écrit.
 
-    Passe par un fichier temporaire dans le meme dossier que `cible` (pour
-    que `os.replace` reste une operation atomique sur le meme systeme de
-    fichiers), vide dans le fichier, le fait suivre sur le disque, puis le
-    remplace a la place de `cible`. En cas d'erreur, le fichier temporaire
-    est supprime avant que l'exception ne remonte.
+    Passe par un fichier temporaire dans le même dossier que `cible` (pour
+    que `os.replace` reste une opération atomique sur le même système de
+    fichiers), écrit dans le fichier, le fait suivre sur le disque, puis le
+    remplace à la place de `cible`. En cas d'erreur, le fichier temporaire
+    est supprimé avant que l'exception ne remonte.
     """
     chemin_temp = None
     try:
@@ -481,9 +481,9 @@ def ecrire_atomique(cible: Path, contenu: bytes) -> None:
 
 
 def ecrire_pdf(html: str, cible: Path) -> None:
-    """Produit un PDF a partir du HTML rendu, puis l'ecrit atomiquement dans `cible`."""
+    """Produit un PDF à partir du HTML rendu, puis l'écrit atomiquement dans `cible`."""
     tampon = BytesIO()
     resultat = pisa.CreatePDF(html, dest=tampon, encoding="utf-8")
     if resultat.err:
-        raise RuntimeError("Le PDF n'a pas pu etre produit.")
+        raise RuntimeError("Le PDF n'a pas pu être produit.")
     ecrire_atomique(cible, tampon.getvalue())

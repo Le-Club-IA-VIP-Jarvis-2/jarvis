@@ -1,4 +1,4 @@
-"""Tests du rendu HTML et PDF (`contexte`, `rendre_html`, `ecrire_pdf`, tache 4)."""
+"""Tests du rendu HTML et PDF (`contexte`, `rendre_html`, `ecrire_pdf`, tâche 4)."""
 
 import copy
 from pathlib import Path
@@ -81,7 +81,7 @@ def test_fiche_presque_vide_se_rend_sans_exception(mandat):
     assert "BROUILLON" in html
 
 
-# --- echappement ---------------------------------------------------------------
+# --- échappement -----------------------------------------------------------
 
 
 def test_nom_avec_balises_et_ampersand_est_echappe(mandat):
@@ -92,7 +92,7 @@ def test_nom_avec_balises_et_ampersand_est_echappe(mandat):
     assert "<b>X" not in html
 
 
-# --- apercu sans ecart ----------------------------------------------------------
+# --- aperçu sans écart -------------------------------------------------------
 
 
 def test_apercu_sans_ecart_omet_la_cle(mandat):

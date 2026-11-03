@@ -1,9 +1,9 @@
 {#-
-  Modele de test du moteur du mandat (tache 4).
-  Reprend le contrat du vrai modele d'Amine (data/mandats/modele/mandat.html.j2) :
-  memes variables (proprietaires, bien, feature, agence, brouillon, apercu),
-  memes filtres (lettres, euros, date_longue), champs au format {etat, valeur}.
-  xhtml2pdf ne gere qu'une partie du CSS (ni flex, ni grid) : ce modele s'en passe.
+  Modèle de test du moteur du mandat (tâche 4).
+  Reprend le contrat du vrai modèle d'Amine (data/mandats/docs/modeles/mandat.html.j2) :
+  mêmes variables (proprietaires, bien, feature, agence, brouillon, apercu),
+  mêmes filtres (lettres, euros, date_longue), champs au format {etat, valeur}.
+  xhtml2pdf ne gère qu'une partie du CSS (ni flex, ni grid) : ce modèle s'en passe.
 -#}
 <!DOCTYPE html>
 <html lang="fr">
@@ -22,7 +22,7 @@
 <p class="numero">N° {{ feature.numero_mandat.valeur }}</p>
 {%- endif %}
 {%- if feature.estimation_agent_eur is defined and feature.estimation_agent_eur.etat == 'renseigne' %}
-<p class="estimation">Estimee par l'agent a {{ feature.estimation_agent_eur.valeur|euros }}.</p>
+<p class="estimation">Estimée par l'agent à {{ feature.estimation_agent_eur.valeur|euros }}.</p>
 {%- endif %}
 {%- if brouillon %}
 <div class="ecran">
