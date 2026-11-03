@@ -10,6 +10,8 @@ import json
 import shutil
 from pathlib import Path
 
+import pytest
+
 DOSSIER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 DOSSIER_TESTS = Path(__file__).resolve().parent
 
@@ -192,7 +194,7 @@ def test_ligne_de_registre_sans_numero_dans_la_fiche_reprend_ce_numero(mandat, m
     registre = tmp_path / "mandats" / "registre.csv"
     registre.write_text(
         "numero_mandat;valide_le;fiche;pdf\n"
-        f"7;{AUJOURDHUI};complet-appartement.json;mandat-0007.pdf\n",
+        "7;2026-01-02;complet-appartement.json;mandat-0007.pdf\n",
         encoding="utf-8",
     )
 
@@ -205,7 +207,144 @@ def test_ligne_de_registre_sans_numero_dans_la_fiche_reprend_ce_numero(mandat, m
 
     fiche_ecrite = lire_fiche(fiche)
     assert fiche_ecrite["feature"]["numero_mandat"] == {"etat": "renseigne", "valeur": 7}
+    assert fiche_ecrite["feature"]["valide_le"] == {"etat": "renseigne", "valeur": "2026-01-02"}
     assert (tmp_path / "mandats" / "mandat-0007.pdf").is_file()
+
+
+def test_recuperation_ignore_une_ligne_perimee_apres_renommage(mandat, monkeypatch, tmp_path):
+    """Reproduction de la collision (revue, Important) : `a.json` validé puis
+    renommé en `a-ancien.json`, un nouveau `a.json` recrée. La ligne de
+    registre qui désignait encore `a.json` est désormais périmée, puisque
+    `a-ancien.json` porte déjà ce numéro : elle doit être ignorée, et le
+    nouveau `a.json` doit recevoir le numéro suivant, sans toucher à
+    `a-ancien.json` ni au premier PDF.
+    """
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche_a = copier_fiche(tmp_path, "complet-appartement", "a")
+
+    resultat_1 = mandat.valider(fiche_a, REGLAGES_TEST)
+    assert resultat_1 == {"ok": True, "numero_mandat": 1}
+
+    pdf_1 = tmp_path / "mandats" / "mandat-0001.pdf"
+    contenu_pdf_1_avant = pdf_1.read_bytes()
+
+    fiche_ancien = tmp_path / "mandats" / "a-ancien.json"
+    fiche_a.rename(fiche_ancien)
+    contenu_ancien_avant = fiche_ancien.read_bytes()
+
+    nouvelle_fiche_a = copier_fiche(tmp_path, "complet-appartement", "a")
+
+    resultat_2 = mandat.valider(nouvelle_fiche_a, REGLAGES_TEST)
+
+    assert resultat_2 == {"ok": True, "numero_mandat": 2}
+    assert pdf_1.read_bytes() == contenu_pdf_1_avant
+    assert (tmp_path / "mandats" / "mandat-0002.pdf").is_file()
+    assert fiche_ancien.read_bytes() == contenu_ancien_avant
+
+    lignes = mandat.lire_registre(tmp_path / "mandats" / "registre.csv")
+    assert len(lignes) == 2
+
+
+def test_crash_entre_pdf_et_registre_puis_reprise_normale(mandat, monkeypatch, tmp_path):
+    """Plantage simulé après l'écriture du PDF mais avant celle du registre
+    (ordre d'écriture : PDF, registre, fiche) : une validation normale
+    ensuite doit retomber sur le même numéro, sans doublon au registre.
+    """
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+
+    ecrire_registre_original = mandat._ecrire_registre
+    appels = {"nombre": 0}
+
+    def ecrire_registre_qui_plante_une_fois(chemin, lignes):
+        appels["nombre"] += 1
+        if appels["nombre"] == 1:
+            raise OSError("plantage simulé entre le PDF et le registre")
+        return ecrire_registre_original(chemin, lignes)
+
+    monkeypatch.setattr(mandat, "_ecrire_registre", ecrire_registre_qui_plante_une_fois)
+
+    with pytest.raises(OSError):
+        mandat.valider(fiche, REGLAGES_TEST)
+
+    pdf = tmp_path / "mandats" / "mandat-0001.pdf"
+    assert pdf.is_file()
+    assert not (tmp_path / "mandats" / "registre.csv").exists()
+    assert lire_fiche(fiche)["feature"]["numero_mandat"] == {"etat": "sans_objet"}
+
+    resultat = mandat.valider(fiche, REGLAGES_TEST)
+
+    assert resultat == {"ok": True, "numero_mandat": 1}
+    lignes = mandat.lire_registre(tmp_path / "mandats" / "registre.csv")
+    assert len(lignes) == 1
+
+    fiche_ecrite = lire_fiche(fiche)
+    assert fiche_ecrite["feature"]["numero_mandat"] == {"etat": "renseigne", "valeur": 1}
+
+
+# --- numéro invalide dans la fiche ----------------------------------------------
+
+
+def test_main_valider_numero_mandat_non_entier_dans_la_fiche_est_refuse(mandat, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    fiche = copier_fiche(tmp_path, "complet-appartement")
+    donnees = lire_fiche(fiche)
+    donnees["feature"]["numero_mandat"] = {"etat": "renseigne", "valeur": "12"}
+    fiche.write_text(json.dumps(donnees, ensure_ascii=False), encoding="utf-8")
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=REGLAGES_TEST)
+
+    resultat = json.loads(capsys.readouterr().out)
+    assert code == 1
+    assert resultat == {"ok": False, "erreur": "Numéro de mandat invalide dans la fiche."}
+
+
+# --- registre illisible ----------------------------------------------------------
+
+
+def test_main_valider_registre_avec_numero_non_entier_est_illisible(mandat, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    copier_fiche(tmp_path, "complet-appartement")
+    registre = tmp_path / "mandats" / "registre.csv"
+    registre.write_text(
+        "numero_mandat;valide_le;fiche;pdf\n"
+        "abc;2026-01-01;autre.json;mandat-0001.pdf\n",
+        encoding="utf-8",
+    )
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=REGLAGES_TEST)
+
+    sortie = capsys.readouterr()
+    resultat = json.loads(sortie.out)
+    assert code == 1
+    assert resultat["ok"] is False
+    assert resultat["erreur"].startswith("Registre illisible")
+    assert "Traceback" not in sortie.out
+
+
+def test_main_valider_registre_avec_mauvais_delimiteur_est_illisible(mandat, monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("MANDAT_WORKSPACE", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    copier_fiche(tmp_path, "complet-appartement")
+    registre = tmp_path / "mandats" / "registre.csv"
+    registre.write_text(
+        "numero_mandat,valide_le,fiche,pdf\n"
+        "1,2026-01-01,autre.json,mandat-0001.pdf\n",
+        encoding="utf-8",
+    )
+
+    code = mandat.main(["valider", "mandats/complet-appartement.json"], reglages=REGLAGES_TEST)
+
+    sortie = capsys.readouterr()
+    resultat = json.loads(sortie.out)
+    assert code == 1
+    assert resultat["ok"] is False
+    assert resultat["erreur"].startswith("Registre illisible")
+    assert "Traceback" not in sortie.out
 
 
 # --- lire_registre --------------------------------------------------------------

@@ -644,12 +644,33 @@ _COLONNES_REGISTRE = ["numero_mandat", "valide_le", "fiche", "pdf"]
 def lire_registre(chemin: Path) -> list[dict]:
     """Lit le registre (colonnes numero_mandat;valide_le;fiche;pdf), en UTF-8.
 
-    Renvoie une liste vide si le fichier n'existe pas encore.
+    Renvoie une liste vide si le fichier n'existe pas encore. Tolère le BOM
+    qu'Excel ajoute parfois (`utf-8-sig`). Un registre modifié à la main et
+    devenu illisible (mauvais délimiteur, colonne manquante, numéro de
+    mandat vide ou non entier, encodage invalide) lève une `ErreurMandat`
+    avec un message court en français, plutôt qu'une exception brute.
     """
     if not chemin.is_file():
         return []
-    with open(chemin, "r", encoding="utf-8", newline="") as fichier:
-        return list(csv.DictReader(fichier, delimiter=";"))
+    try:
+        with open(chemin, "r", encoding="utf-8-sig", newline="") as fichier:
+            lecteur = csv.DictReader(fichier, delimiter=";")
+            entetes = lecteur.fieldnames
+            lignes = list(lecteur)
+    except UnicodeDecodeError:
+        raise ErreurMandat("Registre illisible : encodage invalide.")
+
+    if entetes is None:
+        return []
+    if set(entetes) != set(_COLONNES_REGISTRE):
+        raise ErreurMandat("Registre illisible : colonnes inattendues.")
+
+    for ligne in lignes:
+        numero = ligne.get("numero_mandat")
+        if not numero or not numero.isdigit():
+            raise ErreurMandat("Registre illisible : numéro de mandat invalide.")
+
+    return lignes
 
 
 def _ecrire_registre(chemin: Path, lignes: list[dict]) -> None:
@@ -672,6 +693,36 @@ def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
     ecrire_pdf(html, cible_pdf)
 
 
+def _numero_deja_attribue_ailleurs(dossier: Path, nom_fiche: str, numero: int) -> bool:
+    """Vrai si une autre fiche du dossier porte déjà ce numéro de mandat.
+
+    Sert à détecter une ligne de registre devenue périmée : si `nom_fiche`
+    a été renommée puis remplacée par une nouvelle fiche du même nom, la
+    ligne qui la désignait encore pointe en réalité vers l'ancienne fiche,
+    identifiable par son propre `feature.numero_mandat`. Risque résiduel :
+    une ancienne fiche supprimée ou déplacée hors du dossier n'est plus
+    visible ici et peut encore induire cette détection en erreur.
+    """
+    for chemin in dossier.glob("*.json"):
+        if chemin.name == nom_fiche:
+            continue
+        try:
+            autre = charger_json(chemin)
+        except (json.JSONDecodeError, OSError, UnicodeDecodeError):
+            continue
+        if not isinstance(autre, dict):
+            continue
+        feature = autre.get("feature")
+        if not isinstance(feature, dict):
+            continue
+        numero_autre = feature.get("numero_mandat")
+        if not isinstance(numero_autre, dict):
+            continue
+        if numero_autre.get("etat") == "renseigne" and numero_autre.get("valeur") == numero:
+            return True
+    return False
+
+
 def valider(fiche_path: Path, reglages: dict) -> dict:
     """Numérote une fiche au registre et produit son PDF définitif.
 
@@ -686,6 +737,8 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     numero_existant = fiche.get("feature", {}).get("numero_mandat")
     if isinstance(numero_existant, dict) and numero_existant.get("etat") == "renseigne":
         numero = numero_existant["valeur"]
+        if not isinstance(numero, int) or isinstance(numero, bool):
+            raise ErreurMandat("Numéro de mandat invalide dans la fiche.")
         cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
         if not cible_pdf.is_file():
             _rendre_pdf_definitif(fiche, reglages, cible_pdf)
@@ -702,17 +755,27 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
         (ligne for ligne in lignes if ligne["fiche"] == fiche_path.name), None
     )
 
-    if ligne_existante is not None:
-        numero = int(ligne_existante["numero_mandat"])
-    else:
-        numero = max((int(ligne["numero_mandat"]) for ligne in lignes), default=0) + 1
+    if ligne_existante is not None and _numero_deja_attribue_ailleurs(
+        fiche_path.parent, fiche_path.name, int(ligne_existante["numero_mandat"])
+    ):
+        # La ligne désigne encore ce nom de fichier, mais une autre fiche
+        # (probablement l'ancienne, renommée) porte déjà ce numéro : on
+        # l'ignore, comme s'il n'y avait pas de ligne pour cette fiche.
+        ligne_existante = None
 
     aujourdhui = datetime.date.today().isoformat()
+    if ligne_existante is not None:
+        numero = int(ligne_existante["numero_mandat"])
+        valide_le = ligne_existante["valide_le"]
+    else:
+        numero = max((int(ligne["numero_mandat"]) for ligne in lignes), default=0) + 1
+        valide_le = aujourdhui
+
     fiche_numerotee = copy.deepcopy(fiche)
     fiche_numerotee.setdefault("feature", {})
     fiche_numerotee["feature"]["numero_mandat"] = {"etat": "renseigne", "valeur": numero}
     fiche_numerotee["feature"]["statut_mandat"] = {"etat": "renseigne", "valeur": "valide"}
-    fiche_numerotee["feature"]["valide_le"] = {"etat": "renseigne", "valeur": aujourdhui}
+    fiche_numerotee["feature"]["valide_le"] = {"etat": "renseigne", "valeur": valide_le}
     fiche_numerotee["statut_saisie"] = "complete"
     fiche_numerotee["modifie_le"] = aujourdhui
 
@@ -722,7 +785,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     if ligne_existante is None:
         lignes.append({
             "numero_mandat": str(numero),
-            "valide_le": aujourdhui,
+            "valide_le": valide_le,
             "fiche": fiche_path.name,
             "pdf": cible_pdf.name,
         })
