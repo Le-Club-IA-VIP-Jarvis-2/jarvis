@@ -1,7 +1,7 @@
 ---
 name: mandat
 description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate.
-allowed-tools: Read, Write, Edit, Bash(ls:*)
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*)
 ---
 
 # Mandat vocal
@@ -69,7 +69,7 @@ Copy every `proprietaires` and `bien` field the estimation holds, with its state
 
 - Read back the phone number in groups of two digits, the email (it can be spelled out), the address and the birth date.
 - **Read every amount back twice**: when it is said, and in the recap. A wrong price in a mandate commits the agency.
-- Flag these inconsistencies without correcting them: fees above 10 % of the price, price more than 15 % away from the estimation, owner under 18, lot without a number.
+- Flag these inconsistencies without correcting them: fees above 10 % of the price, price more than 15 % away from the estimation, owner under 18, lot without a number. The `alertes` returned by `apercu` are the reference: say each new one once, in plain words.
 
 ## Required fields
 
@@ -142,16 +142,18 @@ The agent can remove an action (« pas de panneau »). Never add one.
 
 ## Set by the system, never dictated
 
-`feature.type_mandat` is always `simple`. `feature.numero_mandat` stays `sans_objet` until `valider` assigns it. The net to seller and the gap with the estimation are given by `apercu`: read them, never compute them.
+`feature.type_mandat` is always `simple`. `feature.numero_mandat` stays `sans_objet` until `valider` assigns it. The net to seller, the gap with the estimation and, when the fees were given as a percentage, their amount are given by `apercu`: read them, never compute them.
 
 ## Script
 
-The script fills the mandate template, writes amounts in words, checks required fields and keeps the register. Two commands, each taking the mandate file:
+The script fills the mandate template (`../../data/mandats/docs/modeles/mandat.html.j2`), writes amounts in words, checks required fields and keeps the register. Run it from the working directory, with the mandate file:
 
-- `apercu <fiche>`: shows the draft on screen and returns the missing fields.
-- `valider <fiche>`: refuses if a required field is missing. Otherwise assigns the number, adds the register line and creates the PDF. **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
+- `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json`: shows the draft on screen. Returns JSON with `ok`, `manquants`, `inconnus`, `honoraires_ttc_eur`, `net_vendeur_eur`, `ecart_estimation_pct` and `alertes`.
+- `python .claude/skills/mandat/scripts/mandat.py valider mandats/<file>.json`: refuses if a required field is missing (`ok` false, with `manquants`). Otherwise assigns the number, adds the register line and creates the PDF, and returns `ok` and `numero_mandat`. **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
 
-TODO (Brian, delivery planned 2026-11-04): exact command line and path, then add it to `allowed-tools` and to the shared `settings.json` (owner of the common files must agree).
+Never read the JSON aloud: turn it into one short sentence.
+
+TODO: the rule for these two commands in the shared `settings.json` (Brian asks Muriel, owner of the common files).
 
 ## Storage
 

@@ -2,18 +2,24 @@
   Mandate template (mandat simple de vente), Jinja2 rendering to HTML.
   The same HTML serves the on-screen draft and the final PDF.
 
-  Interface with Brian's script: HYPOTHESES, to confirm (questions 1, 2 and 4).
-  Variables:
-    proprietaires, bien, feature  the mandate file as is (common format, {etat, valeur} fields)
+  Interface with Brian's script: agreed with Brian on 2026-11-03.
+  Variables (passed in both modes, `apercu` and `valider`):
+    proprietaires, bien, feature  the mandate file as is (common format, {etat, valeur} fields);
+                                  a field never discussed is absent, never an error
     agence                        data/mandats/docs/agence.json as is
     brouillon                     true for `apercu`, false for `valider`
-    apercu                        screen-only figures computed by the script:
-                                  apercu.net_vendeur_eur, apercu.ecart_estimation_pct
-  Filters the script must register:
-    lettres      integer to French words: 345000 -> "trois cent quarante-cinq mille"
+    apercu                        figures computed by the script, any of them may be absent or null:
+                                  net_vendeur_eur, ecart_estimation_pct (screen only),
+                                  honoraires_ttc_eur (used when the fees were given as a percentage),
+                                  alertes (screen only, list of strings, or objects with `message`)
+  Filters registered by the script:
+    lettres      integer to French words, without the currency: 345000 -> "trois cent quarante-cinq mille"
     euros        integer to amount: 345000 -> "345 000 €"
     date_longue  ISO date to text: "1982-03-14" -> "14 mars 1982"
   Missing fields: this template tests `etat` itself (macro `v`), no marker needed from the script.
+  Jinja environment: default `Undefined` or `ChainableUndefined`, not `StrictUndefined`.
+  Tested 2026-11-03 (Jinja2 3.1.6) on the 5 example mandates, an empty file and a near-empty one,
+  without `apercu`, with null figures and with full figures, in both modes: no error.
 
   Fixed legal text: transcribed from the anonymised PDF (data/mandats/docs/), with these adaptations,
   to be validated with the legal review (spec, section 9):
@@ -69,6 +75,10 @@
 {%- set lots = f.lots.valeur if f.lots is defined and f.lots.etat == 'renseigne' else [] -%}
 {%- set copro = f.copropriete is defined and f.copropriete.etat == 'renseigne' and f.copropriete.valeur -%}
 {%- set charge_acquereur = f.honoraires_charge is defined and f.honoraires_charge.valeur == 'acquereur' -%}
+{%- set ap = apercu if apercu is defined and apercu is mapping else {} -%}
+{#- Fees: the dictated amount first, else the amount the script computed from a percentage. -#}
+{%- set hon = f.honoraires_ttc_eur.valeur if f.honoraires_ttc_eur is defined and f.honoraires_ttc_eur.etat == 'renseigne'
+    else ap.get('honoraires_ttc_eur') -%}
 {%- set actions = f.actions_commerciales.valeur if f.actions_commerciales is defined and f.actions_commerciales.etat == 'renseigne' else [] -%}
 {%- set libelles_actions = {
   "dossier de présentation": "Réaliser un dossier de présentation des biens",
@@ -106,6 +116,7 @@
   .bandeau { position: sticky; top: 0; background: #b45309; color: #fff; text-align: center; font: bold 13pt system-ui, sans-serif; letter-spacing: .3em; padding: .5rem; margin: -1.5rem -1.5rem 1rem; }
   .ecran { font: 10pt system-ui, sans-serif; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: .4rem; padding: .6rem .8rem; margin-bottom: 1rem; }
   .brouillon .rempli { background: #dcfce7; border-radius: .2rem; padding: 0 .15rem; }
+  .alertes { margin: .4rem 0 0; padding-left: 1.2rem; color: #9a3412; font-weight: bold; }
   .manque { background: #fed7aa; color: #7c2d12; border-radius: .2rem; padding: 0 .2rem; font: italic 9.5pt system-ui, sans-serif; }
   @media print { .bandeau, .ecran { display: none; } body { max-width: none; padding: 0; } }
 </style>
@@ -115,8 +126,15 @@
 <div class="bandeau">BROUILLON</div>
 <div class="ecran">
   Affiché à l'écran seulement, absent du mandat.
-  Net vendeur : {% if apercu is defined and apercu.net_vendeur_eur is defined %}{{ apercu.net_vendeur_eur|euros }}{% else %}<span class="manque">calculé par le script</span>{% endif %}.
-  Écart avec l'estimation : {% if apercu is defined and apercu.ecart_estimation_pct is defined %}{{ apercu.ecart_estimation_pct }} %{% elif f.estimation_agent_eur is defined and f.estimation_agent_eur.etat == 'renseigne' %}<span class="manque">calculé par le script</span>{% else %}pas d'estimation{% endif %}.
+  Net vendeur : {% if ap.get('net_vendeur_eur') is not none %}{{ ap.net_vendeur_eur|euros }}{% else %}<span class="manque">calculé par le script</span>{% endif %}.
+  Écart avec l'estimation : {% if ap.get('ecart_estimation_pct') is not none %}{{ ap.ecart_estimation_pct }} %{% elif f.estimation_agent_eur is defined and f.estimation_agent_eur.etat == 'renseigne' %}<span class="manque">calculé par le script</span>{% else %}pas d'estimation{% endif %}.
+  {%- if ap.get('alertes') %}
+  <ul class="alertes">
+  {%- for a in ap.alertes %}
+    <li>{{ a.message if a is mapping and a.message is defined else a }}</li>
+  {%- endfor %}
+  </ul>
+  {%- endif %}
 </div>
 {%- endif %}
 
@@ -141,7 +159,7 @@
 <p>En cas de violation de l'une ou l'autre de ces interdictions, vous devrez verser à notre Agence une indemnité compensatrice forfaitaire d'un montant égal à celui de la rémunération T.T.C. prévue au mandat.</p>
 <p>La durée de votre engagement sera fixée dans le mandat. Dans tous les cas, trois mois après sa conclusion, vous pourrez le révoquer à tout moment en adressant à l'Agence une lettre recommandée avec demande d'avis de réception moyennant un préavis de quinze jours.</p>
 <p>Dans le cadre de ce mandat, notre Agence entreprendra toutes les démarches utiles et mettra en œuvre tous les moyens requis en vue de la vente de votre bien. Elle vous rendra compte régulièrement de l'avancée de ses actions selon une périodicité convenue au mandat.</p>
-<p>Si la vente se réalise grâce à son intermédiation, notre Agence percevra des honoraires qui seront exigibles au jour de la signature de l'acte authentique de vente. Le montant des honoraires porté au mandat est de {{ v(f.honoraires_ttc_eur, 'honoraires', 'euros') }} pour un prix de {{ v(bien.prix_vente_eur, 'prix de vente', 'euros') }}. Nos honoraires sont à la charge {{ "de l'acquéreur" if charge_acquereur else "du vendeur" }}.</p>
+<p>Si la vente se réalise grâce à son intermédiation, notre Agence percevra des honoraires qui seront exigibles au jour de la signature de l'acte authentique de vente. Le montant des honoraires porté au mandat est de {% if hon is not none %}{{ w(hon, 'honoraires', 'euros') }}{% else %}{{ v(f.honoraires_ttc_eur, 'honoraires', 'euros') }}{% endif %} pour un prix de {{ v(bien.prix_vente_eur, 'prix de vente', 'euros') }}. Nos honoraires sont à la charge {{ "de l'acquéreur" if charge_acquereur else "du vendeur" }}.</p>
 
 <h2>Les modalités de paiement</h2>
 <p>Nous acceptons les modes de paiement suivants : par virement.</p>
@@ -185,7 +203,7 @@
 {%- if p.civilite is defined and p.civilite.valeur == 'societe' %}La société {{ v(p.nom, 'nom', 'majuscules') }}
 {%- else %}{{ v(p.civilite, 'civilité')|replace('monsieur', 'Monsieur')|replace('madame', 'Madame') }} {{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }},
 {{ 'née' if madame else 'né' }} le {{ w(e.date_naissance, 'date de naissance', 'date') }} à {{ w(e.lieu_naissance, 'lieu de naissance') }},
-de nationalité {{ w(e.nationalite, 'nationalité') }}{% if e.profession %}, {{ w(e.profession, 'profession') }}{% endif %}
+de nationalité {{ w(e.nationalite, 'nationalité') }}{% if e.get('profession') %}, {{ w(e.profession, 'profession') }}{% endif %}
 {%- endif %},
 demeurant {{ v(p.adresse_personnelle, 'adresse personnelle') }}{{ ',' if not loop.last else '.' }}
 </p>
@@ -203,7 +221,7 @@ demeurant {{ v(p.adresse_personnelle, 'adresse personnelle') }}{{ ',' if not loo
 {%- else %}
 {%- for p in proprietaires %}{% set s = sf[loop.index0] if loop.index0 < sf|length else {} %}
 {%- if s.situation == 'marie' %}
-<p>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }} déclare être {{ 'mariée' if p.civilite is defined and p.civilite.valeur == 'madame' else 'marié' }} sous le régime de la {{ w(s.regime_matrimonial, 'régime matrimonial') }}{% if s.mairie_mariage %}, à la suite de son union célébrée à la mairie de {{ w(s.mairie_mariage, 'mairie') }}{% endif %}{% if s.date_mariage %} le {{ w(s.date_mariage, 'date du mariage', 'date') }}{% endif %}, ledit régime n'ayant subi aucune modification conventionnelle ou judiciaire depuis.</p>
+<p>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }} déclare être {{ 'mariée' if p.civilite is defined and p.civilite.valeur == 'madame' else 'marié' }} sous le régime de la {{ w(s.regime_matrimonial, 'régime matrimonial') }}{% if s.get('mairie_mariage') %}, à la suite de son union célébrée à la mairie de {{ w(s.mairie_mariage, 'mairie') }}{% endif %}{% if s.get('date_mariage') %} le {{ w(s.date_mariage, 'date du mariage', 'date') }}{% endif %}, ledit régime n'ayant subi aucune modification conventionnelle ou judiciaire depuis.</p>
 {%- endif %}
 {%- endfor %}
 {%- endif %}
@@ -270,7 +288,7 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 <p>Le prix de vente ci-dessus indiqué s'entend TTC de la TVA immobilière en vigueur à la charge du MANDANT si elle est due. Le MANDANT est informé qu'il pourra être assujetti le cas échéant à l'impôt sur les plus-values immobilières.</p>
 
 <h3>2. Honoraires du MANDATAIRE</h3>
-<p>En cas de réalisation de l'opération, les honoraires du MANDATAIRE, d'un montant de {% if f.honoraires_ttc_eur is defined and f.honoraires_ttc_eur.etat == 'renseigne' %}{{ w(f.honoraires_ttc_eur.valeur, 'honoraires', 'lettres') }} euros TTC ( {{ w(f.honoraires_ttc_eur.valeur, 'honoraires', 'euros') }} TTC ){% else %}{{ v(f.honoraires_ttc_eur, 'honoraires en euros') }}{% endif %}, seront supportés par {{ "l'ACQUÉREUR" if charge_acquereur else "le MANDANT" }}.</p>
+<p>En cas de réalisation de l'opération, les honoraires du MANDATAIRE, d'un montant de {% if hon is not none %}{{ w(hon, 'honoraires', 'lettres') }} euros TTC ( {{ w(hon, 'honoraires', 'euros') }} TTC ){% else %}{{ v(f.honoraires_ttc_eur, 'honoraires en euros') }}{% endif %}, seront supportés par {{ "l'ACQUÉREUR" if charge_acquereur else "le MANDANT" }}.</p>
 <p>Ces honoraires seront payés le jour de la signature de l'acte authentique de vente et le taux de TVA appliqué aux honoraires sera le taux en vigueur à la date de leur exigibilité.</p>
 <p>En cas d'exercice d'un droit de préemption ou d'une faculté de substitution, son bénéficiaire sera subrogé dans tous les droits et obligations de l'acquéreur. À ce titre, il sera notamment tenu de régler ces honoraires si leur paiement lui incombe.</p>
 

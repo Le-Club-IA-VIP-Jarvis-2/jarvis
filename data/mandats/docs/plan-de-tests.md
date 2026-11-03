@@ -112,4 +112,4 @@ Une mesure du comportement du modèle n'a de sens qu'avec sa date et ses version
 ## Ce qui n'est pas testé ici
 
 - Le contenu du PDF et le registre : à tester avec le script de Brian (montants en lettres, numéro, date « 14 mars 1982 »).
-- L'affichage du brouillon à l'écran (bandeau BROUILLON, vert / orange) : à tester avec le modèle du mandat, pas encore écrit.
+- L'affichage du brouillon à l'écran (bandeau BROUILLON, vert / orange, alertes) : modèle `data/mandats/docs/modeles/mandat.html.j2`, rendu vérifié hors de Jarvis le 2026-11-03 ; à revérifier dans l'interface avec le script de Brian.
