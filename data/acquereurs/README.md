@@ -5,8 +5,10 @@ Feature du CRM de l'agence : suivre les personnes qui cherchent à acheter (crit
 ## Où on en est
 
 - **Spécification :** `docs/spec.md`, proposition à valider par la direction.
-- **Exemples fictifs :** 3 acquéreurs dans `docs/exemples/`, et 15 biens en vente dans `docs/exemples/biens/` (fiches `mandat` au format commun) pour tester le rapprochement tant que les mandats ne sont pas prêts.
-- **Skill :** `jarvis/workspace/.claude/skills/acquereur/`. Fiche, rapprochement tolérant, carte à l'écran, mail de sélection préparé en fichier après le « oui » de l'agent.
+- **Exemples fictifs :** 3 acquéreurs dans `docs/exemples/`, et le stock d'une agence fictive en flux Poliris dans `docs/exemples/flux/Annonces.csv` (15 biens en vente dans de vraies communes, et une location écartée à l'import).
+- **Prix du secteur :** médianes DVF des communes de la démo dans `docs/exemples/dvf-cache.json` (agrégats de données publiques, aucune vente individuelle).
+- **Skill :** `jarvis/workspace/.claude/skills/acquereur/`. Import du stock, fiche, rapprochement tolérant avec les mandats de l'équipe, prix du secteur, carte à l'écran, mail de sélection préparé en fichier après le « oui » de l'agent.
+- **Brancher un vrai stock :** `JARVIS_FLUX_ANNONCES=/chemin/export.zip` (ou une URL) dans `jarvis/.env`, puis « mets à jour le stock ».
 
 ## Tester
 

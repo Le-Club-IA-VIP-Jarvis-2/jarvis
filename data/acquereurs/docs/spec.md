@@ -1,6 +1,6 @@
 # Nouvel acquéreur avec Jarvis : spécification
 
-**État : proposition à valider par la direction.** Rédigée par Sébastien. Le skill `jarvis/workspace/.claude/skills/acquereur/` l'applique déjà, pour la démo du hackathon, sur des données fictives. Les tolérances et la liste des champs obligatoires ci-dessous sont des propositions, pas des règles de l'agence.
+**État : proposition à valider par la direction.** Rédigée par Sébastien, mise à jour le 3 novembre 2026 (stock en flux Poliris, prix du secteur DVF). Le skill `jarvis/workspace/.claude/skills/acquereur/` l'applique déjà, pour la démo du hackathon, sur des données fictives. Les tolérances et la liste des champs obligatoires ci-dessous sont des propositions, pas des règles de l'agence.
 
 ## 1. Le besoin
 
@@ -18,15 +18,65 @@ Le modèle d'IA range la phrase dans les critères. Le choix des biens est fait 
 
 ## 2. Les biens parcourus
 
-Une fiche de bien est **en vente** quand elle a un `bien.prix_vente_eur` renseigné, quel que soit son type de fiche. Le script lit :
+Une fiche de bien est **en vente** quand elle a un `bien.prix_vente_eur` renseigné. Le script lit deux origines, au même format commun :
 
-| Dossier | Contenu |
+| Origine | Dossier | Affiché sur la carte |
+|---|---|---|
+| Le stock de l'agence, importé de son flux d'annonces | `jarvis/workspace/acquereurs/stock/` | « Stock agence » |
+| Les mandats de l'équipe (feature Mandats), et la fiche de bien commune si elle est rangée à part | `jarvis/workspace/mandats/`, `jarvis/workspace/biens/` | « Mandat du jour » s'il est créé aujourd'hui, sinon « Mandat récent » |
+
+Un mandat qui figure aussi dans le stock (même `feature.numero_mandat`) n'apparaît qu'une fois, dans sa version mandat. C'est l'histoire de la démo : on estime, on fait le mandat, et le bien est proposé à l'acheteur dans la minute. Une estimation sans prix de vente n'est pas proposée.
+
+### 2.1 Le flux d'annonces : format Poliris
+
+Les logiciels d'agence diffusent leur stock vers les portails par un fichier d'échange. Le plus documenté publiquement est le format **Poliris** : un fichier `Annonces.csv`, souvent dans une archive `.zip`, une annonce par ligne, des champs entre guillemets séparés par `!#`, repérés par leur rang.
+
+- `importer_flux.py` lit ce fichier, une archive ou une URL, et convertit chaque **vente** en fiche au format commun. Il n'y a pas de second format interne. Les locations sont écartées.
+- La source est la variable `JARVIS_FLUX_ANNONCES` (fichier, `.zip` ou URL). Par défaut, c'est le flux de démonstration `docs/exemples/flux/Annonces.csv`, qui contient les 15 biens fictifs et une location. Brancher le vrai export d'une agence revient à changer cette variable.
+- L'import « annule et remplace », comme chez les portails : une annonce absente du nouveau flux sort du stock. Un flux local modifié est réimporté automatiquement à la recherche suivante (une dizaine de millisecondes). Une URL est téléchargée par `importer_flux.py`, ou à la première recherche si le stock est vide.
+- Le format a 329 rangs en version 4.09, et 333 à 334 dans les versions récentes. La lecture se fait par rang et tolère les colonnes en plus ou en moins. L'encodage, UTF-8 ou Windows-1252, est détecté.
+
+Correspondance des rangs utilisés :
+
+| Rang Poliris | Champ commun |
 |---|---|
-| `data/acquereurs/docs/exemples/biens/` | 15 biens fictifs de démonstration, au format commun, en fiches `mandat` |
-| `jarvis/workspace/mandats/` | Les mandats créés par Jarvis (feature Mandats) |
-| `jarvis/workspace/biens/` | La fiche de bien commune, si l'équipe la range à part (proposition d'Amine) |
+| 2 Référence agence | `feature.reference_annonce`, nom du fichier |
+| 3 Type d'annonce | seules « vente » et « vente de prestige » sont importées |
+| 4 Type de bien | `bien.type_bien` (Appartement, Maison/villa, Terrain, Local, Bureaux, Immeuble…) |
+| 5, 6, 8 (ou 108, 109 : CP et ville réels) | `bien.code_postal`, `bien.ville`, `bien.voie` |
+| 9 Quartier / Proximité, 194 Station | `feature.secteur` |
+| 11 Prix | `bien.prix_vente_eur` (prix honoraires acquéreur compris) |
+| 16, 17, 18, 19 | `surface_habitable_m2`, `surface_terrain_m2`, `pieces`, `chambres` |
+| 24, 25, 27 | `etage`, `etages_total`, `annee_construction` |
+| 39, 40 Balcons, 48 et 329 Terrasse | `bien.exterieur` |
+| 41 Ascenseur, 42 Cave | `bien.ascenseur`, `bien.cave` |
+| 43 Parkings, 44 Boxes | `bien.parking` |
+| 28 Refait à neuf, 162 Récent, 163 Travaux à prévoir | `bien.etat_general` (`renove`, `neuf`, `a_renover`) |
+| 177 Bilan consommation (A à G, VI, NS) | `bien.dpe` (`VI` devient `non_realise`, `NS` devient sans objet) |
+| 35 à 38 Orientations | `bien.exposition` |
+| 260 Charges annuelles | `bien.charges_annuelles_eur` |
+| 63, 64, 65, 68, 78, 191 (calme, climatisation, piscine, cheminée, vue dégagée, parquet) | `feature.autres_equipements` |
+| 112 N° de mandat, 113 Date du mandat | `feature.numero_mandat`, `cree_le` |
+| 21 Descriptif | `feature.commentaire` |
 
-Une estimation sans prix de vente n'est pas proposée : le bien n'est pas encore en vente. Les biens de démonstration utilisent aussi trois champs de `feature` déjà définis par la spec Estimations : `secteur`, `services_proximite` et `points_positifs`, qui servent à chercher « près de la gare » ou « piscine ».
+Poliris n'a pas de champ « jardin » : le jardin, la cour, la loggia et le type de stationnement (garage, box) sont lus dans le libellé et le descriptif. Un champ vide dans le flux reste **absent** de la fiche. Seul un « 0 » ou un « NON » explicite devient un non.
+
+### 2.2 Le prix du secteur : DVF
+
+Pour chaque bien proposé, la carte affiche son prix au m² et le **prix médian au m² des ventes comparables** des trois dernières années complètes (2023 à 2025 aujourd'hui), dans la même commune, ou le même arrondissement à Lyon, Paris et Marseille. Jarvis peut dire : « Il est à 3 600 euros le mètre carré, et le secteur se vend autour de 3 500. »
+
+- **Source :** « Demandes de valeurs foncières géolocalisées » (DGFiP, mis en forme par Etalab), un fichier CSV par commune et par année, gratuit, sans clé, sous Licence Ouverte 2.0.
+- **Comparables :** ventes d'un seul logement (dépendances comprises, sans local commercial), même type de bien, et même nombre de pièces quand il y a au moins 20 ventes, sinon toutes tailles. Les prix au m² hors de 500 à 25 000 € sont écartés.
+- **Pas la section cadastrale :** les biens n'ont pas de référence cadastrale dans le flux, la comparaison se fait donc à la commune ou à l'arrondissement.
+- **Données personnelles :** DVF contient les adresses de vraies ventes. Seuls des agrégats sont gardés (médiane, quartiles, nombre de ventes), jamais une vente ni une adresse, et un groupe de moins de 10 ventes n'est pas publié. Les fichiers téléchargés sont lus en mémoire puis oubliés.
+- **Fluidité :** la recherche lit seulement le cache, sans réseau. Le calcul se fait à l'import du stock, ou en arrière-plan quand un bien d'une nouvelle commune apparaît. La carte affiche alors « prix du secteur en cours de calcul » jusqu'à la recherche suivante. Le cache des communes de la démo est versionné (`docs/exemples/dvf-cache.json`), et la démo marche hors ligne. `JARVIS_HORS_LIGNE=1` coupe tout accès au réseau.
+
+### 2.3 Sources
+
+- Format Poliris : « Spécifications Techniques d'Exportation, transfert automatisé d'annonces vers les supports SeLoger.com », version 4.09 du 31 mai 2021, transcrite dans [MeilleursBiens/php-seloger-poliris-feed](https://github.com/MeilleursBiens/php-seloger-poliris-feed/blob/master/SELOGER_POLIRIS.md). La version 4.08 est en PDF sur [gedeon.im](https://gedeon.im/docs/TransfertsSeloger408v6.pdf) et [chronotech.fr](https://www.chronotech.fr/_media/immobilier-passerelle/TransfertsSeloger.4.08.007.pdf).
+- Versions récentes (4.1.17, 333 colonnes) et diffusion vers plusieurs portails : [SpiriitLabs/poliris-bundle](https://github.com/SpiriitLabs/poliris-bundle/blob/main/docs/DOCUMENTATION.md). Contrôles d'un export réel (334 colonnes, encodages) : [fabricevilhon/validateur-poliris](https://github.com/fabricevilhon/validateur-poliris).
+- DVF : [Demandes de valeurs foncières géolocalisées](https://www.data.gouv.fr/datasets/demandes-de-valeurs-foncieres-geolocalisees) sur data.gouv.fr (mise à jour du 29 octobre 2026, années 2021 à 2025), fichiers sur `https://files.data.gouv.fr/geo-dvf/latest/csv/`. Codes des communes : [API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif), `geo.api.gouv.fr`.
+- Écartée : l'API DVF du Cerema (`apidf-preprod.cerema.fr`), qui n'a pas répondu en 20 secondes le 3 novembre 2026.
 
 ## 3. Les critères
 
@@ -72,7 +122,7 @@ Un critère est **obligatoire** par défaut. L'agent l'adoucit en disant « si p
 
 ## 5. La carte
 
-Écrite par le script dans `jarvis/workspace/acquereurs/cartes/<fiche>.html`, page autonome sans script : la fiche de l'acquéreur (nom, coordonnées, critères en étiquettes, les souhaités en pointillés), les biens numérotés avec prix, atouts et alertes, les pistes proches avec ce qui ne va pas, et l'état de l'envoi. Les numéros permettent de dire « sans le deuxième ».
+Écrite par le script dans `jarvis/workspace/acquereurs/cartes/<fiche>.html`, page autonome sans script : la fiche de l'acquéreur (nom, coordonnées, critères en étiquettes, les souhaités en pointillés), les biens numérotés avec prix, atouts, alertes, origine (« Stock agence » ou « Mandat du jour ») et prix du secteur, les pistes proches avec ce qui ne va pas, la source DVF et sa période, et l'état de l'envoi. Les numéros permettent de dire « sans le deuxième ».
 
 ## 6. L'envoi
 
