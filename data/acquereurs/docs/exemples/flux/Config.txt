@@ -1,0 +1,3 @@
+Version=4.11
+Application=Jarvis demonstration / 1.0
+Devise=Euro
