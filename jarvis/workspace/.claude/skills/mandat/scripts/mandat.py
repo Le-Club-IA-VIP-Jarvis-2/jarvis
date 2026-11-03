@@ -278,3 +278,115 @@ def controler(fiche: dict, regles: dict) -> tuple[list[str], list[str]]:
                 manquants.append(chemin_str)
 
     return manquants, inconnus
+
+
+# --- Montants et alertes -----------------------------------------------------
+#
+# Les réglages viennent de `data/mandats/docs/reglages.json`, jamais en dur
+# ici. `calculer` ne lit un montant que dans un champ {etat: "renseigne",
+# valeur: nombre} : un champ absent, inconnu, sans objet ou dont la valeur
+# n'est pas un nombre compte comme inconnu, sans jamais lever d'exception.
+# Seule une base de pourcentage mal réglée dans `reglages.json` lève une
+# ValueError, ce n'est pas un défaut de la fiche. Fonction pure : la fiche
+# reçue n'est jamais modifiée.
+
+
+def _montant_connu(fiche: dict, chemin: str):
+    """Lit un montant numérique à `chemin` dans la fiche, ou None si inconnu."""
+    statut, valeur = _resoudre(fiche, chemin.split("."))
+    if statut == _REMPLI and _est_nombre(valeur):
+        return valeur
+    return None
+
+
+def _libelle_base(base) -> str:
+    """Nom en français de la base de calcul du pourcentage d'honoraires."""
+    if base == "prix_affiche":
+        return "le prix affiché"
+    return "le prix net vendeur"
+
+
+def _honoraires_sur_pourcentage(prix: float, pourcentage: float, reglages: dict) -> int:
+    """Calcule le montant TTC des honoraires à partir d'un pourcentage et du prix.
+
+    La base (prix affiché ou net vendeur) vient de `reglages`. Une base
+    absente ou mal orthographiée est une erreur de configuration, pas une
+    donnée manquante de la fiche : elle lève une ValueError.
+    """
+    base = reglages.get("base_pourcentage_honoraires")
+    if base == "prix_affiche":
+        brut = prix * pourcentage / 100
+    elif base == "net_vendeur":
+        brut = prix * pourcentage / (100 + pourcentage)
+    else:
+        raise ValueError(
+            f"Base de pourcentage d'honoraires inconnue dans reglages.json : {base!r}."
+        )
+    return arrondi_euro(brut)
+
+
+def _alerte_base_non_tranchee(reglages: dict) -> str:
+    """Alerte rappelant que les honoraires viennent d'un pourcentage, base non tranchée."""
+    libelle = _libelle_base(reglages.get("base_pourcentage_honoraires"))
+    return (
+        f"Honoraires calculés à partir du pourcentage sur {libelle} : "
+        "base non tranchée, à confirmer."
+    )
+
+
+def _alerte_ecart_estimation(ecart_arrondi: float, seuil) -> str:
+    """Alerte d'écart avec l'estimation, en français, avec virgule décimale."""
+    signe = "+" if ecart_arrondi >= 0 else "-"
+    valeur_texte = f"{abs(ecart_arrondi):.1f}".replace(".", ",")
+    seuil_texte = f"{seuil:g}".replace(".", ",")
+    return f"Prix éloigné de l'estimation de {signe}{valeur_texte} % (seuil {seuil_texte} %)."
+
+
+def calculer(fiche: dict, reglages: dict) -> dict:
+    """Calcule les honoraires TTC, le net vendeur et l'écart avec l'estimation.
+
+    Renvoie {"honoraires_ttc_eur", "net_vendeur_eur", "ecart_estimation_pct",
+    "alertes"}. Les trois premiers valent None si la donnée nécessaire est
+    inconnue ; `alertes` est toujours une liste, vide s'il n'y a rien à
+    signaler. Fonction pure : ne modifie jamais `fiche`.
+    """
+    prix = _montant_connu(fiche, "bien.prix_vente_eur")
+    ttc_dicte = _montant_connu(fiche, "feature.honoraires_ttc_eur")
+    pourcentage = _montant_connu(fiche, "feature.honoraires_pourcentage")
+    estimation = _montant_connu(fiche, "feature.estimation_agent_eur")
+
+    alertes: list[str] = []
+
+    montant_pourcentage = None
+    if prix is not None and pourcentage is not None:
+        montant_pourcentage = _honoraires_sur_pourcentage(prix, pourcentage, reglages)
+
+    honoraires_ttc_eur = None
+    if ttc_dicte is not None:
+        honoraires_ttc_eur = arrondi_euro(ttc_dicte)
+        if montant_pourcentage is not None and abs(honoraires_ttc_eur - montant_pourcentage) > 1:
+            alertes.append(
+                "Honoraires TTC et pourcentage incohérents : le montant TTC est retenu."
+            )
+    elif montant_pourcentage is not None:
+        honoraires_ttc_eur = montant_pourcentage
+        alertes.append(_alerte_base_non_tranchee(reglages))
+
+    net_vendeur_eur = None
+    if prix is not None and honoraires_ttc_eur is not None:
+        net_vendeur_eur = arrondi_euro(prix) - honoraires_ttc_eur
+
+    ecart_estimation_pct = None
+    if prix is not None and estimation is not None and estimation > 0:
+        ecart_brut = (prix - estimation) / estimation * 100
+        ecart_estimation_pct = round(ecart_brut, 1)
+        seuil = reglages.get("seuil_alerte_estimation_pct")
+        if seuil is not None and abs(ecart_brut) > seuil:
+            alertes.append(_alerte_ecart_estimation(ecart_estimation_pct, seuil))
+
+    return {
+        "honoraires_ttc_eur": honoraires_ttc_eur,
+        "net_vendeur_eur": net_vendeur_eur,
+        "ecart_estimation_pct": ecart_estimation_pct,
+        "alertes": alertes,
+    }
