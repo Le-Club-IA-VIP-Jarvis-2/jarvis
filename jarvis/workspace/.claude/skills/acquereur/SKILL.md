@@ -1,7 +1,7 @@
 ---
 name: acquereur
-description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
-allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python3 .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python3 .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*)
+description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python3 .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python3 .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python3 .claude/skills/acquereur/scripts/importer_flux.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)
 ---
 
 # Nouvel acquéreur
@@ -9,6 +9,8 @@ allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python3 .claude/skills/acquer
 The agent describes a buyer in one sentence (« Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros »). You file the criteria in a buyer record, a script finds the matching properties and draws the on-screen card, and after the agent says yes, a second script prepares the email with the selection.
 
 You decide WHAT the buyer wants. The scripts decide WHICH properties match, always the same way: never pick, rank or reject properties yourself.
+
+The properties come from two places, both read by the script: the agency's stock, imported from its listing feed (Poliris format), and the mandates signed by the team, including today's. For each property the script also gives its price per square metre and the median of recent sales in the same town (public DVF data, read from a local cache).
 
 Source of truth for the rules: `data/acquereurs/docs/spec.md` (a proposal awaiting validation by the agency's management). Common field names: `data/schema/README.md`. Use them exactly.
 
@@ -62,6 +64,14 @@ Send only when the agent answers yes to your question « Je lui envoie la sélec
 ### After the selection
 
 Ask the required fields still listed in `champs_obligatoires_manquants`, one or two at a time, then offer the optional fields once in a single question. Accept « je ne sais pas » (state `inconnu`) without insisting.
+
+### The sector price
+
+« C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 600 euros le mètre carré, le secteur se vend autour de 3 500. »). If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
+
+### Updating the stock
+
+« Mets à jour le stock », « actualise les annonces » : say « Je mets à jour le stock. », run `python3 .claude/skills/acquereur/scripts/importer_flux.py`, then speak its `resume_oral`.
 
 ### An existing buyer
 
@@ -124,7 +134,7 @@ Only to send: `contact.email`, « Quelle est son adresse mail ? »
 
 ## Price
 
-The budget is what the agent says. Never suggest a price, never comment on a property's price, and never change the budget yourself. The 5 % tolerance is a team rule applied by the script: when the card shows a property slightly above budget, say it as the script wrote it.
+The budget is what the agent says. Never suggest a price, never give your own opinion on a property's price, and never change the budget yourself. The sector comparison is a public statistic computed by the script: repeat it, do not interpret it. The 5 % tolerance is a team rule applied by the script: when the card shows a property slightly above budget, say it as the script wrote it.
 
 ## Storage
 

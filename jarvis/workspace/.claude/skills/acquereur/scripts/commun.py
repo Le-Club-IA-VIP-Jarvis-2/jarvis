@@ -19,11 +19,17 @@ ICI = pathlib.Path(__file__).resolve().parent
 WORKSPACE = ICI.parents[3]
 PROJET = ICI.parents[5]
 
-# Biens de démonstration, versionnés avec la feature (données fictives).
-BIENS_EXEMPLES = PROJET / "data" / "acquereurs" / "docs" / "exemples" / "biens"
-# Biens créés par Jarvis : les mandats, et la fiche de bien commune si elle
-# est rangée à part. Un dossier absent est simplement ignoré.
-DOSSIERS_BIENS_WORKSPACE = ("mandats", "biens")
+EXEMPLES = PROJET / "data" / "acquereurs" / "docs" / "exemples"
+# Flux d'annonces de démonstration au format Poliris (biens fictifs, vraies communes).
+# Un vrai export d'agence se branche avec JARVIS_FLUX_ANNONCES (fichier, .zip ou URL).
+FLUX_DEMO = EXEMPLES / "flux" / "Annonces.csv"
+# Médianes DVF des communes de la démo, pour fonctionner sans réseau (agrégats seulement).
+DVF_GRAINE = EXEMPLES / "dvf-cache.json"
+# Stock importé du flux, au format commun, dans le dossier de travail (non versionné).
+DOSSIER_STOCK = ("acquereurs", "stock")
+# Biens créés par l'équipe : les mandats, et la fiche de bien commune si elle est
+# rangée à part. Un dossier absent est simplement ignoré.
+DOSSIERS_MANDATS = ("mandats", "biens")
 
 
 def sortie_utf8() -> None:

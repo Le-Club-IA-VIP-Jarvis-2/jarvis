@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import html
 
-from commun import valeur
+from commun import euros, valeur
 from rapprochement import resume_criteres
 
 STYLE = """
@@ -49,10 +49,16 @@ li.bien.proche { background:none; border-style:dashed; }
 .tag.ecart { color:var(--err); }
 .tag.ecart::before { content:"✗ "; }
 .ref { color:#4d5d80; font-size:11px; }
+.origine { color:#6f7fa3; font-size:10.5px; letter-spacing:.04em; border:1px solid #22304f; border-radius:6px; padding:0 5px; margin-left:4px; }
+.origine.mandat { color:var(--ok); border-color:rgba(57,217,138,.45); }
+.dvf { grid-column:2 / span 2; font-size:12px; color:#9fb4e0; }
+.dvf b { color:var(--text); font-weight:600; }
+.dvf .ecart { color:var(--dim); }
 .vide { color:var(--dim); font-style:italic; padding:8px 0; }
 footer { margin-top:16px; padding-top:10px; border-top:1px solid var(--line); color:var(--dim); font-size:11.5px;
          display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
 .avert { color:var(--warn); font-size:12px; margin-top:8px; }
+.source { color:var(--dim); font-size:11.5px; margin-top:12px; }
 """
 
 
@@ -75,10 +81,37 @@ def _bien(r: dict, avec_ecarts: bool = True) -> str:
         tags += [f'<span class="tag ecart">{e(t)}</span>' for t in r["ecarts"]]
     lieu = r["lieu"] + (f" · {r['secteur']}" if r.get("secteur") else "")
     classe = "bien proche" if r["categorie"] == "proche" else "bien"
+    origine = r.get("origine", "")
+    badge = (f'<span class="origine{" mandat" if origine.startswith("Mandat") else ""}">{e(origine)}</span>'
+             if origine else "")
     return (f'<li class="{classe}"><span class="rang">{e(r["rang"])}</span>'
             f'<span class="titre">{e(r["titre"])}</span><span class="prix">{e(r["prix"])}</span>'
-            f'<span class="lieu">{e(lieu)} <span class="ref">réf. {e(r["ref"])}</span></span>'
-            f'<span class="tags">{"".join(tags)}</span></li>')
+            f'<span class="lieu">{e(lieu)} <span class="ref">réf. {e(r["ref"])}</span>{badge}</span>'
+            f'<span class="tags">{"".join(tags)}</span>{ligne_dvf(r.get("dvf"))}</li>')
+
+
+def ligne_dvf(d: dict | None) -> str:
+    """« 3 600 €/m² · secteur 3 400 €/m², médiane de 412 ventes d'appartements de 3 pièces »."""
+    if not d:
+        return ""
+    if d.get("en_cours"):
+        return '<span class="dvf">Prix du secteur en cours de calcul</span>'
+    ecart = d["ecart_pct"]
+    sens = ("dans la médiane" if abs(ecart) < 3
+            else f"{abs(ecart)}\u00a0% au-dessus" if ecart > 0 else f"{abs(ecart)}\u00a0% en dessous")
+    return (f'<span class="dvf"><b>{e(euros(d["prix_m2"]))}/m²</b> · secteur <b>{e(euros(d["mediane_m2"]))}/m²</b>'
+            f' <span class="ecart">({e(sens)}, médiane de {d["ventes"]} ventes {e(d["de_comparables"])}, '
+            f'{e(d["zone"])})</span></span>')
+
+
+def pied_dvf(res: dict) -> str:
+    """La source et la période des prix du secteur, une seule fois en bas de carte."""
+    periodes = sorted({r["dvf"]["periode"] for r in res["correspondants"] + res["proches"]
+                       if r.get("dvf") and "periode" in r["dvf"]})
+    if not periodes:
+        return ""
+    return (f'<p class="source">Prix du secteur : source DVF, ventes {e(" et ".join(periodes))}, '
+            f'médianes par commune (par arrondissement à Lyon). Aucune vente individuelle n\'est affichée.</p>')
 
 
 def statut_envoi(fiche: dict) -> tuple[str, str]:
@@ -119,6 +152,7 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
 {f"<ol>{corr}</ol>" if corr else '<p class="vide">Aucun bien ne correspond exactement.</p>'}
 {f"<h2>Pistes proches ({len(res['proches'])})</h2><ol>{proches}</ol>" if proches else ""}
 {avert}
+{pied_dvf(res)}
 <footer><span>{res["nb_biens_parcourus"]} biens parcourus · fiche {e(nom_fiche)}</span>
 <span>Données fictives de démonstration</span></footer>
 </body></html>

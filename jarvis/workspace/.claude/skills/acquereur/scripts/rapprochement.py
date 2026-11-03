@@ -20,8 +20,10 @@ from __future__ import annotations
 import pathlib
 import re
 
-from commun import (BIENS_EXEMPLES, DOSSIERS_BIENS_WORKSPACE, champ, euros,
-                    euros_oral, lire_json, mots, normaliser, pourcent, valeur)
+import dvf
+
+from commun import (DOSSIER_STOCK, DOSSIERS_MANDATS, aujourd_hui, champ, euros,
+                    euros_oral, lire_json, normaliser, pourcent, valeur)
 
 # ------------------------------------------------------------------ réglages
 
@@ -67,19 +69,25 @@ POINTS = {"tolerance": -6, "a_verifier": -4, "proche": -20, "manque": -8, "bonus
 
 # ------------------------------------------------------------------ biens
 
-def charger_biens(workspace: pathlib.Path, avec_exemples: bool = True) -> tuple[list[dict], list[str]]:
+def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
     """Toutes les fiches de biens en vente : un bien avec un prix de vente.
 
-    Renvoie (biens, avertissements). Chaque bien reçoit _ref (nom du fichier)
-    et _source (exemple, mandats ou biens).
+    Deux origines, au même format commun :
+    - le stock de l'agence, importé de son flux d'annonces (acquereurs/stock/) ;
+    - les mandats de l'équipe (mandats/, biens/), dont le mandat signé dans la journée.
+    Un mandat déjà présent dans le stock (même numéro de mandat) n'est gardé qu'une
+    fois, dans sa version mandat, la plus récente.
+    Chaque bien reçoit _ref (nom du fichier) et _source (stock ou mandat).
     """
-    dossiers = [(BIENS_EXEMPLES, "exemple")] if avec_exemples else []
-    dossiers += [(workspace / d, d) for d in DOSSIERS_BIENS_WORKSPACE]
+    dossiers = [(workspace.joinpath(*DOSSIER_STOCK), "stock")]
+    dossiers += [(workspace / d, "mandat") for d in DOSSIERS_MANDATS]
     biens, avertissements = [], []
     for dossier, source in dossiers:
         if not dossier.is_dir():
             continue
         for chemin in sorted(dossier.glob("*.json")):
+            if chemin.name.startswith("_"):
+                continue  # compte rendu d'import
             try:
                 fiche = lire_json(chemin)
             except (OSError, ValueError):
@@ -89,9 +97,20 @@ def charger_biens(workspace: pathlib.Path, avec_exemples: bool = True) -> tuple[
                 continue
             if valeur(fiche["bien"], "prix_vente_eur") is None:
                 continue  # pas encore en vente (une estimation, par exemple)
-            fiche["_ref"], fiche["_source"] = chemin.stem, source
+            fiche["_ref"] = chemin.stem if source == "stock" else f"mandat-{chemin.stem}"
+            fiche["_source"] = source
             biens.append(fiche)
+    mandats = {valeur(f.get("feature"), "numero_mandat") for f in biens if f["_source"] == "mandat"} - {None}
+    biens = [f for f in biens if not (f["_source"] == "stock"
+                                      and valeur(f.get("feature"), "numero_mandat") in mandats)]
     return biens, avertissements
+
+
+def origine(fiche: dict) -> str:
+    """« Stock agence », ou « Mandat du jour » pour un mandat créé aujourd'hui."""
+    if fiche.get("_source") == "stock":
+        return "Stock agence"
+    return "Mandat du jour" if fiche.get("cree_le") == aujourd_hui() else "Mandat récent"
 
 
 def texte_du_bien(fiche: dict) -> str:
@@ -428,7 +447,7 @@ def _qualite(b: dict, crit: dict) -> int:
     return points
 
 
-def classer(fiche: dict, crit: dict, souhaites: set[str]) -> dict | None:
+def classer(fiche: dict, crit: dict, souhaites: set[str], cache_dvf: dict | None = None) -> dict | None:
     """Range un bien : correspond, proche, ou None s'il est écarté."""
     verdicts = evaluer(fiche, crit)
     score, ok, alertes, ecarts, bonus, manques = 100, [], [], [], [], []
@@ -473,13 +492,19 @@ def classer(fiche: dict, crit: dict, souhaites: set[str]) -> dict | None:
         "alertes": alertes,
         "ecarts": ecarts + [f"Souhait non rempli : {m[0].lower() + m[1:]}" for m in manques],
         "score": score,
+        "origine": origine(fiche),
+        "dvf": dvf.comparer(fiche, cache_dvf) if cache_dvf is not None else None,
     }
 
 
-def rapprocher(fiche_acquereur: dict, biens: list[dict]) -> dict:
-    """Le résultat complet du rapprochement, trié du meilleur au moins bon."""
+def rapprocher(fiche_acquereur: dict, biens: list[dict], cache_dvf: dict | None = None) -> dict:
+    """Le résultat complet du rapprochement, trié du meilleur au moins bon.
+
+    Avec cache_dvf, chaque bien retenu reçoit son prix au m² et celui du secteur,
+    lus dans le cache seulement : la recherche ne touche jamais au réseau.
+    """
     crit, souhaites, avert = lire_criteres(fiche_acquereur)
-    resultats = [r for r in (classer(f, crit, souhaites) for f in biens) if r]
+    resultats = [r for r in (classer(f, crit, souhaites, cache_dvf) for f in biens) if r]
     resultats.sort(key=lambda r: (-r["score"], r["prix_eur"]))
     corr = [r for r in resultats if r["categorie"] == "correspond"][:MAX_CORRESPONDANTS]
     proches = [r for r in resultats if r["categorie"] == "proche"][:MAX_PROCHES]
@@ -551,6 +576,20 @@ def resume_criteres(fiche_acquereur: dict) -> list[dict]:
     return etiquettes
 
 
+def arrondi_oral(montant: int) -> str:
+    """3 584 -> « 3 600 » : à l'oral, on arrondit à la centaine."""
+    return f"{int(round(montant, -2)):,}".replace(",", " ")
+
+
+def phrase_secteur(r: dict) -> str:
+    """« Il est à 3 600 euros le mètre carré, et le secteur se vend autour de 3 400. »"""
+    d = r.get("dvf")
+    if not d or "mediane_m2" not in d:
+        return ""
+    return (f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré, et le secteur "
+            f"se vend autour de {arrondi_oral(d['mediane_m2'])}.")
+
+
 def resume_oral(res: dict) -> str:
     """Deux ou trois phrases à lire telles quelles, sans liste ni symbole."""
     corr, proches = res["correspondants"], res["proches"]
@@ -566,7 +605,7 @@ def resume_oral(res: dict) -> str:
         debut = "J'ai trouvé un bien qui correspond" if n == 1 else f"J'ai trouvé {n} biens qui correspondent"
         if proches:
             debut += f", et {len(proches)} piste{'s' if len(proches) > 1 else ''} proche{'s' if len(proches) > 1 else ''}"
-        return f"{debut}. Le premier est {description(corr[0])}. La sélection est à l'écran."
+        return f"{debut}. Le premier est {description(corr[0])}.{phrase_secteur(corr[0])} La sélection est à l'écran."
     if proches:
         r = proches[0]
         ecart = r["ecarts"][0].lower() if r["ecarts"] else "un critère n'est pas rempli"

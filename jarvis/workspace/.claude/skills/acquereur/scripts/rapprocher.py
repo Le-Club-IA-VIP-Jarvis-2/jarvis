@@ -6,6 +6,10 @@ Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
 
 - Une fiche nommée « nouveau.json » reçoit son nom définitif, AAAA-MM-JJ-NN.json :
   Jarvis n'a pas à chercher le prochain numéro libre.
+- Les biens viennent du stock de l'agence (importé de son flux Poliris, réimporté
+  ici si le fichier du flux a changé) et des mandats de l'équipe.
+- Le prix du secteur (DVF) est lu dans le cache, sans réseau. Une commune absente
+  du cache est calculée en arrière-plan, pour la recherche suivante.
 - La sélection est enregistrée dans la fiche (feature.selection), la carte dans
   acquereurs/cartes/<fiche>.html.
 - Réponse : un JSON sur la sortie standard, avec resume_oral à lire tel quel.
@@ -20,7 +24,9 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
+import dvf  # noqa: E402
 from carte import carte_html  # noqa: E402
+from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
                     renseigne, repondre, sortie_utf8)
 from rapprochement import charger_biens, rapprocher, resume_oral  # noqa: E402
@@ -52,8 +58,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("fiche", help="fiche acquéreur, par exemple acquereurs/nouveau.json")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
-    parser.add_argument("--sans-exemples", action="store_true",
-                        help="ignorer les biens de démonstration de data/")
+    parser.add_argument("--sans-import", action="store_true", help="ne pas réimporter le flux")
     args = parser.parse_args()
 
     workspace = pathlib.Path(args.workspace).resolve()
@@ -83,9 +88,26 @@ def main() -> None:
     fiche.setdefault("cree_le", aujourd_hui())
     fiche["modifie_le"] = aujourd_hui()
 
-    biens, avert = charger_biens(workspace, avec_exemples=not args.sans_exemples)
-    res = rapprocher(fiche, biens)
-    res["avertissements"] = avert + res["avertissements"]
+    # Stock : réimport si le flux local a changé (quelques millisecondes). Une URL
+    # n'est téléchargée que si le stock n'existe pas encore : sinon, importer_flux.py.
+    source, avert = source_par_defaut(), []
+    distant = re.match(r"^https?://", source) is not None
+    if not args.sans_import and not stock_a_jour(workspace, source) \
+            and (not distant or not dossier_stock(workspace).is_dir()):
+        try:
+            importer(workspace, source)
+        except (OSError, ValueError) as exc:
+            avert.append(f"Flux d'annonces illisible, stock précédent utilisé : {exc}")
+
+    biens, avert_biens = charger_biens(workspace)
+    res = rapprocher(fiche, biens, dvf.lire_cache(workspace))
+    res["avertissements"] = avert + avert_biens + res["avertissements"]
+    manquants_dvf = sorted({r["dvf"]["manquant"] for r in res["correspondants"] + res["proches"]
+                            if r["dvf"] and "manquant" in r["dvf"]})
+    for r in res["correspondants"] + res["proches"]:
+        if r["dvf"] and "manquant" in r["dvf"]:
+            r["dvf"] = {"en_cours": True}
+    dvf.lancer_en_arriere_plan(workspace, manquants_dvf)
 
     fiche.setdefault("feature", {})["selection"] = renseigne({
         "date": aujourd_hui(),
@@ -99,7 +121,12 @@ def main() -> None:
     carte.write_text(carte_html(fiche, res, chemin.name), "utf-8")
 
     def compact(r):
-        return {k: r[k] for k in ("rang", "ref", "titre_oral", "prix", "alertes", "ecarts")}
+        c = {k: r[k] for k in ("rang", "ref", "origine", "titre_oral", "prix", "alertes", "ecarts")}
+        if r["dvf"] and "mediane_m2" in r["dvf"]:
+            d = r["dvf"]
+            c["prix_secteur"] = (f"{d['prix_m2']} euros le m2, secteur {d['mediane_m2']} euros le m2 "
+                                 f"(médiane DVF de {d['ventes']} ventes {d['de_comparables']}, {d['zone']}, {d['periode']})")
+        return c
 
     repondre({
         "success": True,
