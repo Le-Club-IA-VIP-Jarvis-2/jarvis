@@ -14,7 +14,9 @@ supporte (`feature.honoraires_charge`).
 """
 
 import datetime
+import json
 from decimal import ROUND_HALF_UP, Decimal
+from pathlib import Path
 
 import jinja2
 from num2words import num2words
@@ -92,3 +94,187 @@ def date_longue(valeur) -> str:
         return str(valeur)
     jour = "1er" if date.day == 1 else str(date.day)
     return f"{jour} {MOIS[date.month - 1]} {date.year}"
+
+
+# --- Contrôle des champs obligatoires ---------------------------------------
+#
+# Les règles viennent de `data/mandats/docs/obligatoires.json` (spec d'Amine,
+# §4), jamais en dur ici. Une fiche suit le format commun : un champ vaut
+# soit `{"etat": "renseigne"|"sans_objet"|"inconnu", "valeur": ...}`, soit
+# une valeur simple (dans les listes `etat_civil`, `situation_familiale` et
+# `lots`, dont les éléments sont des dictionnaires de valeurs simples, sauf
+# exception tolérée pour un sous-champ de lot).
+#
+# Principe : `_resoudre` descend dans la fiche segment par segment, en
+# traversant un champ `{etat, valeur}` de façon transparente (uniquement
+# s'il reste des segments à appliquer), puis classe le nœud final. Cette
+# même fonction sert aussi bien à résoudre un chemin concret (une feuille)
+# qu'à sonder l'état d'un conteneur de liste avant de l'expanser.
+
+_MANQUANT, _INCONNU, _REMPLI = "manquant", "inconnu", "rempli"
+
+
+def charger_json(chemin: Path) -> dict:
+    """Charge un fichier JSON en UTF-8. Les erreurs ne sont pas rattrapées ici."""
+    with open(chemin, "r", encoding="utf-8") as fichier:
+        return json.load(fichier)
+
+
+def _classer(noeud):
+    """Classe un nœud final : rempli, inconnu ou manquant, avec sa valeur connue."""
+    if isinstance(noeud, dict) and "etat" in noeud:
+        etat = noeud["etat"]
+        if etat == "renseigne":
+            valeur = noeud.get("valeur")
+            if isinstance(valeur, list):
+                return (_REMPLI, valeur) if valeur else (_MANQUANT, None)
+            return (_REMPLI, valeur)
+        if etat == "sans_objet":
+            return (_REMPLI, None)
+        if etat == "inconnu":
+            return (_INCONNU, None)
+        return (_MANQUANT, None)
+    if isinstance(noeud, list):
+        return (_REMPLI, noeud) if noeud else (_MANQUANT, None)
+    if noeud is None or noeud == "":
+        return (_MANQUANT, None)
+    return (_REMPLI, noeud)
+
+
+def _resoudre(fiche: dict, segments: list):
+    """Descend dans `fiche` selon `segments` (clés et indices entiers mélangés).
+
+    Avant d'appliquer un segment, un champ `{etat, valeur}` rencontré en
+    cours de route est traversé si `renseigne` (on continue dans `valeur`),
+    sinon la descente s'arrête net : `sans_objet` compte comme rempli,
+    `inconnu` part dans les inconnus, tout le reste compte comme manquant.
+    Renvoie (statut, valeur_connue_ou_None).
+    """
+    noeud = fiche
+    for segment in segments:
+        if isinstance(noeud, dict) and "etat" in noeud:
+            etat = noeud["etat"]
+            if etat == "renseigne":
+                noeud = noeud.get("valeur")
+            elif etat == "sans_objet":
+                return (_REMPLI, None)
+            elif etat == "inconnu":
+                return (_INCONNU, None)
+            else:
+                return (_MANQUANT, None)
+        if isinstance(segment, int):
+            if not isinstance(noeud, list) or segment < 0 or segment >= len(noeud):
+                return (_MANQUANT, None)
+            noeud = noeud[segment]
+        else:
+            if not isinstance(noeud, dict) or segment not in noeud:
+                return (_MANQUANT, None)
+            noeud = noeud[segment]
+    return _classer(noeud)
+
+
+def _analyser_chemin(chemin: str):
+    """Découpe un chemin de règle en segments.
+
+    Sans `[]` : renvoie (segments_complets, None).
+    Avec un `[]` (au plus un, dans nos règles) : renvoie (segments_avant,
+    segments_apres), `segments_avant` désignant le conteneur à expanser.
+    """
+    morceaux = chemin.split(".")
+    avant = []
+    for indice, morceau in enumerate(morceaux):
+        if morceau.endswith("[]"):
+            avant.append(morceau[:-2])
+            return avant, morceaux[indice + 1:]
+        avant.append(morceau)
+    return avant, None
+
+
+def _formatter_chemin(segments: list) -> str:
+    """Reconstruit un chemin concret en texte, par exemple `feature.lots[0].numero`."""
+    parties = []
+    for segment in segments:
+        if isinstance(segment, int):
+            parties[-1] = f"{parties[-1]}[{segment}]"
+        else:
+            parties.append(segment)
+    return ".".join(parties)
+
+
+def _indices_expansion(fiche: dict, segments_conteneur: list, listes_alignees: dict):
+    """Calcule les indices à expanser pour un conteneur de liste.
+
+    Pour un conteneur aligné (`listes_alignees`), le nombre d'éléments vient
+    toujours de la liste de référence (par exemple `proprietaires`), sauf si
+    le conteneur est `sans_objet` (aucun sous-chemin). Pour un conteneur
+    ordinaire (par exemple `feature.lots`), le nombre d'éléments vient de sa
+    propre liste si elle est renseignée, sinon aucun sous-chemin.
+    """
+    statut, valeur = _resoudre(fiche, segments_conteneur)
+    chemin_conteneur = _formatter_chemin(segments_conteneur)
+    if chemin_conteneur in listes_alignees:
+        if statut == _REMPLI and valeur is None:
+            return []
+        segments_reference = listes_alignees[chemin_conteneur].split(".")
+        statut_reference, valeur_reference = _resoudre(fiche, segments_reference)
+        longueur = len(valeur_reference) if statut_reference == _REMPLI and isinstance(valeur_reference, list) else 0
+        return list(range(longueur))
+    if statut == _REMPLI and isinstance(valeur, list):
+        return list(range(len(valeur)))
+    return []
+
+
+def _chemin_concret(chemin: str, indice):
+    """Construit les segments d'un chemin (y compris `si.chemin`) pour un indice donné."""
+    avant, apres = _analyser_chemin(chemin)
+    if apres is None:
+        return avant
+    return avant + [indice] + apres
+
+
+def _condition_verifiee(fiche: dict, condition: dict, indice) -> bool:
+    """Évalue un `si` : vrai seulement si la valeur testée est connue et égale."""
+    segments = _chemin_concret(condition["chemin"], indice)
+    statut, valeur = _resoudre(fiche, segments)
+    connue = statut == _REMPLI and valeur is not None
+    return connue and valeur == condition["egal"]
+
+
+def controler(fiche: dict, regles: dict) -> tuple[list[str], list[str]]:
+    """Contrôle les champs obligatoires d'une fiche selon `regles`.
+
+    Renvoie (manquants, inconnus), dans l'ordre des règles puis des indices,
+    sans doublon.
+    """
+    listes_alignees = regles.get("listes_alignees", {})
+    manquants: list[str] = []
+    inconnus: list[str] = []
+    deja_vus = set()
+
+    for regle in regles.get("champs", []):
+        chemin = regle["chemin"]
+        si = regle.get("si")
+        avant, apres = _analyser_chemin(chemin)
+
+        if apres is None:
+            chemins_a_tester = [(avant, None)]
+        else:
+            indices = _indices_expansion(fiche, avant, listes_alignees)
+            chemins_a_tester = [(avant + [i] + apres, i) for i in indices]
+
+        for segments, indice in chemins_a_tester:
+            if si is not None and not _condition_verifiee(fiche, si, indice):
+                continue
+            statut, _ = _resoudre(fiche, segments)
+            if statut == _REMPLI:
+                continue
+            chemin_str = _formatter_chemin(segments)
+            if chemin_str in deja_vus:
+                continue
+            deja_vus.add(chemin_str)
+            if statut == _INCONNU:
+                inconnus.append(chemin_str)
+            else:
+                manquants.append(chemin_str)
+
+    return manquants, inconnus

@@ -1,0 +1,58 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "en_cours",
+  "cree_le": "2026-11-02",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Charpentier" },
+      "prenom": { "etat": "renseigne", "valeur": "Yann" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000904" },
+      "email": { "etat": "renseigne", "valeur": "yann.charpentier@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "9 rue du Verger, 69007 Lyon" }
+    },
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Charpentier" },
+      "prenom": { "etat": "renseigne", "valeur": "Isabelle" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000905" },
+      "email": { "etat": "renseigne", "valeur": "isabelle.charpentier@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "9 rue du Verger, 69007 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "9 rue du Verger" },
+    "code_postal": { "etat": "renseigne", "valeur": "69007" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 265000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "2e étage, porte droite" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "1985-01-17", "lieu_naissance": "Lyon", "nationalite": "française" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "marie" },
+        { "situation": "celibataire" }
+      ]
+    },
+    "copropriete": { "etat": "inconnu" },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        { "numero": "12", "description": "Appartement de 3 pièces", "tantiemes": "90/10000", "principal": true }
+      ]
+    },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 12000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" }
+  }
+}
