@@ -47,7 +47,7 @@ STYLE = """
 }
 .papier ol { padding-left: 1.6em; } .papier p { margin: 0 0 .7em; } .papier li { margin-bottom: .6em; }
 .papier { background: var(--papier); color: var(--papier-texte); border-radius: var(--rayon-petit); padding: var(--esp-5);
-          max-height: 360px; overflow: auto; font-size: var(--fs-petit); box-shadow: 0 24px 48px -28px rgba(0,0,0,.8); }
+          font-size: var(--fs-petit); box-shadow: 0 24px 48px -28px rgba(0,0,0,.8); }
 .pj { display: flex; align-items: center; gap: var(--esp-4); flex-wrap: wrap; border: 1px solid var(--filet);
       border-radius: var(--rayon-petit); padding: var(--esp-3) var(--esp-4); background: var(--verre); }
 .pj .doc { width: 34px; height: 42px; border-radius: 6px; border: 1px solid var(--accent-bord); display: grid; place-items: center;
@@ -56,6 +56,7 @@ STYLE = """
 .pj .taille { color: var(--dim); font-size: var(--fs-petit); }
 .fait { color: var(--ok); font-weight: 600; font-size: var(--fs-base); }
 .voir-mail { margin-top: var(--esp-6); }
+.boite .fait { margin-top: var(--esp-4); }
 .voir-mail summary { display: inline-block; list-style: none; font-size: var(--fs-petit); min-height: 44px; line-height: 44px; }
 .voir-mail summary::-webkit-details-marker { display: none; }
 .voir-mail[open] summary { margin-bottom: var(--esp-3); }
@@ -103,7 +104,7 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
   <div class="sous">{n} bien{"s" if n > 1 else ""} et la sélection en PDF</div></div>
   {statut}
 </header>
-<section class="boite accord{"" if envoye else " attente"}"><dl class="entetes">
+<section class="boite{"" if envoye else " accord attente"}"><dl class="entetes">
   <dt>Objet</dt><dd>{e(objet)}</dd>
   <dt>À</dt><dd>{e(destinataire)}{f'<span class="note-demo">{e(note_envoi)}</span>' if note_envoi else ""}</dd>
   <dt>De</dt><dd>{e(expediteur)}</dd>
