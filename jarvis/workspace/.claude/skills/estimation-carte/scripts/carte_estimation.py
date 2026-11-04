@@ -76,21 +76,26 @@ SI_MAIL = [("proprietaires.email", "Mail du propriétaire")]
 
 # À reprendre par Daniel : mise en page propre à la carte estimation.
 STYLE = """
-.valeur-bloc { display: grid; grid-template-columns: 1fr auto; gap: var(--esp-3) var(--esp-4); align-items: end; }
-.valeur-bloc .etiquette { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .12em; }
-.valeur-bloc .m2 { font-size: var(--fs-prix-petit); font-weight: 650; color: var(--text); text-align: right; }
-.valeur-bloc .m2 small { display: block; font-size: var(--fs-mini); color: var(--dim); font-weight: 400; }
-.repere { margin-top: var(--esp-3); font-size: var(--fs-petit); color: var(--texte-doux);
-          border-left: 3px solid var(--accent-bord); padding-left: var(--esp-2); }
-.repere b { color: var(--text); }
-.repere small { display: block; color: var(--dim); font-size: var(--fs-mini); }
-.visuel-bien { display: grid; grid-template-columns: 72px 1fr; gap: var(--esp-3); align-items: center; }
-.visuel-bien .picto { width: 72px; height: 72px; }
-.progres { height: 8px; border-radius: var(--rayon-pastille); background: var(--panel2); border: 1px solid var(--line2);
-           overflow: hidden; margin: var(--esp-2) 0 var(--esp-3); }
-.progres span { display: block; height: 100%; background: var(--ok); }
+.valeur-bloc { display: grid; grid-template-columns: 1fr auto; gap: var(--esp-3) var(--esp-5); align-items: end; }
+.valeur-bloc .etiquette { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .16em;
+                          margin-bottom: var(--esp-2); }
+.valeur-bloc .gros { font-size: calc(var(--fs-prix) * 1.25); }
+.valeur-bloc .m2 { font-size: var(--fs-prix-petit); font-weight: 650; color: var(--blanc); text-align: right; }
+.valeur-bloc .m2 small { display: block; font-size: var(--fs-mini); color: var(--dim); font-weight: 400; margin-top: 2px; }
+.boite.valeur { background: radial-gradient(600px 220px at 0% 0%, rgba(89,212,252,.10), transparent 70%), var(--verre), var(--panel); }
+.repere { margin-top: var(--esp-4); padding-top: var(--esp-4); border-top: 1px solid var(--filet);
+          font-size: var(--fs-petit); color: var(--texte-doux); }
+.repere b { color: var(--blanc); }
+.repere small { display: block; color: var(--dim); font-size: var(--fs-mini); margin-top: 2px; }
+.visuel-bien { display: grid; grid-template-columns: 76px 1fr; gap: var(--esp-4); align-items: center; }
+.visuel-bien .picto { width: 76px; height: 76px; border-radius: var(--rayon); }
+.progres { height: 6px; border-radius: var(--rayon-pastille); background: rgba(255,255,255,.05); border: 0;
+           overflow: hidden; margin: var(--esp-3) 0 var(--esp-4); }
+.progres span { display: block; height: 100%; border-radius: inherit;
+                background: linear-gradient(90deg, var(--accent), var(--ok)); box-shadow: 0 0 12px rgba(57,217,138,.5); }
 .compte { font-size: var(--fs-petit); color: var(--dim); }
-.compte b { color: var(--text); font-size: var(--fs-base); }
+.compte b { color: var(--blanc); font-size: 22px; font-weight: 650; }
+@media (max-width: 560px) { .valeur-bloc { grid-template-columns: 1fr; } .valeur-bloc .m2 { text-align: left; } }
 """
 
 
@@ -264,7 +269,7 @@ def carte_html(fiche: dict, nom_fiche: str, workspace: pathlib.Path, pdf: str | 
   <div class="sous">{e(ville or "Ville à compléter")}{" · " + e(qui) if qui else ""}</div></div></div>
   <span class="statut {classe}">{e(statut)} · {e(quand)}</span>
 </header>
-<section class="boite">{valeur_html}{repere_secteur(fiche, workspace)}</section>
+<section class="boite valeur">{valeur_html}{repere_secteur(fiche, workspace)}</section>
 <h2>Le bien</h2>
 {f'<div class="grille">{infos}</div>' if infos else '<p class="vide">Rien de noté sur le bien pour l&#x27;instant.</p>'}
 <h2>Champs obligatoires</h2>

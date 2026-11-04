@@ -43,23 +43,33 @@ TYPES = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
 
 # À reprendre par Daniel : mise en page propre à la carte mandat.
 STYLE = """
-ol { list-style: none; display: grid; gap: var(--esp-4); }
-li.mandat { display: grid; grid-template-columns: 120px 1fr; gap: var(--esp-4); border: 1px solid var(--line2);
-            border-radius: var(--rayon); padding: var(--esp-4); background: linear-gradient(180deg, var(--ok-fond), transparent 60%); }
-li.mandat.brouillon { background: none; border-style: dashed; }
-.numero { display: grid; place-items: center; align-content: center; gap: var(--esp-1); border-radius: var(--rayon-petit);
-          background: var(--panel2); border: 1px solid var(--line2); min-height: 110px; }
-.numero .n { font-size: var(--fs-prix); font-weight: 750; color: var(--ok); }
-.brouillon .numero .n { color: var(--warn); font-size: var(--fs-base); }
-.numero .l { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .14em; }
-.corps { display: grid; gap: var(--esp-2); min-width: 0; }
-.haut { display: flex; gap: var(--esp-2); align-items: center; flex-wrap: wrap; }
-.adresse { font-size: var(--fs-base); font-weight: 600; }
+ol { list-style: none; display: grid; gap: var(--esp-5); }
+li.mandat { display: grid; grid-template-columns: 148px 1fr; border: 1px solid var(--filet); border-radius: var(--rayon);
+            overflow: hidden; background: var(--verre), var(--panel); box-shadow: var(--ombre); }
+li.mandat.brouillon { background: rgba(255,255,255,.012); border-style: dashed; border-color: var(--filet-fort); box-shadow: none; }
+.numero { display: grid; place-items: center; align-content: center; gap: var(--esp-2); padding: var(--esp-5) var(--esp-3);
+          border-right: 1px solid var(--filet);
+          background: radial-gradient(circle at 50% 35%, rgba(57,217,138,.16), transparent 70%), rgba(255,255,255,.015); }
+.brouillon .numero { background: radial-gradient(circle at 50% 35%, rgba(255,200,87,.12), transparent 70%); }
+.numero .n { font-size: 46px; font-weight: 700; color: var(--blanc); line-height: 1; letter-spacing: -.02em;
+             text-shadow: 0 0 24px rgba(57,217,138,.35); }
+.brouillon .numero .n { color: var(--warn); font-size: var(--fs-base); text-align: center; }
+.numero .l { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .2em; }
+.corps { display: grid; gap: var(--esp-2); min-width: 0; padding: var(--esp-5) var(--esp-6) var(--esp-5) var(--esp-5); }
+.haut { display: flex; gap: var(--esp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.haut .sous { margin: 0; }
+.prix-ligne { margin-top: var(--esp-2); }
+.adresse { font-size: var(--fs-titre-bien); font-weight: 600; color: var(--blanc); }
 .faits { color: var(--dim); font-size: var(--fs-petit); }
-.chiffres { margin-top: var(--esp-2); }
+.chiffres { margin-top: var(--esp-4); padding-top: var(--esp-4); border-top: 1px solid var(--filet); }
 .info .valeur small { display: block; font-size: var(--fs-mini); color: var(--dim); font-weight: 400; }
+.pdf { margin-top: var(--esp-3); }
 @media (max-width: 560px) { li.mandat { grid-template-columns: 1fr; }
-  .numero { min-height: 0; padding: var(--esp-2) var(--esp-3); grid-auto-flow: column; justify-content: start; } }
+  .numero { padding: var(--esp-3) var(--esp-4); grid-auto-flow: column; justify-content: start; border-right: 0;
+            border-bottom: 1px solid var(--filet); }
+  .numero { gap: var(--esp-3); align-items: baseline; }
+  .numero .n { font-size: 30px; }
+  .corps { padding: var(--esp-4); } }
 """
 
 
@@ -151,15 +161,15 @@ def _tuile(m: dict) -> str:
     duree = f"{m['duree']} mois" if m["duree"] else None
     charge = {"vendeur": "à la charge du vendeur", "acquereur": "à la charge de l'acquéreur"}.get(m["charge"], "")
     return (f'<li class="mandat{"" if m["valide"] else " brouillon"}">{numero}<div class="corps">'
-            f'<div class="haut">{badge}<span class="sous">{e(m["proprietaires"])}</span></div>'
-            f'<div class="gros">{e(euros(m["prix"])) if m["prix"] else "Prix à compléter"}</div>'
+            f'<div class="haut"><span class="sous">{e(m["proprietaires"])}</span>{badge}</div>'
+            f'<div class="prix-ligne"><span class="gros">{e(euros(m["prix"])) if m["prix"] else "Prix à compléter"}</span></div>'
             f'<div class="adresse">{e(m["adresse"] or m["ville"] or "Adresse à compléter")}</div>'
             f'<div class="faits">{e(faits)}{(" · " + e(m["complement"])) if m["complement"] else ""}</div>'
             f'<div class="grille chiffres">'
             f'{_info("Honoraires TTC", euros(m["honoraires"]) if m["honoraires"] is not None else None, charge)}'
             f'{_info("Net vendeur", euros(m["net_vendeur"]) if m["net_vendeur"] is not None else None)}'
             f'{_info("Durée", duree)}'
-            f'</div><div>{pdf}</div></div></li>')
+            f'</div><div class="pdf">{pdf}</div></div></li>')
 
 
 def carte(titre: str, sous: str, mandats: list[dict]) -> str:

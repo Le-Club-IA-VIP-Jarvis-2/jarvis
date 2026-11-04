@@ -21,43 +21,49 @@ from rapprochement import resume_criteres
 # À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
 # Ci-dessous, la mise en page propre à la carte acquéreur.
 STYLE = """
-.resume { display: flex; gap: var(--esp-4); flex-wrap: wrap; color: var(--dim); font-size: var(--fs-petit);
-          margin-top: var(--esp-3); }
-.resume b { color: var(--text); font-size: var(--fs-base); }
-ol { list-style: none; display: grid; gap: var(--esp-3);
+.criteres { margin-top: var(--esp-1); }
+.chiffres-cles { display: flex; gap: var(--esp-6); flex-wrap: wrap; margin-top: var(--esp-5); }
+.chiffres-cles span { color: var(--dim); font-size: var(--fs-petit); display: flex; align-items: baseline; gap: var(--esp-2); }
+.chiffres-cles b { color: var(--blanc); font-size: 28px; font-weight: 650; line-height: 1; }
+ol { list-style: none; display: grid; gap: var(--esp-5);
      grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--colonne-min)), 1fr)); }
-li.bien { display: grid; grid-template-columns: calc(var(--photo-l) * .8) 1fr; gap: var(--esp-4); align-items: start;
-          border: 1px solid var(--line2); border-radius: var(--rayon); padding: var(--esp-3);
-          background: linear-gradient(180deg, var(--accent-fond), transparent 70%); }
-li.bien.proche { background: none; border-style: dashed; border-color: var(--line2); }
-.visuel { position: relative; width: calc(var(--photo-l) * .8); height: calc(var(--photo-h) * .85); }
-.visuel img, .visuel .picto { width: 100%; height: 100%; object-fit: cover; border-radius: var(--rayon-petit);
-                              border: 1px solid var(--line); display: grid; }
-.rang { position: absolute; top: var(--esp-2); left: var(--esp-2); min-width: 32px; height: 32px; padding: 0 6px;
-        border-radius: var(--rayon-pastille); display: grid; place-items: center; font-weight: 750;
-        font-size: var(--fs-petit); background: var(--bg); color: var(--accent); border: 1px solid var(--line2); }
+li.bien { display: flex; flex-direction: column; border: 1px solid var(--filet); border-radius: var(--rayon);
+          overflow: hidden; background: var(--verre), var(--panel); box-shadow: var(--ombre);
+          transition: border-color .25s, transform .25s var(--courbe); }
+li.bien:hover { border-color: var(--accent-bord); }
+li.bien.proche { background: rgba(255,255,255,.012); border-style: dashed; border-color: var(--filet-fort); box-shadow: none; }
+/* Photo en 16/9, cadrée en haut : la bande de légende des illustrations reste hors cadre. */
+.visuel { position: relative; aspect-ratio: var(--photo-ratio); background: var(--panel2); }
+.visuel img, .visuel .picto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+                              object-position: 50% 0; border: 0; border-radius: 0; display: grid; }
+.visuel::after { content: ""; position: absolute; inset: auto 0 0 0; height: 45%;
+                 background: linear-gradient(180deg, transparent, rgba(5,7,13,.55)); pointer-events: none; }
+.proche .visuel img { filter: saturate(.75) brightness(.9); }
+.rang { position: absolute; z-index: 1; top: var(--esp-3); left: var(--esp-3); min-width: 34px; height: 34px; padding: 0 8px;
+        border-radius: var(--rayon-pastille); display: grid; place-items: center; font-weight: 700;
+        font-size: var(--fs-petit); background: rgba(5,7,13,.72); backdrop-filter: blur(6px); color: var(--blanc);
+        border: 1px solid rgba(255,255,255,.16); }
 .proche .rang { color: var(--accent2); }
-.corps { min-width: 0; display: grid; gap: var(--esp-2); }
-.haut { display: flex; justify-content: space-between; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
-.ref { color: var(--faint); font-size: var(--fs-mini); }
-.prix-ligne { display: flex; align-items: baseline; gap: var(--esp-3); flex-wrap: wrap; }
-.lieu { font-size: var(--fs-base); font-weight: 600; }
-.lieu .quartier { color: var(--dim); font-weight: 400; }
+.visuel .badge { position: absolute; z-index: 1; top: var(--esp-3); right: var(--esp-3); }
+.corps { min-width: 0; display: grid; gap: var(--esp-2); padding: var(--esp-4) var(--esp-5) var(--esp-5); }
+.prix-ligne { display: flex; align-items: baseline; justify-content: space-between; gap: var(--esp-3); flex-wrap: wrap; }
+.ref { color: var(--faint); font-size: var(--fs-mini); letter-spacing: .04em; }
+.titre-bien { font-size: var(--fs-titre-bien); font-weight: 600; color: var(--blanc); line-height: 1.3; }
+.lieu { font-size: var(--fs-petit); color: var(--texte-doux); }
+.lieu .quartier { color: var(--dim); }
 .faits { color: var(--dim); font-size: var(--fs-petit); }
 .faits b { color: var(--text); font-weight: 600; }
-.raison { font-size: var(--fs-petit); color: var(--err); border-left: 3px solid var(--err);
-          padding: 2px 0 2px var(--esp-2); }
-.raison b { color: var(--text); font-weight: 600; }
-.dvf { font-size: var(--fs-mini); color: var(--texte-doux); }
-.dvf b { color: var(--text); font-weight: 600; }
+.corps .pastilles { margin-top: var(--esp-2); }
+.raison { font-size: var(--fs-petit); color: var(--err); background: rgba(255,107,107,.06);
+          border: 1px solid var(--err-bord); border-radius: var(--rayon-petit); padding: 6px 10px; }
+.raison b { color: var(--blanc); font-weight: 600; }
+.dvf { display: block; font-size: var(--fs-mini); color: var(--texte-doux); margin-top: var(--esp-2);
+       padding-top: var(--esp-3); border-top: 1px solid var(--filet); line-height: 1.5; }
+.dvf b { color: var(--blanc); font-weight: 600; }
 .dvf .ecart { color: var(--dim); }
 .dvf .tendance { color: var(--text); }
-.avert { color: var(--warn); font-size: var(--fs-petit); margin-top: var(--esp-3); }
-.source { color: var(--dim); font-size: var(--fs-mini); margin-top: var(--esp-4); }
-@media (max-width: 560px) {
-  li.bien { grid-template-columns: 1fr; }
-  .visuel { width: 100%; }
-}
+.avert { color: var(--warn); font-size: var(--fs-petit); margin-top: var(--esp-4); }
+.source { color: var(--faint); font-size: var(--fs-mini); margin-top: var(--esp-5); line-height: 1.6; }
 """
 
 
@@ -90,16 +96,30 @@ def _bien(r: dict) -> str:
     quartier = f' <span class="quartier">· {e(r["secteur"])}</span>' if r.get("secteur") else ""
     visuel = (f'<img src="{r["photo_data"]}" alt="Photo du bien {e(r["ref"])}">' if r.get("photo_data")
               else f'<span class="picto">{picto(r.get("type_bien"))}</span>')
+    # Hiérarchie : le prix, puis le titre du bien, puis le lieu et les détails.
     return (f'<li class="bien{" proche" if proche else ""}">'
-            f'<div class="visuel">{visuel}<span class="rang">{e(r["rang"])}</span></div>'
+            f'<div class="visuel">{visuel}<span class="rang">{e(r["rang"])}</span>'
+            f'{badge_origine(r.get("origine", ""))}</div>'
             f'<div class="corps">'
-            f'<div class="haut">{badge_origine(r.get("origine", ""))}<span class="ref">réf. {e(r["ref"])}</span></div>'
-            f'<div class="prix-ligne"><span class="gros">{e(r["prix"])}</span></div>'
+            f'<div class="prix-ligne"><span class="gros">{e(r["prix"])}</span><span class="ref">réf. {e(r["ref"])}</span></div>'
+            f'<div class="titre-bien">{faits_titre(r)}</div>'
             f'<div class="lieu">{e(r["lieu"])}{quartier}</div>'
-            f'<div class="faits">{faits(r)}</div>'
             f'{raison}'
             f'<div class="pastilles">{"".join(pastilles)}</div>'
             f'{ligne_dvf(r.get("dvf"))}</div></li>')
+
+
+def faits_titre(r: dict) -> str:
+    """« Appartement 3 pièces, 66 m² » : le titre du bien, en clair."""
+    nom = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
+           "local_commercial": "Local commercial", "immeuble": "Immeuble"}.get(r.get("type_bien"), "")
+    morceaux = []
+    if r.get("pieces"):
+        morceaux.append(f"{r['pieces']} pièce{'s' if r['pieces'] > 1 else ''}")
+    debut = " ".join(x for x in (nom, " ".join(morceaux)) if x)
+    if r.get("surface_m2"):
+        debut = f"{debut}, {format(r['surface_m2'], 'g')} m²" if debut else f"{format(r['surface_m2'], 'g')} m²"
+    return e(debut or r["titre"])
 
 
 def ligne_dvf(d: dict | None) -> str:
@@ -197,8 +217,8 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
   <div class="sous">{e(coord) if coord else "Coordonnées à compléter"}</div></div>
   <span class="statut {classe}">{e(statut)}</span>
 </header>
-<div class="pastilles">{chips}</div>
-<div class="resume"><span><b>{n}</b> bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""}</span>
+<div class="pastilles criteres">{chips}</div>
+<div class="chiffres-cles"><span><b>{n}</b> bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""}</span>
 <span><b>{p}</b> piste{"s" if p > 1 else ""} proche{"s" if p > 1 else ""}</span>
 {f'<span><b>{mandats}</b> mandat{"s" if mandats > 1 else ""} de l&#x27;équipe</span>' if mandats else ""}</div>
 <h2>Biens qui correspondent ({n})</h2>
