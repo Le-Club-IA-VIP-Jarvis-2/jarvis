@@ -13,6 +13,8 @@ Ce dossier ajoute une carte à l'écran et un avis de valeur en PDF à votre fon
 
 L'avis de valeur en PDF part de votre modèle `data/estimations/docs/avis-de-valeur.html`, resté intact : sa version Jinja2 est à côté, `avis-de-valeur.html.j2`, rendue par le même moteur que le mandat d'Amine (xhtml2pdf).
 
+Format conseillé pour la valeur : `feature.prix` vaut un nombre (175000) ou une fourchette (`{"minimum": 170000, "maximum": 180000}`). Lors de l'essai, Jarvis a écrit `{"estimation_agent_eur": 175000}` : la carte le lit aussi, mais une ligne dans votre SKILL fixerait le format.
+
 ## Le branchement : 3 lignes dans votre SKILL.md
 
 1. Dans l'en-tête, ajoutez à `allowed-tools` :

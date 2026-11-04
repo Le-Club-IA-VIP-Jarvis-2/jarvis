@@ -52,7 +52,7 @@ def main() -> None:
     pdf = pdf_fiche(workspace, chemin, fiche, nom_contact(fiche),
                     [c["texte"] + (" (souhaité)" if c["souhaite"] else "") for c in resume_criteres(fiche)], biens)
     repondre({"success": True, "pdf": pdf.relative_to(workspace).as_posix(),
-              "resume_oral": "La fiche est prête en PDF, elle est à l'écran."})
+              "resume_oral": f"La fiche de {nom_contact(fiche).replace('M. ', 'monsieur ', 1).replace('Mme ', 'madame ', 1)} est prête en PDF, rangée avec ses documents."})
 
 
 if __name__ == "__main__":

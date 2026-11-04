@@ -166,6 +166,10 @@ def prix_annonce(f: dict) -> tuple[str | None, float | None]:
             return f"{euros(mini)} à {euros(maxi)}", None
         if mini or maxi:
             return euros(mini or maxi), float(mini or maxi)
+        # Un seul montant rangé sous un autre nom (« estimation_agent_eur ») : on le lit tel quel.
+        nombres = [x for x in v.values() if isinstance(x, (int, float)) and not isinstance(x, bool)]
+        if len(nombres) == 1:
+            return euros(nombres[0]), float(nombres[0])
     return None, None
 
 
