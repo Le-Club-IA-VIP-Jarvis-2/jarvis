@@ -1,6 +1,6 @@
 """Faux serveur Gradium pour les tests : aucun crédit consommé.
 
-Il imite la session d'écoute (speech/asr) : « ready » après le réglage, un
+Il imite la parole (speech/tts, du silence) et la session d'écoute (speech/asr) : « ready » après le réglage, un
 « step » avec la probabilité de silence pour chaque trame de 80 ms, un « text »
 pour une trame qui commence par WORD:<mot>, « flushed », « end_of_stream »,
 et surtout la limite de durée : au bout de `limit` secondes, il envoie l'erreur
@@ -30,6 +30,7 @@ class FauxGradium:
         self.trames = 0
         self.mots: list[str] = []
         self.coupures_1008 = 0
+        self.paroles: list[str] = []
         self._runner = None
         self.port = 0
 
@@ -80,12 +81,30 @@ class FauxGradium:
                 minuteur.cancel()
         return ws
 
-    async def start(self) -> str:
+    async def _tts(self, request):
+        """Parole : 80 ms de silence par texte reçu, puis la fin du flux. Les textes sont gardés."""
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        async for msg in ws:
+            data = json.loads(msg.data)
+            kind = data.get("type")
+            if kind == "setup":
+                await ws.send_json({"type": "ready", "request_id": "faux-tts"})
+            elif kind == "text" and data.get("text", "").strip() not in ("", "<flush>"):
+                self.paroles.append(data["text"])
+                await ws.send_json({"type": "audio", "audio": base64.b64encode(b"\0" * 3840).decode()})
+            elif kind == "end_of_stream":
+                await ws.send_json({"type": "end_of_stream"})
+                await ws.close()
+        return ws
+
+    async def start(self, port: int = 0) -> str:
         app = web.Application()
         app.router.add_get("/api/speech/asr", self._asr)
+        app.router.add_get("/api/speech/tts", self._tts)
         self._runner = web.AppRunner(app)
         await self._runner.setup()
-        site = web.TCPSite(self._runner, "127.0.0.1", 0)
+        site = web.TCPSite(self._runner, "127.0.0.1", port)
         await site.start()
         self.port = site._server.sockets[0].getsockname()[1]
         return f"http://127.0.0.1:{self.port}/api/"
@@ -93,3 +112,19 @@ class FauxGradium:
     async def stop(self) -> None:
         if self._runner:
             await self._runner.cleanup()
+
+
+if __name__ == "__main__":
+    # Pour un essai de bout en bout sans crédit : GRADIUM_BASE_URL=http://127.0.0.1:<port>/api/
+    import sys
+
+    async def servir():
+        faux = FauxGradium(limit=float(sys.argv[2]) if len(sys.argv) > 2 else 300.0)
+        print("faux Gradium sur", await faux.start(int(sys.argv[1]) if len(sys.argv) > 1 else 8806), flush=True)
+        while True:
+            await asyncio.sleep(5)
+            if faux.paroles:
+                print("PAROLE :", " ".join(faux.paroles), flush=True)
+                faux.paroles.clear()
+
+    asyncio.run(servir())
