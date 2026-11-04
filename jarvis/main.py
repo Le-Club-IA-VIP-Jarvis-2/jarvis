@@ -61,6 +61,8 @@ KEYWORDS = [w for w in os.environ.get("JARVIS_KEYWORDS", "Jarvis").split(",") if
 FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
 FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))
 FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne pas lasser
+# Gradium ferme une session d'écoute à 300 s : on la relaie avant (voir voice.Listener).
+STT_ROTATE_S = float(os.environ.get("JARVIS_STT_ROTATE_S", "270"))
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
@@ -296,7 +298,8 @@ class VoiceSession:
         self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
                                                    api_key=GRADIUM_API_KEY)
         self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
-                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS)
+                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
+                                 rotate_after=STT_ROTATE_S)
         self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
         self.muted = False        # True : on ne lit plus la suite du tour en cours
