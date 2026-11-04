@@ -37,7 +37,11 @@ from carte import carte_html, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
                     renseigne, repondre, sortie_utf8)
-from rapprochement import charger_biens, phrase_repere, rapprocher, resume_oral, tendance_orale  # noqa: E402
+from rapprochement import (charger_biens, phrase_repere, rapprocher, resume_criteres, resume_oral,  # noqa: E402
+                            tendance_orale)
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "agence" / "scripts"))
+import agence  # noqa: E402  (dossier de l'agence et mémoire de l'AI OS)
 
 NOM_DEFINITIF = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 
@@ -195,9 +199,11 @@ def main() -> None:
                                  "prix du secteur indisponible : pas de ventes publiques en Alsace-Moselle")
         return c
 
+    rel = chemin.relative_to(workspace).as_posix()
+    rangement = agence.apres(workspace, [(rel, clients.fait_memoire(fiche, resume_criteres(fiche)))])
     repondre({
         "success": True,
-        "fiche": chemin.relative_to(workspace).as_posix(),
+        "fiche": rel,
         "carte": carte.relative_to(workspace).as_posix(),
         "secteurs_trouves": sorted({r["secteur_agence"] for r in res["correspondants"]}),
         "resume_oral": (f"Je retrouve la fiche de {reprise}. " if reprise else "") + resume_oral(res),
@@ -208,6 +214,7 @@ def main() -> None:
         "champs_obligatoires_manquants": manquants(fiche),
         "email_connu": champ(fiche.get("contact"), "email")[0] == "renseigne",
         "avertissements": res["avertissements"],
+        "agence": rangement,
     })
 
 

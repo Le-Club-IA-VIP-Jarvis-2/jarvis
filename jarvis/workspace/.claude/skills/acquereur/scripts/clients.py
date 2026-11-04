@@ -14,6 +14,29 @@ import re
 
 from commun import aujourd_hui, champ, lire_json, normaliser, renseigne, valeur
 
+# Premiers mots d'un critère qui s'écrivent en minuscule au milieu d'une phrase.
+MOTS_COMMUNS = {"appartement", "maison", "terrain", "local", "immeuble", "autre", "studio", "jusqu'à",
+                "balcon", "terrasse", "jardin", "garage", "parking", "cave", "ascenseur", "extérieur"}
+
+
+def fait_memoire(fiche: dict, criteres: list[dict]) -> str:
+    """Le fait gardé dans la mémoire de l'AI OS : « Mme Bernard cherche un appartement, 3 pièces et plus... »."""
+    morceaux = []
+    for c in criteres:
+        texte = c["texte"]
+        premier = texte.split(" ")[0].lower()
+        if premier in MOTS_COMMUNS or premier.startswith("jusqu"):
+            texte = texte[0].lower() + texte[1:]
+        morceaux.append(texte + (" (souhaité)" if c.get("souhaite") else ""))
+    from carte import nom_contact  # « Mme Sophie Bernard », comme sur la carte
+    fait = f"{nom_contact(fiche)} cherche : {', '.join(morceaux) or 'critères à préciser'}"
+    envois = valeur(fiche.get("feature"), "envois", []) or []
+    if envois:
+        dernier = envois[-1]
+        fait += f". Sélection de {len(dernier.get('biens') or [])} biens envoyée le {dernier.get('date_lisible', dernier.get('date', ''))}"
+    return fait
+
+
 NOM_DEFINITIF = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 # Ce qui décrit la recherche : remplacé clé par clé par la nouvelle demande.
 CLES_RECHERCHE = ("criteres_complementaires", "criteres_souhaites")

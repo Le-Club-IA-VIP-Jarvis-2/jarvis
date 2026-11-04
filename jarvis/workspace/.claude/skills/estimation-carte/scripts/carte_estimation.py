@@ -36,6 +36,9 @@ from commun import PROJET, WORKSPACE, euros, lire_json, sortie_utf8, valeur  # n
 from gabarit_carte import e, page, picto  # noqa: E402
 from reperes import texte_evolution  # noqa: E402
 
+sys.path.insert(0, str(SKILLS / "agence" / "scripts"))
+import agence  # noqa: E402  (dossier de l'agence et mémoire de l'AI OS)
+
 try:
     sys.path.insert(0, str(SKILLS / "mandat" / "scripts"))
     import mandat as _mandat  # noqa: E402
@@ -305,6 +308,19 @@ def pdf_avis(fiche: dict, cible: pathlib.Path) -> pathlib.Path | None:
     return cible
 
 
+def fait_memoire(fiche: dict) -> str:
+    """« M. et Mme Morel : estimation, appartement de 74 m², 12 rue des Tilleuls, Lyon, valeur 340 000 € »."""
+    b = fiche.get("bien") or {}
+    qui = agence.client_de(fiche) or "Propriétaire à préciser"
+    bien = TYPES.get(valeur(b, "type_bien"), "bien").lower()
+    if valeur(b, "surface_habitable_m2"):
+        bien += f" de {valeur(b, 'surface_habitable_m2'):g} m²"
+    lieu = ", ".join(x for x in (valeur(b, "voie"), valeur(b, "ville")) if x)
+    texte_prix, _ = prix_annonce(fiche.get("feature") or {})
+    return (f"{qui} : estimation, {bien}{', ' + lieu if lieu else ''}"
+            f"{', valeur ' + texte_prix if texte_prix else ', valeur à donner'}")
+
+
 def main() -> None:
     sortie_utf8()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -329,8 +345,10 @@ def main() -> None:
     carte.parent.mkdir(parents=True, exist_ok=True)
     carte.write_text(carte_html(fiche, chemin.name, workspace, pdf_rel), "utf-8")
     absents, inconnus, total = manquants(fiche)
+    rangement = agence.apres(workspace, [(chemin.relative_to(workspace).as_posix(), fait_memoire(fiche))])
     print(json.dumps({"success": True, "carte": carte.relative_to(workspace).as_posix(), "pdf": pdf_rel,
-                      "manquants": absents, "inconnus": inconnus, "obligatoires": total}, ensure_ascii=False, indent=2))
+                      "manquants": absents, "inconnus": inconnus, "obligatoires": total, "agence": rangement},
+                     ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

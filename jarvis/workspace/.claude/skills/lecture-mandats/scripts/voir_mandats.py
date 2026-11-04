@@ -28,6 +28,9 @@ sys.path.insert(0, str(SKILLS / "acquereur" / "scripts"))
 from commun import WORKSPACE, euros, euros_oral, lire_json, normaliser, repondre, sortie_utf8, valeur  # noqa: E402
 from gabarit_carte import e, page  # noqa: E402
 
+sys.path.insert(0, str(SKILLS / "agence" / "scripts"))
+import agence  # noqa: E402  (dossier de l'agence et mémoire de l'AI OS)
+
 try:
     sys.path.insert(0, str(SKILLS / "mandat" / "scripts"))
     import mandat as _mandat  # noqa: E402
@@ -234,9 +237,14 @@ def main() -> None:
     else:
         nb = {2: "Deux", 3: "Trois", 4: "Quatre", 5: "Cinq"}.get(len(trouves), str(len(trouves)))
         parle = f"{nb} mandats, " + ", et ".join(oral(m) for m in trouves[:3]) + ". Le détail est à l'écran."
+    # Les mandats validés (fiche et PDF d'Amine) rejoignent le dossier de l'agence et la mémoire.
+    faits = [(f"mandats/{m['fiche']}", f"{m['proprietaires']} : mandat n° {m['numero']} validé le "
+              f"{date_longue(m['valide_le'])}, {m['adresse'] or m['ville']}"
+              f"{', ' + euros(m['prix']) if m['prix'] else ''}") for m in tous if m["valide"]]
     repondre({"success": True, "resume_oral": parle, "carte": chemin.relative_to(workspace).as_posix(),
               "mandats": [{k: m[k] for k in ("numero", "fiche", "statut", "valide_le", "prix", "honoraires", "pdf")}
-                          for m in trouves]})
+                          for m in trouves],
+              "agence": agence.apres(workspace, faits)})
 
 
 if __name__ == "__main__":

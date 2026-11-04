@@ -98,7 +98,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### An existing buyer
 
-« Quels biens pour madame Exemple ? » : run `python .claude/skills/acquereur/scripts/rapprocher.py --client "Exemple"` (a name, a phone number or an email). It finds the record, runs the matching and its `resume_oral` starts with « Je retrouve la fiche de madame Exemple. ». If `ambigu` is true, say the question and run again with the record path chosen. If `aucune_fiche` is true, say `resume_oral` and treat it as a new search.
+« Quels biens pour madame Exemple ? » : run `python .claude/skills/acquereur/scripts/rapprocher.py --client "Exemple"` (a name, a phone number or an email). It finds the record, runs the matching and its `resume_oral` starts with « Je retrouve la fiche de madame Exemple. ». If `ambigu` is true, say the question and run again with the record path chosen. If `aucune_fiche` is true, say `resume_oral` and treat it as a new search. If you only have part of the name, `../../memory/clients.md` (one line per client, kept by the agence skill) gives the full name and the record in backticks.
 
 ## Parsing rules
 

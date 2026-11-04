@@ -40,7 +40,8 @@ from documents_pdf import pdf_selection  # noqa: E402
 from commun import (WORKSPACE, champ, echec, ecrire_json, lire_json, renseigne,  # noqa: E402
                     repondre, sortie_utf8, valeur)
 from rapprochement import charger_biens, classer, lire_criteres, resume_criteres  # noqa: E402
-from rapprocher import dessiner  # noqa: E402
+from rapprocher import agence, dessiner  # noqa: E402
+from clients import fait_memoire  # noqa: E402
 
 EXPEDITEUR = "Agence de démonstration <agence@demo.invalid>"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
@@ -203,6 +204,8 @@ def main() -> None:
         oral = "L'envoi réel n'est pas encore réglé, le mail est enregistré. Le détail est à l'écran."
     else:
         oral = "L'envoi réel n'a pas marché, le mail est enregistré. Le détail est à l'écran."
+    rangement = agence.apres(workspace, [(chemin.relative_to(workspace).as_posix(),
+                                          fait_memoire(fiche, resume_criteres(fiche)))])
     repondre({
         "success": True,
         "resume_oral": oral,
@@ -212,6 +215,7 @@ def main() -> None:
         "destinataire": resultat["destinataire"],
         "destinataire_prevu": valeur(contact, "email"),
         "piece_jointe": pj["chemin"] if pj else None,
+        "agence": rangement,
     })
 
 
