@@ -26,6 +26,9 @@ from documents_pdf import pdf_disponible  # noqa: E402
 from importer_flux import importer  # noqa: E402
 from commun import FLUX_DEMO  # noqa: E402
 
+# Les essais partent du réglage par défaut du code (mode fichier annoncé tel quel).
+os.environ.pop("JARVIS_DEMO_ENVOI_SIMULE", None)
+
 EXEMPLES = PROJET / "data" / "acquereurs" / "docs" / "exemples"
 MANDAT = SKILLS / "mandat" / "scripts" / "mandat.py"
 VOIR = SKILLS / "lecture-mandats" / "scripts" / "voir_mandats.py"

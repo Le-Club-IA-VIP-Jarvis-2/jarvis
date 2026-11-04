@@ -96,6 +96,7 @@ Toutes facultatives. Elles vont dans `jarvis/.env` (modèle en commentaire dans 
 |---|---|---|
 | `JARVIS_FLUX_ANNONCES` | le flux de démonstration | Dossier, archive .zip ou URL du flux Poliris de l'agence |
 | `JARVIS_HORS_LIGNE` | vide | `1` : aucun accès réseau (prix DVF depuis le cache, aucun calcul en arrière-plan) |
+| `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : en mode `fichier`, l'envoi est simulé. Le `.eml` et son PDF sont enregistrés, rien ne part, l'envoi est noté comme fait (`simule: true`) et Jarvis dit « C'est envoyé à monsieur Dupont » |
 | `JARVIS_ENVOI` | `fichier` | `fichier`, `composio` ou `smtp` |
 | `JARVIS_ENVOI_DESTINATAIRE_TEST` | vide | **Obligatoire pour un vrai envoi.** Tout mail part vers cette adresse, jamais vers l'acquéreur |
 | `COMPOSIO_API_KEY` | vide | Clé du projet Composio (mode `composio`) |

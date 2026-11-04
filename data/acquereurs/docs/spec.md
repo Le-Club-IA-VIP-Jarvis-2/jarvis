@@ -134,6 +134,7 @@ Un critère est **obligatoire** par défaut. L'agent l'adoucit en disant « si p
 
 - Seulement après un « oui » de l'agent à la question « Je lui envoie la sélection ? ». Le script refuse de tourner sans l'option `--confirme`. Cette règle ne change jamais.
 - **Par défaut** (`JARVIS_ENVOI=fichier`), rien ne part : le mail est enregistré en `.eml` et en `.html` dans `jarvis/workspace/acquereurs/envois/`, et Jarvis le dit honnêtement.
+- **Démo du hackathon** (`JARVIS_DEMO_ENVOI_SIMULE=true`, réglé ainsi dans `.env.example`) : en mode fichier, l'envoi est simulé. Rien ne part, le `.eml` et son PDF sont enregistrés, la fiche note l'envoi comme fait avec `simule: true`, la carte affiche « Envoyé à 20 h 41 » avec un lien « Voir le mail », et Jarvis dit « C'est envoyé à monsieur Dupont ».
 - **Vrai envoi**, désactivé par défaut : `JARVIS_ENVOI=composio` (Gmail par Composio, recommandé au lancement du hackathon) ou `smtp`. Il part **toujours vers `JARVIS_ENVOI_DESTINATAIRE_TEST`**, jamais vers l'acquéreur, avec un sujet « [TEST Jarvis] » et le destinataire prévu rappelé dans le mail. Sans adresse de test, rien ne part. En cas d'échec, le mail reste en fichier et Jarvis le dit.
 - Le mail ne montre que les biens retenus, sans les alertes internes. Les étapes d'activation sont dans [nouvel-acquereur.md](nouvel-acquereur.md).
 

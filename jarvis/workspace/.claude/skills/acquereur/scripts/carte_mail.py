@@ -55,6 +55,10 @@ STYLE = """
 .pj .fichier { font-weight: 600; color: var(--blanc); }
 .pj .taille { color: var(--dim); font-size: var(--fs-petit); }
 .fait { color: var(--ok); font-weight: 600; font-size: var(--fs-base); }
+.voir-mail { margin-top: var(--esp-6); }
+.voir-mail summary { display: inline-block; list-style: none; font-size: var(--fs-petit); min-height: 44px; line-height: 44px; }
+.voir-mail summary::-webkit-details-marker { display: none; }
+.voir-mail[open] summary { margin-bottom: var(--esp-3); }
 """
 
 
@@ -86,7 +90,7 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
     if envoye:
         statut = f'<span class="statut ok">{e(envoye["titre"])}</span>'
         pied = (f'<div><p class="fait">{e(envoye["texte"])}</p>'
-                f'<p class="note">Copie enregistrée : {e(envoye["fichier"])}</p></div>')
+                f'{"" if envoye.get("simule") else "<p class=note>Copie enregistrée : " + e(envoye["fichier"]) + "</p>"}</div>')
     else:
         statut = '<span class="statut attente">En attente de votre accord</span>'
         pied = ('<div class="actions">'
@@ -101,14 +105,14 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
 </header>
 <section class="boite accord{"" if envoye else " attente"}"><dl class="entetes">
   <dt>Objet</dt><dd>{e(objet)}</dd>
-  <dt>À</dt><dd>{e(destinataire)}<span class="note-demo">{e(note_envoi)}</span></dd>
+  <dt>À</dt><dd>{e(destinataire)}{f'<span class="note-demo">{e(note_envoi)}</span>' if note_envoi else ""}</dd>
   <dt>De</dt><dd>{e(expediteur)}</dd>
 </dl>{pied}</section>
 <h2>Les biens ({n})</h2>
 <div class="biens">{minis}</div>
 <h2>Pièce jointe</h2>
 {piece}
-<h2>Le texte</h2>
-<div class="papier">{corps_du_mail(mail_html)}</div>
+{f'<details class="voir-mail"><summary class="lien">Voir le mail</summary><div class="papier">{corps_du_mail(mail_html)}</div></details>'
+  if envoye else f'<h2>Le texte</h2><div class="papier">{corps_du_mail(mail_html)}</div>'}
 <footer><span>fiche {e(nom_fiche)}</span><span>Données fictives de démonstration</span></footer>"""
     return page(f"Mail pour {nom}", corps, STYLE, boutons=not envoye)

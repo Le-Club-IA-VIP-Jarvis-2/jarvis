@@ -135,7 +135,9 @@ def main() -> None:
         msg.add_attachment(pdf.read_bytes(), maintype="application", subtype="pdf", filename=pdf.name)
 
     reg = envoi.reglages()
-    if reg["mode"] == "fichier" or envoi.manque(reg):
+    if reg["mode"] == "fichier" and reg["simule"]:
+        note_envoi = ""  # démo du hackathon : l'envoi est simulé, comme s'il partait
+    elif reg["mode"] == "fichier" or envoi.manque(reg):
         note_envoi = "Démonstration : rien ne part, le mail est enregistré en fichier."
     else:
         note_envoi = f"Envoi de test : il partira vers {reg['test']}, jamais vers l'acquéreur."
@@ -180,6 +182,7 @@ def main() -> None:
                        "date_lisible": date_lisible(maintenant), "biens": refs,
                        "destinataire": resultat["destinataire"], "destinataire_prevu": valeur(contact, "email"),
                        "mode": resultat["mode"], "envoye": resultat["envoye"], "detail": resultat["detail"],
+                       "simule": bool(resultat.get("simule")),
                        "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix(),
                        "piece_jointe": pj["chemin"] if pj else None})
     feature["envois"] = renseigne(historique)
@@ -190,13 +193,18 @@ def main() -> None:
     # mail, dessinée en dernier, reste à l'écran avec l'état final (sans boutons).
     dessiner(fiche, chemin, workspace)
     eml = base.with_suffix(".eml").relative_to(workspace).as_posix()
-    if resultat["envoye"]:
+    if resultat.get("simule"):
+        etat = {"titre": f"Envoyé à {maintenant:%H} h {maintenant:%M}", "simule": True,
+                "texte": f"Envoyé à {nom} ({resultat['destinataire']}), avec la sélection en PDF."}
+    elif resultat["envoye"]:
         etat = {"titre": "Mail envoyé", "texte": f"Parti vers l'adresse de test {resultat['destinataire']}."}
     else:
         etat = {"titre": "Mail enregistré", "texte": "Enregistré sans partir pour de vrai (démonstration)."
                 if resultat["detail"] == "mode fichier" else f"Non envoyé : {resultat['detail']}. Copie enregistrée."}
     dessiner_mail({**etat, "fichier": eml + (f" avec {pj['nom']}" if pj else "")})
-    if resultat["envoye"]:
+    if resultat.get("simule"):
+        oral = f"C'est envoyé à {qui}, avec {biens_txt} et la sélection en PDF."
+    elif resultat["envoye"]:
         oral = f"Le mail pour {qui} est parti vers l'adresse de test, avec {biens_txt}."
     elif resultat["detail"] == "mode fichier":
         oral = f"Le mail pour {qui} est prêt avec {biens_txt}. En démonstration, il est enregistré sans partir pour de vrai."

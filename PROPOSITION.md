@@ -20,7 +20,7 @@ Au téléphone (390 et 360 px), la page tient en une colonne, les boutons font 4
 
 ## 2. Nouvel acquéreur
 
-Une phrase suffit : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 € ». Jarvis crée la fiche, trouve les biens du stock et des mandats, puis affiche la carte : l'acquéreur en haut (nom, contact, critères, compteurs), puis les biens en carrousel horizontal, avec flèches, clavier et compteur « 2 / 6 », et les pistes proches dans une deuxième rangée. Le prix et le titre du bien dominent, le badge dit « Nouveau mandat », « Mandat du jour » ou « Stock agence », et le prix du secteur s'affiche simplement (« Secteur : 3 170 €/m², +9 % sur un an »). Le classement ne change pas.
+Une phrase suffit : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 € ». Jarvis crée la fiche, trouve les biens du stock et des mandats, puis affiche la carte : l'acquéreur sur une ligne compacte (nom, téléphone, compteurs, critères, dépliable au téléphone), puis les biens en carrousel horizontal sur toute la largeur, avec flèches, clavier et compteur « 2 / 6 », et les pistes proches dans une deuxième rangée. Le prix et le titre du bien dominent, le badge dit « Nouveau mandat », « Mandat du jour » ou « Stock agence », et le prix du secteur s'affiche simplement (« Secteur : 3 170 €/m², +9 % sur un an »). Le classement ne change pas.
 
 ![Carte acquéreur](docs/proposition/carte-acquereur.png)
 
@@ -36,7 +36,7 @@ Avant, la même carte ressemblait à ceci :
 
 ## 3. L'aperçu du mail, avec un bouton « Envoyer »
 
-« Envoie-lui la sélection » : Jarvis montre d'abord le mail (objet, destinataire, biens, texte et sélection en PDF), dans un cadre « En attente de votre accord », puis demande « Je l'envoie ? ». L'agent répond oui, ou touche « Envoyer ». Les deux font exactement le même envoi. En démonstration, rien ne part : le mail est enregistré en .eml, avec le PDF joint.
+« Envoie-lui la sélection » : Jarvis montre d'abord le mail (objet, destinataire, biens, texte et sélection en PDF), dans un cadre « En attente de votre accord », puis demande « Je l'envoie ? ». L'agent répond oui, ou touche « Envoyer ». Les deux font exactement le même envoi. Pour la démo du hackathon (`JARVIS_DEMO_ENVOI_SIMULE=true`, réglé ainsi dans `jarvis/.env.example`), l'envoi est simulé : rien ne part, le mail est enregistré en .eml avec le PDF joint, la fiche note l'envoi (`simule: true`), Jarvis dit « C'est envoyé à monsieur Dupont » et la carte affiche « Envoyé à 20 h 41 » avec un lien « Voir le mail ». Sans ce réglage, Jarvis dit honnêtement que le mail est enregistré sans partir.
 
 ![Aperçu du mail](docs/proposition/apercu-mail.png)
 
