@@ -6,12 +6,12 @@ Ce dossier ajoute une carte à l'écran et un avis de valeur en PDF à votre fon
 
 - l'adresse ou la ville, le type, la surface, les pièces, l'état, l'extérieur et le stationnement.
 - la valeur ou la fourchette dite par l'agent (`feature.prix`), avec le prix au m² (valeur divisée par la surface).
-- un repère public du secteur, calculé par `dvf.py` de la fonction Acquéreurs (ventes DVF, ou repère des notaires en Alsace-Moselle), toujours présenté comme un repère et jamais comme un avis de valeur.
+- le prix du secteur, calculé par `dvf.py` de la fonction Acquéreurs (ventes DVF, ou chiffres des notaires en Alsace-Moselle), affiché simplement (« Secteur : 3 200 €/m², +9 % sur un an ») avec sa source en petit.
 - les champs obligatoires encore manquants, en orange, avec une barre de progression.
 - le statut (brouillon, à compléter, complète) et la date.
 - un bouton « Préparer le mandat », qui envoie à Jarvis « Prépare le mandat pour ce bien. » par le pont des cartes du socle, et un lien vers l'avis de valeur en PDF.
 
-L'avis de valeur en PDF part de votre modèle `data/estimations/docs/avis-de-valeur.html`, resté intact : sa version Jinja2 est à côté, `avis-de-valeur.html.j2`, rendue par le même moteur que le mandat d'Amine (xhtml2pdf).
+L'avis de valeur en PDF reprend la mise en page de la fiche de l'agence, `data/estimations/docs/Fiche d'estimation v2.pdf` : en-tête « Avis de valeur » avec l'adresse, bandeaux marine, Propriétaire, puis deux colonnes (Le bien, Aspect financier, Qualité et état, Annexes, Environnement, Surfaces), Commentaires + et -, et une page de notes. Le modèle est `data/estimations/docs/avis-de-valeur.html.j2`, rendu par le même moteur que le mandat d'Amine (xhtml2pdf). `avis-de-valeur.html` reste intact.
 
 Format conseillé pour la valeur : `feature.prix` vaut un nombre (175000) ou une fourchette (`{"minimum": 170000, "maximum": 180000}`). Lors de l'essai, Jarvis a écrit `{"estimation_agent_eur": 175000}` : la carte le lit aussi, mais une ligne dans votre SKILL fixerait le format.
 

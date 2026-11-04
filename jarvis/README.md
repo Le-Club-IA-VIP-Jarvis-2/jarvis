@@ -81,7 +81,7 @@ Ce qui se passe à chaque phrase :
 
 - Gradium transcrit en continu. Son **VAD sémantique** estime toutes les 80 ms si tu as fini de parler. Quand c'est le cas, la phrase part à Claude Code.
 - **Claude Code reste ouvert en fond** pendant toute la session : pas de temps de démarrage, et il se souvient de tout. La conversation reprend même après un redémarrage du serveur. Le bouton « Nouvelle conversation » lui fait tout oublier.
-- Sa réponse est **lue mot à mot pendant qu'il l'écrit**. Ses actions (recherche web, fichier écrit...) s'affichent en direct dans le panneau.
+- Sa réponse est **lue mot à mot pendant qu'il l'écrit**. L'orbe montre ce qu'il fait (réflexion, recherche, travail), et ses actions sont dans le journal « Activité », ouvert par le bouton du haut.
 - Si tu parles pendant que Jarvis parle, **il se tait** (barge-in). Pour arrêter une tâche en cours, dis « stop » ou clique sur Stop.
 
 ## Sécurité : ce que Claude Code a le droit de faire
@@ -91,9 +91,9 @@ La personne qui parle à Jarvis peut conduire et n'est pas technicienne : **elle
 | Permis, sans question | Refusé, sans question |
 |---|---|
 | Lire les fichiers du projet | Tout accès hors du dossier du projet |
-| Modifier les fichiers de `workspace/` | Lire un fichier `.env` |
+| Modifier les fichiers de `workspace/` et de `../data/agence/` (le dossier de l'agence) | Lire ou écrire un fichier `.env` |
 | Recherche web | Modifier les droits et le garde-fou de Jarvis |
-| Commandes de lecture dans le projet : `ls`, `cat`, `head`, `tail`, `wc`, `find`, `grep` non récursif | Écrire ailleurs que dans `workspace/`, autres commandes, WebFetch, outils MCP |
+| Commandes de lecture dans le projet : `ls`, `cat`, `head`, `tail`, `wc`, `find`, `grep` non récursif | Écrire ailleurs que dans `workspace/` et `../data/agence/`, autres commandes, WebFetch, outils MCP |
 
 Quand une action est refusée, Jarvis dit simplement qu'il ne peut pas le faire. Les évolutions de son code et de ses réglages se font dans une session Claude Code de développement, lancée depuis la racine du projet.
 
