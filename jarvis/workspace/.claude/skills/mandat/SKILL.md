@@ -122,7 +122,7 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 
 `feature.detail_prix` (for example « appartement et garage »).
 
-`feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it, then ask for the amount in euros. Never compute the amount yourself: the base of the percentage is not decided yet (spec, decision 3).
+`feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it and run `apercu`. Never compute the amount yourself: `apercu` returns it in `honoraires_ttc_eur` (percentage of the net to seller, spec decision 3). Read it back to the agent to confirm.
 
 ## Defaults, announced in the recap and changeable by voice
 
@@ -130,7 +130,7 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 |---|---|
 | `feature.etat_civil[].nationalite` | « française » |
 | `feature.residence_fiscale` | « France » |
-| `feature.lieu_signature` | The city of the agency's head office, in `../../data/mandats/docs/agence.json` (read it, never dictated) |
+| `feature.lieu_signature` | The agency's city, filled in by the template: do not save it and do not read `agence.json`. Save it only if the agent names another place. In the recap, say « signé à l'agence ». |
 | `feature.occupation` | « libre » |
 | `feature.honoraires_charge` | « vendeur » (or « acquereur ») |
 | `feature.duree_initiale_mois` | 3 |

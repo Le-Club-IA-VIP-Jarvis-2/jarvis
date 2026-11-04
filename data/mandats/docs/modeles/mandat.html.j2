@@ -407,7 +407,8 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 <p>En sa qualité de consommateur, le MANDANT reconnaît avoir reçu du MANDATAIRE, avant la signature du présent mandat, toutes les informations utiles au titre de l'obligation d'information précontractuelle.</p>
 <p>En cas de différend, le MANDANT est enfin informé qu'il devra adresser une réclamation écrite au MANDATAIRE. Si la réponse à sa réclamation ne le satisfait pas ou en l'absence de réponse dans un délai de 30 jours, le MANDANT pourra saisir le médiateur de la consommation compétent inscrit sur la liste des médiateurs agréés par la Commission d'évaluation et de contrôle de la médiation. Nom du médiateur : {{ agence.mediateur_nom }}. Adresse postale du médiateur : {{ agence.mediateur_adresse }}. Site internet du médiateur : {{ agence.mediateur_site_web }}.</p>
 
-<p>Fait à {{ v(f.lieu_signature, 'lieu de signature') }}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
+{#- Default place of signature: the agency's city (agence.ville), unless the agent dictated another one. -#}
+<p>Fait à {% if (f.lieu_signature is not defined or f.lieu_signature.etat != 'renseigne') and agence.ville %}<span class="rempli">{{ agence.ville }}</span>{% else %}{{ v(f.lieu_signature, 'lieu de signature') }}{% endif %}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
 
 <h2>Date et signatures</h2>
 <table class="signatures"><tr>
