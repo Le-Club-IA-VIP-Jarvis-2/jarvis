@@ -22,6 +22,7 @@ import re
 import sys
 import time
 import unicodedata
+import urllib.parse
 
 from dotenv import load_dotenv
 
@@ -478,7 +479,23 @@ app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
 def allowed_origin(origin: str | None) -> bool:
     # Le serveur peut lancer des actions sur ta machine : seule la page
     # servie par Jarvis lui-même a le droit de s'y connecter.
-    return origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+    if origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}:
+        return True
+    # Démo en ligne seulement (tunnel HTTPS, proxy) : JARVIS_ALLOWED_ORIGIN_SUFFIX.
+    # « .exemple.fr » accepte les sous-domaines, « demo.exemple.fr » ce seul nom.
+    # Vide par défaut : rien d'autre que la machine locale.
+    if not origin or not origin.startswith("https://"):
+        return False
+    host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+    for entry in os.environ.get("JARVIS_ALLOWED_ORIGIN_SUFFIX", "").split(","):
+        entry = entry.strip().lower().removeprefix("https:").lstrip("/")
+        if not entry or entry == ".":
+            continue
+        if entry.startswith(".") and host.endswith(entry) and len(host) > len(entry):
+            return True
+        if host == entry:
+            return True
+    return False
 
 
 @app.websocket("/ws")
