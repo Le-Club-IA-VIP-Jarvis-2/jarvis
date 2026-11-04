@@ -4,11 +4,11 @@ Ce dossier ajoute une carte à l'écran et un avis de valeur en PDF à votre fon
 
 ## Ce que montre la carte
 
-- l'adresse ou la ville, le type, la surface, les pièces, l'état, l'extérieur et le stationnement ;
-- la valeur ou la fourchette dite par l'agent (`feature.prix`), avec le prix au m² (valeur divisée par la surface) ;
-- un repère public du secteur, calculé par `dvf.py` de la fonction Acquéreurs (ventes DVF, ou repère des notaires en Alsace-Moselle), toujours présenté comme un repère et jamais comme un avis de valeur ;
-- les champs obligatoires encore manquants, en orange, avec une barre de progression ;
-- le statut (brouillon, à compléter, complète) et la date ;
+- l'adresse ou la ville, le type, la surface, les pièces, l'état, l'extérieur et le stationnement.
+- la valeur ou la fourchette dite par l'agent (`feature.prix`), avec le prix au m² (valeur divisée par la surface).
+- un repère public du secteur, calculé par `dvf.py` de la fonction Acquéreurs (ventes DVF, ou repère des notaires en Alsace-Moselle), toujours présenté comme un repère et jamais comme un avis de valeur.
+- les champs obligatoires encore manquants, en orange, avec une barre de progression.
+- le statut (brouillon, à compléter, complète) et la date.
 - un bouton « Préparer le mandat », qui envoie à Jarvis « Prépare le mandat pour ce bien. » par le pont des cartes du socle, et un lien vers l'avis de valeur en PDF.
 
 L'avis de valeur en PDF part de votre modèle `data/estimations/docs/avis-de-valeur.html`, resté intact : sa version Jinja2 est à côté, `avis-de-valeur.html.j2`, rendue par le même moteur que le mandat d'Amine (xhtml2pdf).
