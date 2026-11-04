@@ -1,0 +1,54 @@
+{
+  "source": "Notaires d'Alsace-Moselle (Conseil interrégional des notaires des cours d'appel de Colmar et de Metz), dossier de presse « Les marchés immobiliers Alsace-Moselle, mars 2025 », base PERVAL",
+  "url": "https://cir-colmar-metz.notaires.fr/storage/file_manager_files/news/alsace-moselle-mars-2025.pdf",
+  "publie_le": "2025-03-06",
+  "periode": "ventes du 1er janvier au 31 décembre 2024",
+  "periode_courte": "ventes 2024",
+  "definition": "Prix médians hors droits, hors commissions, hors frais et hors mobilier. Évolution sur un an : 2024 comparé à 2023.",
+  "pages": "p. 4 (départements), p. 5 (appartements anciens par commune et quartier), p. 6 (maisons anciennes par commune et par secteur), p. 3 et 7 (terrains à bâtir)",
+  "pourquoi": "DVF ne couvre pas le Bas-Rhin, le Haut-Rhin et la Moselle (livre foncier). Ces repères des notaires remplacent le prix du secteur DVF dans le Haut-Rhin. Ce sont des repères à l'échelle d'une commune, d'un secteur ou du département, pas un prix du quartier.",
+  "dernier_controle": "2026-11-03 : aucun dossier plus récent pour l'Alsace-Moselle sur cir-colmar-metz.notaires.fr",
+  "reperes": {
+    "appartement": {
+      "libelle": "appartements anciens",
+      "mesure": "prix_m2",
+      "departement": { "perimetre": "Haut-Rhin", "valeur": 1810, "evolution_pct": -2.1 },
+      "secteurs": {
+        "Mulhouse": { "perimetre": "secteur de Mulhouse", "valeur": 1390, "evolution_pct": -3.6 }
+      },
+      "communes": {
+        "Saint-Louis": { "perimetre": "commune de Saint-Louis", "valeur": 2350, "evolution_pct": -4.4 },
+        "Mulhouse": { "perimetre": "commune de Mulhouse", "valeur": 1160, "evolution_pct": -3.6 },
+        "Illzach": { "perimetre": "commune d'Illzach", "valeur": 1150, "evolution_pct": -16.4 }
+      }
+    },
+    "maison": {
+      "libelle": "maisons anciennes",
+      "mesure": "prix_vente",
+      "departement": { "perimetre": "Haut-Rhin", "valeur": 236000, "evolution_pct": -4.4 },
+      "secteurs": {
+        "Saint-Louis": { "perimetre": "secteur de Saint-Louis", "valeur": 343000, "evolution_pct": -1.2 },
+        "Mulhouse": { "perimetre": "secteur de Mulhouse", "valeur": 223300, "evolution_pct": -7.0 },
+        "Dannemarie-Altkirch": { "perimetre": "secteur de Dannemarie-Altkirch", "valeur": 217500, "evolution_pct": -1.7 }
+      },
+      "communes": {
+        "Mulhouse": { "perimetre": "commune de Mulhouse", "valeur": 165000, "evolution_pct": -10.7 },
+        "Wittenheim": { "perimetre": "commune de Wittenheim", "valeur": 201700, "evolution_pct": -4.2 },
+        "Kingersheim": { "perimetre": "commune de Kingersheim", "valeur": 193300, "evolution_pct": -17.1 }
+      }
+    },
+    "terrain": {
+      "libelle": "terrains à bâtir",
+      "mesure": "prix_vente",
+      "departement": { "perimetre": "Haut-Rhin", "valeur": 95000, "evolution_pct": -5.0 }
+    }
+  },
+  "rattachements": {
+    "note": "Rattachement des communes du stock aux secteurs des notaires, fait par l'équipe d'après la géographie : le dossier ne publie pas la liste des communes de chaque secteur. À confirmer avec la chambre.",
+    "secteurs": {
+      "Saint-Louis": ["Saint-Louis", "Huningue", "Village-Neuf", "Hégenheim", "Blotzheim", "Bartenheim", "Sierentz", "Kembs"],
+      "Mulhouse": ["Mulhouse", "Riedisheim", "Rixheim", "Illzach", "Kingersheim", "Wittenheim"],
+      "Dannemarie-Altkirch": ["Altkirch"]
+    }
+  }
+}

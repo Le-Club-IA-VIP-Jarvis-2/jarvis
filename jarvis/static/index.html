@@ -46,6 +46,21 @@
   .line.jarvis::before { content: "JARVIS  "; color: var(--accent); font-size: 11px; letter-spacing: .15em; }
 
   #say { width: min(520px, 100%); margin-top: 14px; display: flex; gap: 8px; }
+
+  /* ---------------------------------------------------------------- carte d'une feature */
+  /* Une feature écrit une page dans workspace/<feature>/cartes/ : elle s'affiche ici,
+     dans un cadre isolé (sandbox), et l'orbe se fait petite pour lui laisser la place. */
+  #carteWrap { display: none; width: min(860px, 100%); flex: 1 1 auto; min-height: 0; margin-top: 14px;
+               flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden;
+               background: var(--bg); }
+  #carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+  #carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
+  #carte { flex: 1; width: 100%; border: 0; background: var(--bg); }
+  #stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
+  #stage.avec-carte #carteWrap { display: flex; }
+  #stage.avec-carte #orbWrap { width: 92px; }
+  #stage.avec-carte #status { margin-top: 8px; }
+  #stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
   #say input { flex: 1; }
 
   /* ---------------------------------------------------------------- panneau */
@@ -81,6 +96,8 @@
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
     #stage { padding-top: 110px; }
+    #stage.avec-carte { padding-top: 110px; }
+    #carteWrap { flex: none; height: 72vh; }
   }
 </style>
 </head>
@@ -97,6 +114,10 @@
 
     <div id="orbWrap" title="Clique pour démarrer / arrêter"><canvas id="orb"></canvas></div>
     <div id="status">clique l'orbe pour <b>démarrer</b></div>
+    <section id="carteWrap" aria-label="Carte">
+      <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
+      <iframe id="carte" sandbox title="Carte affichée par Jarvis"></iframe>
+    </section>
     <div id="transcript"></div>
     <form id="say" autocomplete="off">
       <input id="sayText" placeholder="… ou écris à Jarvis" disabled>
@@ -253,13 +274,31 @@ function showPermission(ev) {
   permsEl.append(card);
 }
 
+/* ------------------------------------------------------------ carte d'une feature */
+const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat" };
+
+function showCarte(carte) {
+  if (!carte) return;
+  const feature = carte.chemin.split("/")[0];
+  $("carteTitre").textContent = CARTE_TITRES[feature] || feature;
+  $("carte").src = carte.url;
+  $("stage").classList.add("avec-carte");
+}
+
+function hideCarte() {
+  $("stage").classList.remove("avec-carte");
+  $("carte").removeAttribute("src");
+}
+
 /* ------------------------------------------------------------ messages du serveur */
 function onServerMessage(msg) {
   switch (msg.type) {
     case "hello":
       busy = msg.busy;
       for (const t of msg.activity) renderTurn(t);
+      showCarte(msg.carte);
       break;
+    case "carte": showCarte(msg); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
     case "clear_audio": player?.port.postMessage("clear"); playing = false; break;
@@ -276,6 +315,7 @@ function onServerMessage(msg) {
       permsEl.replaceChildren();
       for (const k in cards) delete cards[k];
       transcriptEl.replaceChildren(); userLine = jarvisLine = null;
+      hideCarte();
       break;
     case "error":
       console.error(msg.message);
@@ -359,6 +399,7 @@ function cleanup() {
 
 $("orbWrap").onclick = () => (running ? stop() : start());
 $("stopBtn").onclick = () => send({ type: "interrupt" });
+$("carteClose").onclick = hideCarte;
 $("resetBtn").onclick = () => {
   if (confirm("Jarvis va oublier toute la conversation. Continuer ?")) send({ type: "reset" });
 };
