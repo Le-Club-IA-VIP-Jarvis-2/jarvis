@@ -10,7 +10,6 @@ de Gradium (« Session exceeded maximum duration of 300 seconds ») et ferme en 
 import asyncio
 import base64
 import json
-import time
 
 from aiohttp import WSCloseCode, web
 
@@ -40,7 +39,6 @@ class FauxGradium:
         self.sessions += 1
         self.ouvertes += 1
         self.max_simultanees = max(self.max_simultanees, self.ouvertes)
-        debut = None
 
         async def limite():
             await asyncio.sleep(self.limit)
@@ -56,7 +54,6 @@ class FauxGradium:
                 data = json.loads(msg.data)
                 kind = data.get("type")
                 if kind == "setup":
-                    debut = time.monotonic()
                     minuteur = asyncio.create_task(limite())
                     await ws.send_json({"type": "ready", "request_id": f"faux-{self.sessions}",
                                         "sample_rate": 24000})

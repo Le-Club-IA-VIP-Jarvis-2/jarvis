@@ -4,7 +4,6 @@ Lancer depuis jarvis/ : .venv/bin/python -m pytest -q tests
 """
 
 import importlib
-import os
 import pathlib
 import sys
 
