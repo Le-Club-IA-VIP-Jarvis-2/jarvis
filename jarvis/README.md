@@ -177,6 +177,9 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_FILLER_DELAY` | `4` | Secondes de silence avant une phrase d'attente (0 = aucune) |
 | `JARVIS_FILLER_REPEAT` | `12` | Secondes entre deux phrases d'attente |
 | `JARVIS_FILLER_MAX` | `3` | Nombre maximum de phrases d'attente par réponse |
+| `JARVIS_STT_ROTATE_S` | `270` | Secondes avant d'ouvrir une nouvelle session d'écoute (Gradium coupe à 300 s) |
+| `JARVIS_ALLOWED_ORIGIN_SUFFIX` | (vide) | Démo en ligne : adresse HTTPS autorisée en plus de la page locale (`hackaton.nixavel.ai`, ou `.exemple.fr` pour les sous-domaines) |
+| `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : l'envoi de la sélection est simulé et annoncé comme fait (voir [Nouvel acquéreur](../data/acquereurs/docs/nouvel-acquereur.md)) |
 | `JARVIS_PORT` | `8000` | Port du serveur local |
 | `JARVIS_OPEN_BROWSER` | `true` | Ouvrir la page au démarrage |
 | `DEBUG` | `false` | Logs détaillés dans le terminal |
@@ -186,7 +189,9 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 - **Crédits Gradium** : la transcription coûte 3 crédits par seconde de micro ouvert, la voix 1 crédit par caractère. Une heure de session coûte environ 11 000 crédits d'écoute, plus la voix. Clique sur l'orbe pour couper le micro quand tu ne parles plus à Jarvis.
 - **Offre gratuite de Gradium** : limitée à 1 500 caractères de voix par session. Avec les crédits du hackathon, tu es large.
 - **Casque recommandé.** Sans casque, laisse « Anti-écho » coché, sinon Jarvis risque de s'entendre et de se couper lui-même. Si ça arrive quand même, mets `JARVIS_BARGE_IN=false`.
-- **Une seule page à la fois** : si tu ouvres un deuxième onglet, le premier est déconnecté. Claude Code, lui, continue son travail.
+- **Une seule page à la fois** : un deuxième onglet ne coupe pas le premier. Il propose « Reprendre ici », et c'est seulement après ce clic que le premier est déconnecté. Claude Code, lui, continue son travail.
+- **Si Claude Code s'arrête en pleine demande**, il est relancé tout seul et Jarvis le dit à l'oral. La demande est à répéter.
+- **Sans clé Gradium**, tu peux déjà écrire à Jarvis dans le champ du bas : il répond par écrit et affiche ses cartes.
 - **Ne commite jamais ton `.env`.** Il est déjà dans le `.gitignore`.
 
 ## Dépannage

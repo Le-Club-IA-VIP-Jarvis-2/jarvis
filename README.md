@@ -33,11 +33,11 @@ Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
 
 | Élément | Où | État |
 |---------|----|------|
-| **Jarvis**, l'assistant vocal | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer |
-| Feature **Estimations** | `data/estimations/` | Dossier créé, à spécifier |
-| Feature **Mandats** | `data/mandats/` | Dossier créé, à spécifier |
-| Feature **Acquéreurs** | `data/acquereurs/` | Dossier créé, à spécifier |
-| Skill **acquereur** : nouvel acquéreur | `jarvis/workspace/.claude/skills/acquereur/` | Branche `feature/acquereurs`, voir [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md) |
+| **Jarvis**, l'assistant vocal, avec l'orbe de Daniel | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer. Voir [PROPOSITION.md](PROPOSITION.md) |
+| Feature **Estimations** : skill `estimation`, carte et avis de valeur en PDF (`estimation-carte`) | `data/estimations/`, `jarvis/workspace/.claude/skills/` | Carte et PDF proposés à Nicolas et Muriel |
+| Feature **Mandats** : skill `mandat` (PDF au format de l'agence), lecture à l'écran (`lecture-mandats`) | `data/mandats/`, `jarvis/workspace/.claude/skills/` | Fonctionne, à relire par Amine |
+| Feature **Acquéreurs** : skill `acquereur` | `data/acquereurs/`, `jarvis/workspace/.claude/skills/acquereur/` | Fonctionne, voir [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md) |
+| Dossier de l'agence : skill `agence` | `data/agence/`, `memory/clients.md` | Fonctionne, rien n'y est versionné |
 | Socle AI OS : réglages (langue, fuseau, modèles) | `config/preferences.yaml` | Prêt |
 | Socle AI OS : profil du business et ton de voix | `context/` | À remplir |
 | Socle AI OS : mémoire (faits importants, journaux) | `memory/` | Prêt |
@@ -84,7 +84,24 @@ Pour essayer les trois fonctions avec des données fictives : « Nouvel acheteur
 
 Ces clés vont dans **`jarvis/.env`** (modèle : `jarvis/.env.example`), **pas** dans le `.env` de la racine : celui-là ne sert qu'aux skills de l'AI OS et Jarvis ne le lit pas.
 
-Tous les autres réglages (voix, modèle, seuil de fin de phrase…) sont décrits dans [jarvis/README.md](jarvis/README.md).
+Les réglages utiles pour la démo, tous dans `jarvis/.env` :
+
+| Variable | Défaut | Rôle |
+|----------|--------|------|
+| `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : l'envoi de la sélection est simulé. Le mail et son PDF sont enregistrés, rien ne part, et Jarvis dit « C'est envoyé à monsieur Dupont ». `false` : il dit que le mail est enregistré |
+| `JARVIS_STT_ROTATE_S` | `270` | Gradium coupe une session d'écoute à 300 s : Jarvis ouvre la suivante un peu avant, sans perdre de mot |
+| `JARVIS_ALLOWED_ORIGIN_SUFFIX` | vide | Démo en ligne : autorise une adresse HTTPS précise (`hackaton.nixavel.ai`) ou les sous-domaines d'un nom (`.exemple.fr`). Vide, seule la page de la machine parle à Jarvis |
+
+Tous les autres réglages (voix, modèle, seuil de fin de phrase, envoi réel…) sont décrits dans [jarvis/README.md](jarvis/README.md) et [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md).
+
+Ce que Jarvis gère tout seul :
+
+- **« Reprendre ici »** : une 2e page ouverte ne coupe pas celle qui parle. Elle propose un bouton « Reprendre ici », et c'est seulement après ce clic que l'ancienne page est fermée.
+- **La relance de l'agent** : si Claude Code s'arrête en pleine demande, il est relancé tout seul et Jarvis le dit (« j'ai eu un souci technique, peux-tu répéter ? »).
+- **Un même client, une seule fiche** : un acquéreur déjà connu (même téléphone, mail ou nom) est repris au lieu d'être recréé.
+- **Un bien ne sort qu'une fois** : un bien du stock devenu mandat n'apparaît qu'une fois, sous le mandat.
+
+Le détail et les captures sont dans [PROPOSITION.md](PROPOSITION.md).
 
 > [!WARNING]
 > Ne commite jamais un `.env`. Il est déjà ignoré par git.

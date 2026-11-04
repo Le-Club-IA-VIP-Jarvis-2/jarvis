@@ -143,6 +143,6 @@ python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<
 python .claude/skills/agence/scripts/agence.py ranger
 ```
 
-Tests, tous verts : `jarvis/tests` (socle, 30), `acquereur/tests` (71 et 1 ignoré), `mandat` (117).
+Tests, tous verts : `jarvis/tests` (socle, 30), `acquereur/tests` (73 et 1 ignoré), `mandat` (117).
 
 Essais du 4 novembre : en texte sur une instance de test, puis sur la démonstration en ligne. La phrase du T3, le carrousel et la fiche d'un bien, l'aperçu du mail et le bouton « Envoyer », « Quels mandats aujourd'hui ? » avec les mandats Morel et Garnier, la carte d'estimation et son avis de valeur, une deuxième demande pour un même client qui reprend sa fiche, et Claude Code arrêté en pleine demande puis relancé.
