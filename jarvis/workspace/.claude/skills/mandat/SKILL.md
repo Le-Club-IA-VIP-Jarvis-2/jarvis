@@ -34,6 +34,7 @@ Everything you write is read aloud in French.
 6. **Recap** aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
 7. **Ask for the final document**: « Je génère le mandat définitif ? ». Run `valider` only on an explicit yes. A no, a hesitation or a correction sends you back to step 2.
 8. **After `valider`**, say the mandate number in a few words. If `valider` refuses because a field is missing, name the field and ask for it.
+9. **A validated mandate is never modified.** If the agent wants to change it after `valider`, do not edit its file (`valider` would refuse it): say that a new mandate must be made, and start one from the same property.
 
 The agent can interrupt, add something or go back at any time. If they stop midway, keep the file as `brouillon` and say it can be resumed later.
 
@@ -106,10 +107,10 @@ Conditional:
 |---|---|---|
 | Appartement | `feature.complement_adresse` | Quel bâtiment et quelle porte ? |
 | Married | `feature.situation_familiale[].regime_matrimonial` | Sous quel régime sont-ils mariés ? |
-| Copropriété, each lot | `feature.lots[].numero`, with `description` and `tantiemes` | Quel est le numéro de lot, et ses tantièmes ? |
+| Copropriété, each lot | `feature.lots[].numero` (ask also `description` and `tantiemes`, optional) | Quel est le numéro de lot, et ses tantièmes ? |
 | Copropriété, main lot | `feature.lots[].surface_privative_m2` | Quelle est la surface Carrez ? |
 
-Description and tantièmes come from the title deed: the agent may not know them. Record `inconnu` and the mandate stays `a_completer`. The Carrez surface is not `bien.surface_habitable_m2`: never copy one into the other.
+Description and tantièmes come from the title deed: the agent may not know them. Ask once; if the agent does not know, leave the key out of the lot. They are not required: the mandate can still be `complete`. The Carrez surface is not `bien.surface_habitable_m2`: never copy one into the other.
 
 Mark conditional fields that do not apply as `sans_objet` (for example `feature.lots` when there is no copropriété).
 
@@ -121,7 +122,7 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 
 `feature.detail_prix` (for example « appartement et garage »).
 
-`feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it, then ask for the amount in euros. Never compute the amount yourself: the base of the percentage is not decided yet (spec, decision 3).
+`feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it and run `apercu`. Never compute the amount yourself: `apercu` returns it in `honoraires_ttc_eur` (percentage of the net to seller, spec decision 3). Read it back to the agent to confirm.
 
 ## Defaults, announced in the recap and changeable by voice
 
@@ -129,7 +130,7 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 |---|---|
 | `feature.etat_civil[].nationalite` | « française » |
 | `feature.residence_fiscale` | « France » |
-| `feature.lieu_signature` | The city of the agency's head office, in `../../data/mandats/docs/agence.json` (read it, never dictated) |
+| `feature.lieu_signature` | The agency's city, filled in by the template: do not save it and do not read `agence.json`. Save it only if the agent names another place. In the recap, say « signé à l'agence ». |
 | `feature.occupation` | « libre » |
 | `feature.honoraires_charge` | « vendeur » (or « acquereur ») |
 | `feature.duree_initiale_mois` | 3 |
@@ -149,7 +150,7 @@ The agent can remove an action (« pas de panneau »). Never add one.
 The script fills the mandate template (`../../data/mandats/docs/modeles/mandat.html.j2`), writes amounts in words, checks required fields and keeps the register. Run it from the working directory, with the mandate file:
 
 - `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json`: shows the draft on screen. Returns JSON with `ok`, `manquants`, `inconnus`, `honoraires_ttc_eur`, `net_vendeur_eur`, `ecart_estimation_pct` and `alertes`.
-- `python .claude/skills/mandat/scripts/mandat.py valider mandats/<file>.json`: refuses if a required field is missing (`ok` false, with `manquants`). Otherwise assigns the number, adds the register line and creates the PDF, and returns `ok` and `numero_mandat`. **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
+- `python .claude/skills/mandat/scripts/mandat.py valider mandats/<file>.json`: refuses if a required field is missing (`ok` false, with `manquants`). Otherwise assigns the number, adds the register line and creates the PDF, and returns `ok` and `numero_mandat`. It also refuses a file changed after its validation, and a rendering that still shows a missing field (`class="manque"` in the template: keep that class name). **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
 
 Never read the JSON aloud: turn it into one short sentence.
 
