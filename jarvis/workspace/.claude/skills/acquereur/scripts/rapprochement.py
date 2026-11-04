@@ -726,7 +726,7 @@ def phrase_secteur(r: dict) -> str:
 
 
 def phrase_repere(d: dict) -> str:
-    """Haut-Rhin : « Repère des notaires pour les appartements anciens de la commune de Mulhouse… »."""
+    """Haut-Rhin, d'après les notaires : « Le secteur se vend autour de 1 200 euros le mètre carré… »."""
     from reperes import texte_evolution
     r = d["repere"]
     prix = f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré." if d.get("prix_m2") else ""
@@ -734,13 +734,10 @@ def phrase_repere(d: dict) -> str:
         valeur_orale = f"autour de {arrondi_oral(r['valeur'])} euros le mètre carré"
     else:
         montant = f"{int(round(r['valeur'], -3)):,}".replace(",", " ")
-        valeur_orale = f"prix de vente médian autour de {montant} euros"
-    # « du Haut-Rhin », « de la commune de Mulhouse », « du secteur de Saint-Louis »
-    perimetre = r["perimetre"]
-    article = "du" if perimetre == "Haut-Rhin" or perimetre.startswith("secteur") else "de la"
+        valeur_orale = f"autour de {montant} euros, en prix médian"
     evolution = texte_evolution(r.get("evolution_pct"), oral=True)
-    return (f"{prix} Repère des notaires pour les {r['libelle']} {article} {perimetre} : {valeur_orale} "
-            f"en 2024{', ' + evolution if evolution else ''}.")
+    return (f"{prix} Le secteur se vend {valeur_orale}"
+            f"{', ' + evolution if evolution else ''}.")
 
 
 def tendance_orale(t: dict) -> str:

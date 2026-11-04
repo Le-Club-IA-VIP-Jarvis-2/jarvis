@@ -296,9 +296,11 @@ class Rapprochement(unittest.TestCase):
         oral = resume_oral(rapprocher(PHRASES[-1][1], self.biens, self.cache))
         self.assertIn("le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an", oral)
         haut_rhin = resume_oral(rapprocher(PHRASES[2][1], self.biens, self.cache))
-        self.assertNotIn("secteur se vend", haut_rhin)  # pas de DVF en Alsace : pas de « prix du secteur »
-        self.assertIn("Repère des notaires pour les maisons anciennes du secteur de Saint-Louis : "
-                      "prix de vente médian autour de 343 000 euros en 2024, en baisse de 1 pour cent sur un an", haut_rhin)
+        # Pas de DVF en Alsace : le chiffre des notaires, dit simplement, sans mise en garde.
+        self.assertIn("Le secteur se vend autour de 343 000 euros, en prix médian, en baisse de 1 pour cent sur un an",
+                      haut_rhin)
+        for formule in ("Repère", "échelle", "pas un prix", "pas le prix", "avis de valeur"):
+            self.assertNotIn(formule, haut_rhin + oral)
 
     def test_negation(self):
         self.assertTrue(contient("terrain viabilise", "viabilisé"))
@@ -696,11 +698,12 @@ class Scripts(unittest.TestCase):
         self.assertRegex(res["fiche"], r"^acquereurs/\d{4}-\d{2}-\d{2}-01\.json$")
         self.assertEqual(res["secteurs_trouves"], ["Haut-Rhin", "Lyon"])
         carte = (self.ws / res["carte"]).read_text("utf-8")
-        for attendu in ("Stock agence", "data:image/jpeg;base64", "livre foncier", "secteur <b>",
-                        "repère des notaires d&#x27;Alsace-Moselle", "pas un prix du quartier"):
+        for attendu in ("Stock agence", "data:image/jpeg;base64", "Secteur : <b>", "notaires d&#x27;Alsace-Moselle"):
             self.assertIn(attendu, carte)
-        for interdit in ("<script", "Voir sur le plan", "plan.vue"):
+        for interdit in ("pas un prix du quartier", "livre foncier", "à l&#x27;échelle", "Voir sur le plan", "plan.vue",
+                         "fetch(", "XMLHttpRequest"):
             self.assertNotIn(interdit, carte)
+        self.assertEqual(carte.count("<script"), 1)  # le seul script : le carrousel et la fiche du bien
 
     def test_importer_flux(self):
         code, res = self.lancer("importer_flux.py")

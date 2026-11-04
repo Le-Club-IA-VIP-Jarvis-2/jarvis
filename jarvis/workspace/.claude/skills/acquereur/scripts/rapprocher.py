@@ -36,7 +36,7 @@ import clients  # noqa: E402
 from carte import carte_html, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
-                    renseigne, repondre, sortie_utf8)
+                    renseigne, repondre, sortie_utf8, valeur)
 from rapprochement import (charger_biens, phrase_repere, rapprocher, resume_criteres, resume_oral,  # noqa: E402
                             tendance_orale)
 
@@ -88,8 +88,13 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
     })
     ecrire_json(chemin, fiche)
 
+    fiches_biens = {b.get("_ref"): b for b in biens}
     for r in res["correspondants"] + res["proches"]:
         r["photo_data"] = photo_en_ligne(workspace, r.get("photo"))
+        # Pour la fiche complète du bien dans la carte : sa fiche et toutes ses photos.
+        r["fiche_bien"] = fiches_biens.get(r["ref"])
+        photos = valeur((r["fiche_bien"] or {}).get("feature"), "photos", []) or []
+        r["photos_data"] = [x for x in (photo_en_ligne(workspace, nom) for nom in photos[:6]) if x]
     carte = dossier / "cartes" / f"{chemin.stem}.html"
     carte.parent.mkdir(parents=True, exist_ok=True)
     carte.write_text(carte_html(fiche, res, chemin.name), "utf-8")
@@ -189,9 +194,8 @@ def main() -> None:
         d = r["dvf"] or {}
         if "mediane_m2" in d:
             t = d.get("tendance") or {}
-            c["prix_secteur"] = (f"{d['prix_m2']} euros le m2, secteur {d['mediane_m2']} euros le m2 "
-                                 f"(médiane DVF de {d['ventes']} ventes {d['de_comparables']}, {d['zone']}, {d['periode']})")
-            c["tendance_secteur"] = (f"{tendance_orale(t).lstrip(', ')} ({t['de']}, ventes de {t['periode']})"
+            c["prix_secteur"] = f"{d['prix_m2']} euros le m2, le secteur se vend autour de {d['mediane_m2']} euros le m2"
+            c["tendance_secteur"] = (tendance_orale(t).lstrip(", ")
                                      if "evolution_pct" in t else "pas assez de ventes récentes pour une tendance")
         elif d.get("sans_dvf"):
             # Pas de DVF en Alsace-Moselle : la phrase du repère des notaires, prête à être dite.

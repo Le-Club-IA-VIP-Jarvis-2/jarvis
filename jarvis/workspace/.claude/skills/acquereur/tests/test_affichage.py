@@ -74,7 +74,7 @@ class Base(unittest.TestCase):
 
 
 class CarteAcquereur(Base):
-    def test_carte_refaite_sans_script(self):
+    def test_carte_carrousel_et_fiche_du_bien(self):
         res = self.rapprocher()
         carte = (self.ws / res["carte"]).read_text("utf-8")
         self.assertIn("À reprendre par Daniel", carte)
@@ -83,7 +83,16 @@ class CarteAcquereur(Base):
         self.assertIn("pastille ok", carte)             # critères respectés
         self.assertIn("Pistes proches", carte)
         self.assertIn('class="raison"', carte)          # raison de l'écart
-        self.assertNotIn("<script", carte)               # pas de bouton, pas de script
+        # Les biens défilent et s'ouvrent : chaque bien est un bouton, sa fiche est dans la carte.
+        self.assertEqual(carte.count('class="carrousel"'), 2)                 # biens, puis pistes proches
+        self.assertIn('role="button" tabindex="0" data-bien="LY-044"', carte)
+        self.assertIn('id="bien-LY-044"', carte)
+        self.assertIn("← Retour à la sélection", carte)
+        self.assertIn('class="compteur" aria-live="polite">1 / 6', carte)
+        self.assertIn("T3 avec balcon vue Saône", carte)                      # la description de la fiche du bien
+        self.assertEqual(carte.count("<script"), 1)                           # un seul script, sans réseau
+        self.assertNotIn("fetch(", carte)
+        self.assertNotIn("parent.postMessage", carte)                         # pas de bouton vers Jarvis
 
     def test_mandat_du_jour_en_badge(self):
         mandat_valide(self.ws)
@@ -226,7 +235,8 @@ class CarteEstimation(unittest.TestCase):
         carte = (self.ws / res["carte"]).read_text("utf-8")
         self.assertIn("Pas encore de valeur", carte)
         self.assertNotIn("Valeur annoncée", carte)
-        self.assertIn("pas un avis de valeur", carte)              # repère des notaires, Haut-Rhin
+        self.assertIn("notaires d&#x27;Alsace-Moselle", carte)     # prix du secteur, Haut-Rhin
+        self.assertNotIn("pas un avis de valeur", carte)           # sans mise en garde
         self.assertIn('data-jarvis-action="preparer_mandat"', carte)
         self.assertIn('pastille manque">Taxe foncière', carte)      # manquant en orange
         self.assertIn("Brouillon", carte)

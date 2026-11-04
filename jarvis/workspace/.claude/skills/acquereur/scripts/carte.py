@@ -60,9 +60,49 @@ li.bien.proche { background: rgba(255,255,255,.012); border-style: dashed; borde
 .dvf { display: block; font-size: var(--fs-mini); color: var(--texte-doux); margin-top: var(--esp-2);
        padding-top: var(--esp-3); border-top: 1px solid var(--filet); line-height: 1.5; }
 .dvf b { color: var(--blanc); font-weight: 600; }
-.dvf .ecart { color: var(--dim); }
-.dvf .tendance { color: var(--text); }
+.dvf small { display: block; font-size: 11.5px; color: var(--faint); margin-top: 2px; }
 .avert { color: var(--warn); font-size: var(--fs-petit); margin-top: var(--esp-4); }
+/* L'acquéreur reste en haut pendant qu'on parcourt les biens. */
+.tete { position: sticky; top: 0; z-index: 5; margin: calc(var(--esp-6) * -1) calc(var(--esp-6) * -1) 0;
+        padding: var(--esp-6) var(--esp-6) var(--esp-4); background: var(--bg);
+        border-bottom: 1px solid var(--filet); box-shadow: 0 16px 24px -20px rgba(0,0,0,.9); }
+.tete .entete { margin-bottom: var(--esp-4); }
+.tete .chiffres-cles { margin-top: var(--esp-4); }
+/* Carrousel horizontal : points d'accroche, sans barre de défilement. */
+.rangee-tete { display: flex; align-items: center; gap: var(--esp-3); margin: var(--esp-6) 0 var(--esp-4); }
+.rangee-tete h2 { flex: 1; margin: 0; }
+.compteur { font-size: var(--fs-petit); color: var(--texte-doux); min-width: 3.5em; text-align: right; }
+.fleche { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--filet-fort); background: rgba(255,255,255,.03);
+          color: var(--blanc); font: 600 20px/1 var(--police); cursor: pointer; display: grid; place-items: center; }
+.fleche:hover { border-color: var(--accent-bord); } .fleche:disabled { opacity: .35; cursor: default; }
+.fleche:focus-visible, li.bien:focus-visible, .retour:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+ol.carrousel { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--esp-5)) / 3);
+               grid-template-columns: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+               scroll-behavior: smooth; scrollbar-width: none; padding: 4px 4px var(--esp-3); margin: -4px; }
+ol.carrousel::-webkit-scrollbar { display: none; }
+ol.carrousel > li { scroll-snap-align: start; }
+li.bien { cursor: pointer; }
+.voir { font-size: var(--fs-mini); color: var(--accent); margin-top: var(--esp-2); letter-spacing: .04em; }
+/* La fiche complète d'un bien, ouverte dans la carte. */
+.fiche-bien[hidden], .selection[hidden] { display: none; }
+.retour { min-height: 44px; padding: 0 var(--esp-4); border-radius: var(--rayon-pastille); border: 1px solid var(--filet-fort);
+          background: rgba(255,255,255,.03); color: var(--blanc); font: 600 var(--fs-petit) var(--police); cursor: pointer;
+          margin: var(--esp-5) 0 var(--esp-4); }
+.galerie { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory;
+           scrollbar-width: none; border-radius: var(--rayon); border: 1px solid var(--filet); }
+.galerie::-webkit-scrollbar { display: none; }
+.galerie img, .galerie .picto { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; object-position: 50% 0;
+                                scroll-snap-align: start; display: grid; border: 0; border-radius: 0; }
+.fiche-bien .prix-ligne { margin-top: var(--esp-5); }
+.fiche-bien h3 { font-size: var(--fs-titre); font-weight: 600; color: var(--blanc); line-height: 1.2; margin-top: var(--esp-2); }
+.fiche-bien .grille { margin-top: var(--esp-5); }
+.description { margin-top: var(--esp-5); color: var(--texte-doux); font-size: var(--fs-base); line-height: 1.6; max-width: 70ch; }
+@media (max-width: 860px) { ol.carrousel { grid-auto-columns: calc((100% - var(--esp-5)) / 2); } }
+@media (max-width: 560px) {
+  ol.carrousel { grid-auto-columns: 66%; }
+  .fleche { display: none; }
+  .tete { margin: calc(var(--esp-4) * -1) calc(var(--esp-4) * -1) 0; padding: var(--esp-4) var(--esp-4) var(--esp-3); }
+}
 .source { color: var(--faint); font-size: var(--fs-mini); margin-top: var(--esp-5); line-height: 1.6; }
 """
 
@@ -97,7 +137,9 @@ def _bien(r: dict) -> str:
     visuel = (f'<img src="{r["photo_data"]}" alt="Photo du bien {e(r["ref"])}">' if r.get("photo_data")
               else f'<span class="picto">{picto(r.get("type_bien"))}</span>')
     # Hiérarchie : le prix, puis le titre du bien, puis le lieu et les détails.
-    return (f'<li class="bien{" proche" if proche else ""}">'
+    aria = f"{r['prix']}, {faits_titre(r)}, {r['lieu']}. Voir la fiche du bien"
+    return (f'<li class="bien{" proche" if proche else ""}" role="button" tabindex="0" '
+            f'data-bien="{e(r["ref"])}" aria-label="{e(aria)}">'
             f'<div class="visuel">{visuel}<span class="rang">{e(r["rang"])}</span>'
             f'{badge_origine(r.get("origine", ""))}</div>'
             f'<div class="corps">'
@@ -106,7 +148,7 @@ def _bien(r: dict) -> str:
             f'<div class="lieu">{e(r["lieu"])}{quartier}</div>'
             f'{raison}'
             f'<div class="pastilles">{"".join(pastilles)}</div>'
-            f'{ligne_dvf(r.get("dvf"))}</div></li>')
+            f'{ligne_dvf(r.get("dvf"))}<div class="voir" aria-hidden="true">Voir le bien →</div></div></li>')
 
 
 def faits_titre(r: dict) -> str:
@@ -122,55 +164,46 @@ def faits_titre(r: dict) -> str:
     return e(debut or r["titre"])
 
 
+def _evolution_courte(pct) -> str:
+    """« +9 % sur un an », « stable sur un an », ou rien."""
+    if pct is None:
+        return ""
+    if abs(pct) < 1:
+        return "stable sur un an"
+    return f"{'+' if pct > 0 else '-'}{round(abs(pct))}\u00a0% sur un an"
+
+
 def ligne_dvf(d: dict | None) -> str:
-    """« 3 620 €/m² · secteur 3 800 €/m², en hausse de 4 % sur un an (médiane de 488 ventes…) »."""
+    """« 3 170 €/m² · Secteur : 3 170 €/m², +9 % sur un an », puis la source en petit, sur une ligne."""
     if not d:
         return ""
     if d.get("en_cours"):
         return '<span class="dvf">Prix du secteur en cours de calcul</span>'
+    prix = f'<b>{e(euros(d["prix_m2"]))}/m²</b> · ' if d.get("prix_m2") else ""
     if d.get("sans_dvf"):
-        prix = f'<b>{e(euros(d["prix_m2"]))}/m²</b> · ' if d.get("prix_m2") else ""
         r = d.get("repere")
         if not r:
-            return (f'<span class="dvf">{prix}<span class="ecart">prix du secteur indisponible : pas de ventes '
-                    f'publiques en Alsace-Moselle (livre foncier)</span></span>')
+            return f'<span class="dvf">{prix}<span class="ecart">Secteur : pas de ventes publiques en Alsace-Moselle</span></span>'
         valeur_repere = (f"{euros(r['valeur'])}/m²" if r["mesure"] == "prix_m2"
-                         else f"prix de vente médian {euros(r['valeur'])}")
-        evolution = texte_evolution(r.get("evolution_pct"))
-        echelle = "département" if r["perimetre"] == "Haut-Rhin" else (
-            "commune voisine" if r["voisin"] else r["perimetre"].split(" ")[0])
-        return (f'<span class="dvf">{prix}repère des {e(r["source"])}, {e(r["libelle"])}, {e(r["perimetre"])} : '
-                f'<b>{e(valeur_repere)}</b>{", " + e(evolution) if evolution else ""} ({e(r["periode"])})'
-                f'<span class="ecart"> · repère à l\'échelle {"du " if echelle in ("département", "secteur") else "de la "}'
-                f'{e(echelle)}, pas un prix du quartier</span></span>')
-    ecart = d["ecart_pct"]
-    sens = ("dans la médiane" if abs(ecart) < 3
-            else f"{abs(ecart)}\u00a0% au-dessus" if ecart > 0 else f"{abs(ecart)}\u00a0% en dessous")
+                         else f"prix médian {euros(r['valeur'])}")
+        evolution = _evolution_courte(r.get("evolution_pct"))
+        return (f'<span class="dvf">{prix}Secteur : <b>{e(valeur_repere)}</b>{", " + e(evolution) if evolution else ""}'
+                f'<small class="ecart">notaires d&#x27;Alsace-Moselle, ventes {e(r["periode"])}</small></span>')
     t = d.get("tendance") or {}
-    if "evolution_pct" in t:
-        tendance = f'<span class="tendance">, {e(texte_evolution(t["evolution_pct"]))} (ventes {e(t["periode"])})</span>'
-    else:
-        tendance = '<span class="ecart"> · pas assez de ventes récentes pour une tendance</span>'
-    return (f'<span class="dvf"><b>{e(euros(d["prix_m2"]))}/m²</b> · secteur <b>{e(euros(d["mediane_m2"]))}/m²</b>'
-            f'{tendance} <span class="ecart">({e(sens)}, médiane de {d["ventes"]} ventes {e(d["de_comparables"])}, '
-            f'{e(d["zone"])})</span></span>')
+    evolution = _evolution_courte(t.get("evolution_pct"))
+    return (f'<span class="dvf">{prix}Secteur : <b>{e(euros(d["mediane_m2"]))}/m²</b>{", " + e(evolution) if evolution else ""}'
+            f'<small class="ecart">ventes publiques, {e(d["periode"])}</small></span>')
 
 
 def pied_dvf(res: dict) -> str:
-    """La source et la période des prix du secteur, une seule fois en bas de carte."""
+    """La source des prix du secteur, une fois, en une ligne."""
     dvfs = [r["dvf"] for r in res["correspondants"] + res["proches"] if r.get("dvf")]
-    periodes = sorted({d["periode"] for d in dvfs if "periode" in d})
-    morceaux = []
-    if periodes:
-        morceaux.append(f'Prix du secteur : source DVF, ventes de {e(" et ".join(periodes))}, médianes par commune '
-                        f'(par arrondissement à Lyon), tendance sur les 12 derniers mois.')
-    if any(d.get("sans_dvf") for d in dvfs):
-        morceaux.append("Haut-Rhin : pas de DVF en Alsace-Moselle (livre foncier). Repères des notaires "
-                        "d'Alsace-Moselle, dossier de mars 2025 (ventes 2024), à l'échelle de la commune, "
-                        "du secteur ou du département.")
-    if not morceaux:
-        return ""
-    return f'<p class="source">{" ".join(morceaux)} Aucune vente individuelle n\'est affichée.</p>'
+    sources = []
+    if any("mediane_m2" in d for d in dvfs):
+        sources.append("ventes publiques (DVF)")
+    if any(d.get("repere") for d in dvfs):
+        sources.append("notaires d'Alsace-Moselle")
+    return f'<p class="source">Prix du secteur : {e(" et ".join(sources))}.</p>' if sources else ""
 
 
 def statut_envoi(fiche: dict) -> tuple[str, str]:
@@ -197,8 +230,136 @@ def photo_en_ligne(workspace: pathlib.Path, nom: str | None) -> str | None:
     return None
 
 
+TYPES_BIEN = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
+              "local_commercial": "Local commercial", "immeuble": "Immeuble", "autre": "Autre bien"}
+
+
+def _present(bloc, cle) -> str | None:
+    """« Oui, balcon de 8 m² », « Non », ou None si la fiche n'en dit rien."""
+    v = valeur(bloc, cle)
+    if isinstance(v, dict):
+        return ("Oui" + (f", {v['detail']}" if v.get("detail") else "")) if v.get("present") else "Non"
+    if isinstance(v, bool):
+        return "Oui" if v else "Non"
+    return None
+
+
+def _info(etiquette: str, v) -> str:
+    if v in (None, ""):
+        return ""
+    return f'<div class="info"><div class="etiquette">{e(etiquette)}</div><div class="valeur">{e(v)}</div></div>'
+
+
+def _fiche_bien(r: dict) -> str:
+    """La fiche complète d'un bien, cachée tant qu'on ne l'ouvre pas. Seulement ce que dit la fiche du bien."""
+    fiche = r.get("fiche_bien") or {}
+    b, f = fiche.get("bien") or {}, fiche.get("feature") or {}
+    photos = r.get("photos_data") or ([r["photo_data"]] if r.get("photo_data") else [])
+    galerie = "".join(f'<img src="{x}" alt="Photo {i + 1} du bien {e(r["ref"])}">' for i, x in enumerate(photos)) \
+        or f'<span class="picto">{picto(r.get("type_bien"))}</span>'
+    etage, total = valeur(b, "etage"), valeur(b, "etages_total")
+    etage_txt = None
+    if etage is not None:
+        etage_txt = ("Rez-de-chaussée" if etage == 0 else f"{etage}e étage") + (f" sur {total}" if total else "")
+        if _present(b, "ascenseur"):
+            etage_txt += ", ascenseur" if _present(b, "ascenseur") == "Oui" else ", sans ascenseur"
+    chauffage = " ".join(x for x in (valeur(b, "chauffage_mode"), valeur(b, "chauffage_energie")) if x)
+    infos = "".join([
+        _info("Type", TYPES_BIEN.get(valeur(b, "type_bien"))),
+        _info("Pièces", f"{valeur(b, 'pieces')}" + (f", dont {valeur(b, 'chambres')} chambres" if valeur(b, "chambres") else "")
+              if valeur(b, "pieces") else None),
+        _info("Surface", f"{valeur(b, 'surface_habitable_m2'):g} m²" if valeur(b, "surface_habitable_m2") else None),
+        _info("Terrain", f"{valeur(b, 'surface_terrain_m2'):g} m²" if valeur(b, "surface_terrain_m2") else None),
+        _info("Extérieur", _present(b, "exterieur")),
+        _info("Stationnement", _present(b, "parking")),
+        _info("Étage", etage_txt),
+        _info("Cave", _present(b, "cave")),
+        _info("DPE", valeur(b, "dpe")),
+        _info("Exposition", (valeur(b, "exposition") or "").capitalize() or None),
+        _info("Année", valeur(b, "annee_construction")),
+        _info("Chauffage", chauffage or None),
+        _info("Charges", f"{euros(valeur(b, 'charges_annuelles_eur'))} par an" if valeur(b, "charges_annuelles_eur") else None),
+    ])
+    quartier = f" · {r['secteur']}" if r.get("secteur") else ""
+    description = valeur(f, "commentaire")
+    m2 = (r.get("dvf") or {}).get("prix_m2")
+    return (f'<section class="fiche-bien" id="bien-{e(r["ref"])}" data-bien="{e(r["ref"])}" hidden '
+            f'aria-labelledby="titre-{e(r["ref"])}">'
+            f'<button class="retour" type="button">← Retour à la sélection</button>'
+            f'<div class="galerie">{galerie}</div>'
+            f'<div class="prix-ligne"><span class="gros">{e(r["prix"])}</span>'
+            f'{badge_origine(r.get("origine", ""))}</div>'
+            f'<h3 id="titre-{e(r["ref"])}" tabindex="-1">{faits_titre(r)}</h3>'
+            f'<div class="lieu">{e(r["lieu"])}{e(quartier)} · réf. {e(r["ref"])}'
+            f'{" · " + e(euros(m2)) + "/m²" if m2 else ""}</div>'
+            f'<div class="grille">{infos}</div>'
+            f'{f"<p class=description>{e(description)}</p>" if description else ""}'
+            f'{ligne_dvf(r.get("dvf"))}</section>')
+
+
+def _rangee(titre: str, cle: str, biens: list[dict]) -> str:
+    """Une rangée de biens qui défile, avec ses flèches et son compteur « 1 / 6 »."""
+    n = len(biens)
+    return (f'<div class="rangee-tete"><h2 id="t-{cle}">{titre}</h2>'
+            f'<span class="compteur" aria-live="polite">1 / {n}</span>'
+            f'<button class="fleche prec" type="button" aria-label="Biens précédents">‹</button>'
+            f'<button class="fleche suiv" type="button" aria-label="Biens suivants">›</button></div>'
+            f'<ol class="carrousel" tabindex="0" aria-labelledby="t-{cle}">{"".join(_bien(r) for r in biens)}</ol>')
+
+
+# Le seul script de la carte acquéreur : le carrousel et la fiche d'un bien, sans réseau.
+# La fiche s'ouvre par l'ancre (#bien-REF) : le retour du navigateur, Échap et le bouton
+# « Retour à la sélection » ramènent au carrousel, sur le même bien.
+SCRIPT_SELECTION = """<script>
+(function () {
+  var sel = document.querySelector(".selection");
+  function rangee(ol) {
+    var tete = ol.previousElementSibling, items = ol.children;
+    function maj() {
+      var pas = items.length > 1 ? items[1].offsetLeft - items[0].offsetLeft : 1;
+      var i = Math.min(items.length, Math.round(ol.scrollLeft / pas) + 1);
+      tete.querySelector(".compteur").textContent = i + " / " + items.length;
+      tete.querySelector(".prec").disabled = ol.scrollLeft < 4;
+      tete.querySelector(".suiv").disabled = ol.scrollLeft + ol.clientWidth >= ol.scrollWidth - 4;
+    }
+    function aller(sens) { ol.scrollBy({ left: sens * (items[0] ? items[0].offsetWidth + 24 : 300), behavior: "smooth" }); }
+    tete.querySelector(".prec").onclick = function () { aller(-1); };
+    tete.querySelector(".suiv").onclick = function () { aller(1); };
+    ol.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowRight") { aller(1); e.preventDefault(); }
+      if (e.key === "ArrowLeft") { aller(-1); e.preventDefault(); }
+    });
+    ol.addEventListener("scroll", maj, { passive: true }); maj();
+  }
+  document.querySelectorAll("ol.carrousel").forEach(rangee);
+  var dernier = null, hauteur = 0;
+  function montrer() {
+    var ref = location.hash.indexOf("#bien-") === 0 ? decodeURIComponent(location.hash.slice(6)) : null;
+    var fiche = ref && document.getElementById("bien-" + ref);
+    document.querySelectorAll(".fiche-bien").forEach(function (f) { f.hidden = f !== fiche; });
+    sel.hidden = !!fiche;
+    if (fiche) { window.scrollTo(0, 0); fiche.querySelector("h3").focus(); }
+    else if (dernier) { window.scrollTo(0, hauteur); dernier.focus({ preventScroll: true }); }
+  }
+  function ouvrir(li) { dernier = li; hauteur = window.scrollY; location.hash = "bien-" + li.getAttribute("data-bien"); }
+  function fermer() { if (location.hash) history.back(); }
+  document.addEventListener("click", function (e) {
+    var li = e.target.closest("li.bien"); if (li) ouvrir(li);
+    if (e.target.closest(".retour")) fermer();
+  });
+  document.addEventListener("keydown", function (e) {
+    var li = e.target.closest && e.target.closest("li.bien");
+    if (li && (e.key === "Enter" || e.key === " ")) { ouvrir(li); e.preventDefault(); }
+    if (e.key === "Escape") fermer();
+  });
+  window.addEventListener("hashchange", montrer);
+  if (location.hash) montrer();
+})();
+</script>"""
+
+
 def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
-    """La page complète de la carte (aucun script : elle n'a pas de bouton)."""
+    """La page complète de la carte : l'acquéreur en haut, les biens en carrousel, la fiche d'un bien au clic."""
     contact = fiche.get("contact") or {}
     tel = valeur(contact, "telephone") or ""
     tel = " ".join(tel[i:i + 2] for i in range(0, len(tel), 2))  # 06 00 00 00 01
@@ -207,12 +368,14 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
                     f'{" (souhaité)" if c["souhaite"] else ""}</span>'
                     for c in resume_criteres(fiche)) or '<span class="pastille">Aucun critère pour l\'instant</span>'
     classe, statut = statut_envoi(fiche)
-    corr = "".join(_bien(r) for r in res["correspondants"])
-    proches = "".join(_bien(r) for r in res["proches"])
+    tous = res["correspondants"] + res["proches"]
     avert = "".join(f'<p class="avert">{e(a)}</p>' for a in res["avertissements"])
     n, p = len(res["correspondants"]), len(res["proches"])
-    mandats = sum(1 for r in res["correspondants"] + res["proches"] if "mandat" in r.get("origine", "").lower())
-    corps = f"""<header class="entete">
+    mandats = sum(1 for r in tous if "mandat" in r.get("origine", "").lower())
+    corr = (_rangee(f"Biens qui correspondent ({n})", "corr", res["correspondants"]) if n
+            else '<h2>Biens qui correspondent (0)</h2><p class="vide">Aucun bien ne correspond exactement.</p>')
+    proches = _rangee(f"Pistes proches ({p}), un critère n&#x27;est pas rempli", "proches", res["proches"]) if p else ""
+    corps = f"""<div class="tete"><header class="entete">
   <div><div class="kicker">Nouvel acquéreur</div><h1>{e(nom_contact(fiche))}</h1>
   <div class="sous">{e(coord) if coord else "Coordonnées à compléter"}</div></div>
   <span class="statut {classe}">{e(statut)}</span>
@@ -220,14 +383,17 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
 <div class="pastilles criteres">{chips}</div>
 <div class="chiffres-cles"><span><b>{n}</b> bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""}</span>
 <span><b>{p}</b> piste{"s" if p > 1 else ""} proche{"s" if p > 1 else ""}</span>
-{f'<span><b>{mandats}</b> mandat{"s" if mandats > 1 else ""} de l&#x27;équipe</span>' if mandats else ""}</div>
-<h2>Biens qui correspondent ({n})</h2>
-{f"<ol>{corr}</ol>" if corr else '<p class="vide">Aucun bien ne correspond exactement.</p>'}
-{f"<h2>Pistes proches ({p}), un critère n&#x27;est pas rempli</h2><ol>{proches}</ol>" if proches else ""}
+{f'<span><b>{mandats}</b> mandat{"s" if mandats > 1 else ""} de l&#x27;équipe</span>' if mandats else ""}</div></div>
+<div class="selection">
+{corr}
+{proches}
 {avert}
 {pied_dvf(res)}
+</div>
+{"".join(_fiche_bien(r) for r in tous)}
 <footer><span>{res["nb_biens_parcourus"]} biens parcourus · fiche {e(nom_fiche)}</span>
-<span>Données fictives de démonstration</span></footer>"""
+<span>Données fictives de démonstration</span></footer>
+{SCRIPT_SELECTION if tous else ""}"""
     return page(f"Acquéreur · {nom_contact(fiche)}", corps, STYLE)
 
 
