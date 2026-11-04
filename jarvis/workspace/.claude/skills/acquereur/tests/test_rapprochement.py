@@ -703,7 +703,7 @@ class Scripts(unittest.TestCase):
         for interdit in ("pas un prix du quartier", "livre foncier", "à l&#x27;échelle", "Voir sur le plan", "plan.vue",
                          "fetch(", "XMLHttpRequest"):
             self.assertNotIn(interdit, carte)
-        self.assertEqual(carte.count("<script"), 1)  # le seul script : le carrousel et la fiche du bien
+        self.assertEqual(carte.count("<script"), 2)  # le carrousel et la fiche du bien, puis la hauteur de la carte
 
     def test_importer_flux(self):
         code, res = self.lancer("importer_flux.py")

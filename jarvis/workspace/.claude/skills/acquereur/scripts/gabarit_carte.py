@@ -53,7 +53,8 @@ VARIABLES = """
 
 BASE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html { background: var(--bg); }
+html { background: var(--bg); scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 body { background: var(--lueur), var(--bg); background-repeat: no-repeat; color: var(--text);
        font: var(--fs-base)/1.5 var(--police); font-variant-numeric: tabular-nums;
        -webkit-font-smoothing: antialiased; padding: var(--esp-6); max-width: var(--largeur-max);
@@ -136,8 +137,18 @@ footer { margin-top: var(--esp-6); padding-top: var(--esp-4); border-top: 1px so
   .statut { white-space: normal; max-width: 100%; } }
 """
 
-# Le seul script autorisé dans une carte : un clic sur un bouton déclaré poste
-# un message fixe. La page de Jarvis n'accepte que les actions qu'elle connaît.
+# La carte dit sa hauteur à la page de Jarvis (un nombre, rien d'autre) : sur
+# ordinateur, le cadre prend la hauteur de son contenu et c'est la page qui
+# défile, sans barre de défilement dans la carte.
+SCRIPT_HAUTEUR = """<script>
+(function () {
+  function dire() { parent.postMessage({ jarvis: 1, type: "hauteur", hauteur: Math.ceil(document.documentElement.scrollHeight) }, "*"); }
+  new ResizeObserver(dire).observe(document.body); window.addEventListener("load", dire); dire();
+})();
+</script>"""
+
+# Les boutons d'une carte : un clic sur un bouton déclaré poste un message fixe.
+# La page de Jarvis n'accepte que les actions qu'elle connaît.
 SCRIPT_PONT = """<script>
 document.addEventListener("click", function (e) {
   var b = e.target.closest("[data-jarvis-action],[data-jarvis-document]");
@@ -192,4 +203,4 @@ def page(titre: str, corps: str, style: str = "", boutons: bool = False) -> str:
     return (f'<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{style}</style></head>\n'
-            f'<body>\n{corps}\n{SCRIPT_PONT if boutons else ""}\n</body></html>\n')
+            f'<body>\n{corps}\n{SCRIPT_PONT if boutons else ""}\n{SCRIPT_HAUTEUR}\n</body></html>\n')

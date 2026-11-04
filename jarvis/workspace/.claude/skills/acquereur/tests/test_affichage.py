@@ -90,9 +90,10 @@ class CarteAcquereur(Base):
         self.assertIn("← Retour à la sélection", carte)
         self.assertIn('class="compteur" aria-live="polite">1 / 6', carte)
         self.assertIn("T3 avec balcon vue Saône", carte)                      # la description de la fiche du bien
-        self.assertEqual(carte.count("<script"), 1)                           # un seul script, sans réseau
+        self.assertEqual(carte.count("<script"), 2)          # le carrousel, et la hauteur dite à la page
         self.assertNotIn("fetch(", carte)
-        self.assertNotIn("parent.postMessage", carte)                         # pas de bouton vers Jarvis
+        self.assertNotIn("data-jarvis-action", carte)        # pas de bouton vers Jarvis
+        self.assertIn('type: "hauteur"', carte)
 
     def test_mandat_du_jour_en_badge(self):
         mandat_valide(self.ws)
