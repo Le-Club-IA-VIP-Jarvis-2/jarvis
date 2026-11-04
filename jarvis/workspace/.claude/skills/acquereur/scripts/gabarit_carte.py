@@ -37,18 +37,18 @@ VARIABLES = """
   --fs-prix-petit: 22px; --fs-kicker: 12px;
   --rayon: 14px; --rayon-petit: 8px; --rayon-pastille: 999px;
   --esp-1: 4px; --esp-2: 8px; --esp-3: 12px; --esp-4: 18px; --esp-5: 26px;
-  --photo-l: 200px; --photo-h: 140px;
+  --photo-l: 200px; --photo-h: 140px; --largeur-max: 1120px; --colonne-min: 500px;
 }
 @media (max-width: 560px) {
   :root { --fs-base: 15px; --fs-titre: 21px; --fs-prix: 24px; --fs-prix-petit: 19px;
-          --esp-4: 14px; --esp-5: 18px; --photo-l: 100%; --photo-h: 170px; }
+          --esp-4: 14px; --esp-5: 18px; --photo-l: 100%; --photo-h: 150px; }
 }
 """
 
 BASE = """
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text); font: var(--fs-base)/1.45 var(--police);
-       padding: var(--esp-4); }
+       padding: var(--esp-4); max-width: var(--largeur-max); margin: 0 auto; }
 .entete { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--esp-3);
           flex-wrap: wrap; margin-bottom: var(--esp-4); }
 .kicker { font-size: var(--fs-kicker); letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }

@@ -57,7 +57,9 @@ li.mandat.brouillon { background: none; border-style: dashed; }
 .adresse { font-size: var(--fs-base); font-weight: 600; }
 .faits { color: var(--dim); font-size: var(--fs-petit); }
 .chiffres { margin-top: var(--esp-2); }
-@media (max-width: 560px) { li.mandat { grid-template-columns: 1fr; } .numero { min-height: 0; padding: var(--esp-2); } }
+.info .valeur small { display: block; font-size: var(--fs-mini); color: var(--dim); font-weight: 400; }
+@media (max-width: 560px) { li.mandat { grid-template-columns: 1fr; }
+  .numero { min-height: 0; padding: var(--esp-2) var(--esp-3); grid-auto-flow: column; justify-content: start; } }
 """
 
 
@@ -128,11 +130,12 @@ def lire_mandats(workspace: pathlib.Path) -> list[dict]:
     return mandats
 
 
-def _info(etiquette: str, v) -> str:
+def _info(etiquette: str, v, detail: str = "") -> str:
     if v in (None, ""):
         return (f'<div class="info"><div class="etiquette">{e(etiquette)}</div>'
                 f'<div class="valeur manque">à compléter</div></div>')
-    return f'<div class="info"><div class="etiquette">{e(etiquette)}</div><div class="valeur">{e(v)}</div></div>'
+    sous = f"<small>{e(detail)}</small>" if detail else ""
+    return f'<div class="info"><div class="etiquette">{e(etiquette)}</div><div class="valeur">{e(v)}{sous}</div></div>'
 
 
 def _tuile(m: dict) -> str:
@@ -153,7 +156,7 @@ def _tuile(m: dict) -> str:
             f'<div class="adresse">{e(m["adresse"] or m["ville"] or "Adresse à compléter")}</div>'
             f'<div class="faits">{e(faits)}{(" · " + e(m["complement"])) if m["complement"] else ""}</div>'
             f'<div class="grille chiffres">'
-            f'{_info("Honoraires TTC", (euros(m["honoraires"]) + " " + charge).strip() if m["honoraires"] is not None else None)}'
+            f'{_info("Honoraires TTC", euros(m["honoraires"]) if m["honoraires"] is not None else None, charge)}'
             f'{_info("Net vendeur", euros(m["net_vendeur"]) if m["net_vendeur"] is not None else None)}'
             f'{_info("Durée", duree)}'
             f'</div><div>{pdf}</div></div></li>')

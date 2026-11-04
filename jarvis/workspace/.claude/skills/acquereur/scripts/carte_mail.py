@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 
+from carte import faits
 from gabarit_carte import e, page, picto
 
 # À reprendre par Daniel : mise en page propre à l'aperçu du mail.
@@ -23,12 +24,18 @@ STYLE = """
               padding-top: 2px; }
 .entetes dd { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .entetes dd .note-demo { display: block; color: var(--warn); font-weight: 400; font-size: var(--fs-petit); }
-.biens { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--esp-3); }
+.biens { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--esp-3); }
 .mini { border: 1px solid var(--line2); border-radius: var(--rayon-petit); overflow: hidden; background: var(--panel2); }
 .mini img, .mini .picto { width: 100%; height: 96px; object-fit: cover; display: grid; border: 0; border-radius: 0; }
 .mini .t { padding: var(--esp-2) var(--esp-3); }
 .mini .p { font-size: var(--fs-prix-petit); font-weight: 750; color: var(--accent); }
 .mini .l { font-size: var(--fs-petit); color: var(--dim); }
+@media (max-width: 560px) {
+  .mini { display: grid; grid-template-columns: 96px 1fr; }
+  .mini img, .mini .picto { height: 100%; min-height: 76px; }
+}
+.actions.haut-de-carte { margin-top: var(--esp-4); }
+.papier ol { padding-left: 1.6em; } .papier p { margin: 0 0 .7em; } .papier li { margin-bottom: .6em; }
 .papier { background: var(--papier); color: var(--papier-texte); border-radius: var(--rayon-petit); padding: var(--esp-4);
           max-height: 340px; overflow: auto; font-size: var(--fs-petit); }
 .pj { display: flex; align-items: center; gap: var(--esp-3); flex-wrap: wrap; }
@@ -55,7 +62,7 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
     minis = "".join(
         f'<div class="mini">{"<img src=%s alt=%s>" % (chr(34) + r["photo_data"] + chr(34), chr(34) + chr(34)) if r.get("photo_data") else "<span class=picto>" + picto(r.get("type_bien")) + "</span>"}'
         f'<div class="t"><div class="p">{e(r["prix"])}</div><div class="l">{e(r["lieu"])}</div>'
-        f'<div class="l">{e(r["titre"])}</div></div></div>'
+        f'<div class="l">{faits({**r, "type_bien": None})}</div></div></div>'
         for r in biens)
     if pj:
         piece = (f'<div class="pj"><span class="fichier">{e(pj["nom"])}</span>'
@@ -69,7 +76,7 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
                 f'<p class="note">Copie enregistrée : {e(envoye["fichier"])}</p>')
     else:
         statut = '<span class="statut attente">En attente de votre accord</span>'
-        pied = ('<div class="actions">'
+        pied = ('<div class="actions haut-de-carte">'
                 '<button class="bouton principal" data-jarvis-action="envoyer">Envoyer</button>'
                 '<button class="bouton" data-jarvis-action="modifier">Modifier</button></div>'
                 '<p class="note">Envoyer a le même effet que dire « oui » à Jarvis.</p>')
@@ -84,12 +91,12 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
   <dt>À</dt><dd>{e(destinataire)}<span class="note-demo">{e(note_envoi)}</span></dd>
   <dt>De</dt><dd>{e(expediteur)}</dd>
 </dl></section>
+{pied}
 <h2>Les biens ({n})</h2>
 <div class="biens">{minis}</div>
 <h2>Pièce jointe</h2>
 {piece}
 <h2>Le texte</h2>
 <div class="papier">{corps_du_mail(mail_html)}</div>
-{pied}
 <footer><span>fiche {e(nom_fiche)}</span><span>Données fictives de démonstration</span></footer>"""
     return page(f"Mail pour {nom}", corps, STYLE, boutons=not envoye)

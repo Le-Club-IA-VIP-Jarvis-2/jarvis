@@ -24,12 +24,13 @@ STYLE = """
 .resume { display: flex; gap: var(--esp-4); flex-wrap: wrap; color: var(--dim); font-size: var(--fs-petit);
           margin-top: var(--esp-3); }
 .resume b { color: var(--text); font-size: var(--fs-base); }
-ol { list-style: none; display: grid; gap: var(--esp-3); }
-li.bien { display: grid; grid-template-columns: var(--photo-l) 1fr; gap: var(--esp-4); align-items: start;
+ol { list-style: none; display: grid; gap: var(--esp-3);
+     grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--colonne-min)), 1fr)); }
+li.bien { display: grid; grid-template-columns: calc(var(--photo-l) * .8) 1fr; gap: var(--esp-4); align-items: start;
           border: 1px solid var(--line2); border-radius: var(--rayon); padding: var(--esp-3);
           background: linear-gradient(180deg, var(--accent-fond), transparent 70%); }
 li.bien.proche { background: none; border-style: dashed; border-color: var(--line2); }
-.visuel { position: relative; width: var(--photo-l); height: var(--photo-h); }
+.visuel { position: relative; width: calc(var(--photo-l) * .8); height: calc(var(--photo-h) * .85); }
 .visuel img, .visuel .picto { width: 100%; height: 100%; object-fit: cover; border-radius: var(--rayon-petit);
                               border: 1px solid var(--line); display: grid; }
 .rang { position: absolute; top: var(--esp-2); left: var(--esp-2); min-width: 32px; height: 32px; padding: 0 6px;
