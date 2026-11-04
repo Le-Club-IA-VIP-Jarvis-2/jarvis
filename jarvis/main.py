@@ -118,11 +118,52 @@ def save_state(state: dict) -> None:
 # Le serveur la repère après chaque action de l'agent et la montre à l'écran,
 # dans un cadre isolé : la page ne peut lancer aucun script ni joindre ce serveur.
 CARTE_CHEMIN = re.compile(r"^[a-z_]+/cartes/[A-Za-z0-9_.-]+\.html$")
+# La carte peut lancer son propre petit script (boutons), mais reste isolée :
+# origine opaque (pas de allow-same-origin), aucune requête réseau (default-src
+# 'none'), aucun formulaire. Le seul canal vers Jarvis est postMessage, filtré
+# par la page (static/index.html) puis par carte_action() ci-dessous.
 CARTE_ENTETES = {
-    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    "Content-Security-Policy": ("sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; "
+                                "script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"),
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "no-store",
 }
+
+# Pont des boutons de carte. Une carte déclare un bouton avec
+# data-jarvis-action="<action>" ; un clic envoie à la page {jarvis: 1,
+# type: "action", action}. Seules les actions de cette table passent, et
+# seulement si la carte affichée les déclare : le serveur envoie alors à
+# l'agent la phrase FIXE de la table, comme si l'utilisateur l'avait dite.
+# Rien de ce que la carte envoie n'est transmis tel quel à l'agent.
+ACTIONS_CARTE = {
+    "envoyer": ("Envoyer", "Oui, envoie le mail."),
+    "modifier": ("Modifier", "Je veux modifier le mail avant l'envoi."),
+    "preparer_mandat": ("Préparer le mandat", "Prépare le mandat pour ce bien."),
+}
+
+# Documents PDF qu'une carte peut ouvrir (lien « Voir le PDF ») : un PDF rangé
+# directement dans le dossier d'une feature, ou dans son sous-dossier documents/.
+DOCUMENT_CHEMIN = re.compile(r"^[a-z_]+/(?:documents/)?[A-Za-z0-9_.-]+\.pdf$")
+
+
+def carte_action(action, chemin, carte_affichee: dict | None) -> str | None:
+    """La phrase à envoyer à l'agent pour un clic sur une carte, ou None si refusé."""
+    if not isinstance(action, str) or action not in ACTIONS_CARTE:
+        return None
+    if not isinstance(chemin, str) or not CARTE_CHEMIN.match(chemin):
+        return None
+    if not carte_affichee or carte_affichee.get("chemin") != chemin:
+        return None  # la carte a changé entre-temps : on ignore le clic
+    fichier = (WORKDIR / chemin).resolve()
+    if WORKDIR not in fichier.parents or not fichier.is_file():
+        return None
+    try:
+        page = fichier.read_text("utf-8", errors="replace")
+    except OSError:
+        return None
+    if f'data-jarvis-action="{action}"' not in page:
+        return None  # la carte ne propose pas ce bouton
+    return f"{ACTIONS_CARTE[action][1]} (bouton « {ACTIONS_CARTE[action][0]} » de la carte {chemin})"
 
 
 def cartes_modifiees(depuis: float) -> list[tuple[float, str]]:
@@ -454,6 +495,14 @@ class VoiceSession:
         elif kind == "reset":              # bouton « Nouvelle conversation »
             await self.shut_up()
             await HUB.reset()
+        elif kind == "carte_action":       # bouton d'une carte (pont postMessage)
+            phrase = carte_action(cmd.get("action"), cmd.get("chemin"), HUB.carte)
+            if phrase is None:
+                log.info("Clic de carte refusé : %r", {k: cmd.get(k) for k in ("action", "chemin")})
+                return
+            await self.send_json({"type": "transcript", "role": "user",
+                                  "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
+            await self.on_user_turn(phrase)
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
@@ -530,6 +579,17 @@ async def carte(chemin: str):
     if not CARTE_CHEMIN.match(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
         raise fastapi.HTTPException(status_code=404)
     return FileResponse(fichier, media_type="text/html", headers=CARTE_ENTETES)
+
+
+@app.get("/documents/{chemin:path}")
+async def document(chemin: str):
+    """Sert un PDF produit par une feature (mandat, sélection), et rien d'autre."""
+    fichier = (WORKDIR / chemin).resolve()
+    if not DOCUMENT_CHEMIN.match(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
+        raise fastapi.HTTPException(status_code=404)
+    return FileResponse(fichier, media_type="application/pdf", headers={
+        "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store", "Content-Disposition": f'inline; filename="{fichier.name}"'})
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

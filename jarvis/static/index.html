@@ -116,7 +116,7 @@
     <div id="status">clique l'orbe pour <b>démarrer</b></div>
     <section id="carteWrap" aria-label="Carte">
       <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
-      <iframe id="carte" sandbox title="Carte affichée par Jarvis"></iframe>
+      <iframe id="carte" sandbox="allow-scripts" title="Carte affichée par Jarvis"></iframe>
     </section>
     <div id="transcript"></div>
     <form id="say" autocomplete="off">
@@ -275,10 +275,13 @@ function showPermission(ev) {
 }
 
 /* ------------------------------------------------------------ carte d'une feature */
-const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat" };
+const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat",
+                       lecture_mandats: "Mandat" };
+let carteCourante = null;
 
 function showCarte(carte) {
   if (!carte) return;
+  carteCourante = carte;
   const feature = carte.chemin.split("/")[0];
   $("carteTitre").textContent = CARTE_TITRES[feature] || feature;
   $("carte").src = carte.url;
@@ -286,9 +289,29 @@ function showCarte(carte) {
 }
 
 function hideCarte() {
+  carteCourante = null;
   $("stage").classList.remove("avec-carte");
   $("carte").removeAttribute("src");
 }
+
+/* Pont des boutons de carte. La carte (sandbox, origine opaque) ne peut que
+   poster un message. On n'accepte que la carte affichée, et deux formes fixes :
+   {jarvis: 1, type: "action", action} avec une action connue, renvoyée au
+   serveur qui la contrôle à nouveau, et {jarvis: 1, type: "document", chemin}
+   pour ouvrir un PDF servi par /documents/. Tout le reste est ignoré. */
+const ACTIONS_CARTE = new Set(["envoyer", "modifier", "preparer_mandat"]);
+const DOCUMENT_CHEMIN = /^[a-z_]+\/(?:documents\/)?[A-Za-z0-9_.-]+\.pdf$/;
+window.addEventListener("message", (e) => {
+  if (e.source !== $("carte").contentWindow || e.origin !== "null" || !carteCourante) return;
+  const d = e.data;
+  if (!d || typeof d !== "object" || d.jarvis !== 1) return;
+  if (d.type === "action" && typeof d.action === "string" && ACTIONS_CARTE.has(d.action)) {
+    send({ type: "carte_action", action: d.action, chemin: carteCourante.chemin });
+    userLine = null;
+  } else if (d.type === "document" && typeof d.chemin === "string" && DOCUMENT_CHEMIN.test(d.chemin)) {
+    window.open(`documents/${d.chemin}`, "_blank", "noopener");
+  }
+});
 
 /* ------------------------------------------------------------ messages du serveur */
 function onServerMessage(msg) {
