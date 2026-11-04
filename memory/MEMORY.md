@@ -26,6 +26,8 @@ Put day-by-day detail in `memory/logs/`, not here.
 
 ## Key facts to remember
 
+- Clients de l'agence : un fait par client dans `memory/clients.md`, tenu par Jarvis
+  (skill agence). Les documents des clients sont rangés dans `data/agence/` (voir son index.md).
 - (Add durable facts here as you go: important people, tools, recurring
   deadlines, naming conventions.)
 

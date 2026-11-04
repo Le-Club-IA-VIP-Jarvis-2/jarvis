@@ -6,3 +6,9 @@ __pycache__/
 .env.*
 !.env.example
 !*.enc.env
+
+# Documents de l'agence et mémoire des clients, tenus par Jarvis : jamais versionnés
+data/agence/*
+!data/agence/README.md
+!data/agence/.gitkeep
+memory/clients.md
