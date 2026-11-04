@@ -1,0 +1,275 @@
+{
+  "version_schema": 1,
+  "type_fiche": "estimation",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-04",
+  "_note": "Estimation fictive pour la démonstration. Personnes, adresse et montants inventés.",
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "monsieur"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Morel"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Julien Pierre"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0600000101"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "julien.morel@example.com"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "12 rue des Tilleuls, 69003 Lyon"
+      }
+    },
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "madame"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Morel"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Sophie Anne"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0600000102"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "sophie.morel@example.com"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "12 rue des Tilleuls"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69003"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 74
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "etages_total": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "exposition": {
+      "etat": "renseigne",
+      "valeur": "Sud-ouest"
+    },
+    "annee_construction": {
+      "etat": "renseigne",
+      "valeur": 1972
+    },
+    "ascenseur": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "parking": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "place en sous-sol"
+      }
+    },
+    "exterieur": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "balcon de 6 m²"
+      }
+    },
+    "cave": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "cave n° 8"
+      }
+    },
+    "grenier": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "etat_general": {
+      "etat": "renseigne",
+      "valeur": "renove"
+    },
+    "etat_copropriete": {
+      "etat": "renseigne",
+      "valeur": "bon"
+    },
+    "chauffage_mode": {
+      "etat": "renseigne",
+      "valeur": "individuel"
+    },
+    "chauffage_energie": {
+      "etat": "renseigne",
+      "valeur": "gaz"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "D"
+    },
+    "charges_annuelles_eur": {
+      "etat": "renseigne",
+      "valeur": 1800
+    },
+    "taxe_fonciere_annuelle_eur": {
+      "etat": "renseigne",
+      "valeur": 1150
+    }
+  },
+  "feature": {
+    "projet": {
+      "etat": "renseigne",
+      "valeur": "Vendre pour acheter plus grand, d'ici l'été"
+    },
+    "mode_rendu": {
+      "etat": "renseigne",
+      "valeur": "rdv"
+    },
+    "date_rendu": {
+      "etat": "renseigne",
+      "valeur": "2026-11-10"
+    },
+    "source_contact": {
+      "etat": "renseigne",
+      "valeur": "Recommandation d'un client"
+    },
+    "qualification": {
+      "etat": "renseigne",
+      "valeur": "A"
+    },
+    "historique": {
+      "etat": "renseigne",
+      "valeur": "Premier contact en octobre, déjà venus à l'agence"
+    },
+    "bureaux": {
+      "etat": "renseigne",
+      "valeur": 0
+    },
+    "travaux_recents": {
+      "etat": "renseigne",
+      "valeur": "Cuisine et salle d'eau refaites en 2023"
+    },
+    "materiaux_finitions": {
+      "etat": "renseigne",
+      "valeur": "B"
+    },
+    "isolation": {
+      "etat": "renseigne",
+      "valeur": "B"
+    },
+    "fenetres_volets": {
+      "etat": "renseigne",
+      "valeur": "Double vitrage PVC, volets roulants électriques"
+    },
+    "quartier": {
+      "etat": "renseigne",
+      "valeur": "residentiel"
+    },
+    "calme": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "clair": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "services_proximite": {
+      "etat": "renseigne",
+      "valeur": [
+        "commerces",
+        "ecoles",
+        "transports"
+      ]
+    },
+    "hauteur_sous_plafond": {
+      "etat": "renseigne",
+      "valeur": 2.6
+    },
+    "surfaces_pieces": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "piece": "Séjour",
+          "m2": 28
+        },
+        {
+          "piece": "Cuisine",
+          "m2": 9
+        },
+        {
+          "piece": "Chambre 1",
+          "m2": 12
+        },
+        {
+          "piece": "Chambre 2",
+          "m2": 11
+        },
+        {
+          "piece": "Salle d'eau",
+          "m2": 5
+        },
+        {
+          "piece": "Entrée et dégagement",
+          "m2": 9
+        }
+      ]
+    },
+    "points_positifs": {
+      "etat": "renseigne",
+      "valeur": "Lumineux, balcon au sud-ouest, cuisine refaite"
+    },
+    "points_negatifs": {
+      "etat": "renseigne",
+      "valeur": "Pas de vue dégagée, DPE D"
+    },
+    "commentaire": {
+      "etat": "renseigne",
+      "valeur": "Copropriété bien tenue, ravalement fait en 2021"
+    },
+    "prix": {
+      "etat": "renseigne",
+      "valeur": 340000
+    }
+  }
+}
