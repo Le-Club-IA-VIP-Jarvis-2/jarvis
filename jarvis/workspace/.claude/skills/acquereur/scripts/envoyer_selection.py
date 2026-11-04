@@ -78,9 +78,13 @@ def main() -> None:
 
     biens, _ = charger_biens(workspace)
     par_ref = {b["_ref"]: b for b in biens}
+    for b in biens:  # un bien du stock devenu mandat garde sa référence d'annonce
+        for alias in b.get("_alias", []):
+            par_ref.setdefault(alias, b)
     inconnus = [r for r in refs if r not in par_ref]
     if inconnus:
         echec(f"Bien introuvable : {', '.join(inconnus)}")
+    refs = list(dict.fromkeys(par_ref[r]["_ref"] for r in refs))  # jamais deux fois le même bien
     crit, souhaites, _ = lire_criteres(fiche)
     retenus = []
     for i, ref in enumerate(refs, 1):
