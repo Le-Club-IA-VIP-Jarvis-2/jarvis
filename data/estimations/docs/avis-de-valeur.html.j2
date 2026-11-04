@@ -1,0 +1,71 @@
+{#- Avis de valeur, version Jinja2 rendue en PDF par xhtml2pdf (moteur du mandat d'Amine).
+    Proposition pour Nicolas et Muriel, tirée de avis-de-valeur.html (qui reste intact) :
+    mêmes rubriques et même couleur marine. xhtml2pdf ignore flex et gap : tableaux seulement.
+    Variables : proprietaires, bien, feature (la fiche telle quelle), agence, faits (liste de
+    (libellé, valeur) déjà mis en forme), prix (texte ou vide), manquants, statut, date.
+    Le prix n'est jamais calculé : c'est la valeur dite par l'agent. -#}
+{%- set p = proprietaires[0] if proprietaires else {} -%}
+{%- macro v(champ, defaut='') -%}{%- if champ is defined and champ.etat == 'renseigne' -%}{{ champ.valeur }}{%- else -%}{{ defaut }}{%- endif -%}{%- endmacro -%}
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Avis de valeur</title>
+<style>
+  /* À reprendre par Daniel : couleurs et tailles du PDF (marine du modèle d'origine) */
+  @page { size: a4 portrait; margin: 1.4cm 1.5cm 1.6cm 1.5cm;
+          @frame pied { -pdf-frame-content: pied; bottom: .6cm; height: .8cm; left: 1.5cm; right: 1.5cm; } }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; line-height: 1.35; color: #1c1c28; }
+  h1 { font-size: 18pt; color: #0f0b30; margin: 0 0 2pt 0; }
+  h2 { font-size: 10pt; color: #ffffff; background-color: #0f0b30; padding: 3pt 6pt; margin: 12pt 0 4pt 0; text-transform: uppercase; }
+  .agence { font-size: 8.5pt; color: #55555f; }
+  table.lignes { width: 100%; }
+  table.lignes td { padding: 2pt 4pt; border-bottom: .5pt solid #c9c9d0; vertical-align: top; }
+  td.etiquette { width: 32%; color: #55555f; }
+  .prix { font-size: 15pt; font-weight: bold; color: #0f0b30; }
+  .manque { color: #b3261e; font-style: italic; }
+  #pied { font-size: 7.5pt; color: #777; text-align: center; }
+</style></head><body>
+<div id="pied">{{ agence.nom_commercial }} · avis de valeur, document de démonstration, données fictives · {{ date }}</div>
+<p class="agence">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · {{ agence.email }}</p>
+<h1>Avis de valeur</h1>
+<p>Statut : {{ statut }} · {{ date }}</p>
+
+<h2>Adresse</h2>
+<table class="lignes">
+<tr><td class="etiquette">Adresse</td><td>{{ v(bien.voie, '') or '' }}{% if not (bien.voie is defined and bien.voie.etat == 'renseigne') %}<span class="manque">à compléter</span>{% endif %}</td></tr>
+<tr><td class="etiquette">CP / Ville</td><td>{{ v(bien.code_postal) }} {{ v(bien.ville) }}</td></tr>
+</table>
+
+<h2>Propriétaire</h2>
+<table class="lignes">
+<tr><td class="etiquette">Nom</td><td>{{ v(p.civilite) }} {{ v(p.prenom) }} {{ v(p.nom) }}</td></tr>
+<tr><td class="etiquette">Téléphone</td><td>{{ v(p.telephone) }}</td></tr>
+<tr><td class="etiquette">E-mail</td><td>{{ v(p.email) }}</td></tr>
+<tr><td class="etiquette">Rendu d'estimation</td><td>{{ v(feature.mode_rendu) }}</td></tr>
+<tr><td class="etiquette">Projet</td><td>{{ v(feature.projet) }}</td></tr>
+</table>
+
+<h2>Le bien</h2>
+<table class="lignes">
+{%- for libelle, valeur in faits %}
+<tr><td class="etiquette">{{ libelle }}</td><td>{{ valeur }}</td></tr>
+{%- endfor %}
+</table>
+
+<h2>Aspect financier</h2>
+<table class="lignes">
+<tr><td class="etiquette">Charges annuelles</td><td>{% if bien.charges_annuelles_eur is defined and bien.charges_annuelles_eur.etat == 'renseigne' %}{{ bien.charges_annuelles_eur.valeur|euros }}{% endif %}</td></tr>
+<tr><td class="etiquette">Taxe foncière</td><td>{% if bien.taxe_fonciere_annuelle_eur is defined and bien.taxe_fonciere_annuelle_eur.etat == 'renseigne' %}{{ bien.taxe_fonciere_annuelle_eur.valeur|euros }}{% endif %}</td></tr>
+<tr><td class="etiquette">Valeur estimée</td><td>{% if prix %}<span class="prix">{{ prix }}</span>{% else %}<span class="manque">valeur à donner par l'agent</span>{% endif %}</td></tr>
+</table>
+
+<h2>Commentaires</h2>
+<table class="lignes">
+<tr><td class="etiquette">Points positifs</td><td>{{ v(feature.points_positifs) }}</td></tr>
+<tr><td class="etiquette">Points négatifs</td><td>{{ v(feature.points_negatifs) }}</td></tr>
+<tr><td class="etiquette">Commentaire</td><td>{{ v(feature.commentaire) }}</td></tr>
+</table>
+
+{%- if manquants %}
+<h2>À récupérer</h2>
+<p class="manque">{{ manquants|join(' · ') }}</p>
+{%- endif %}
+</body></html>

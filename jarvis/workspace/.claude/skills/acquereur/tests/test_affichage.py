@@ -194,5 +194,76 @@ class CarteMandat(unittest.TestCase):
         self.assertIn("Aucun mandat", res["resume_oral"])
 
 
+ESTIMATION = SKILLS / "estimation-carte" / "scripts" / "carte_estimation.py"
+R = lambda v: {"etat": "renseigne", "valeur": v}  # noqa: E731
+
+
+def estimation(**bien) -> dict:
+    return {"version_schema": 1, "type_fiche": "estimation", "statut_saisie": "brouillon", "cree_le": "2026-11-04",
+            "proprietaires": [{"nom": R("Exemple"), "telephone": R("0600000001")}],
+            "bien": {k: R(v) for k, v in bien.items()}, "feature": {"projet": R("Vendre")}}
+
+
+class CarteEstimation(unittest.TestCase):
+    def setUp(self):
+        self.ws = pathlib.Path(tempfile.mkdtemp())
+        (self.ws / "estimations").mkdir()
+
+    def tearDown(self):
+        shutil.rmtree(self.ws)
+
+    def ecrire(self, fiche, nom="2026-11-04-01.json"):
+        chemin = self.ws / "estimations" / nom
+        chemin.write_text(json.dumps(fiche, ensure_ascii=False), "utf-8")
+        return chemin
+
+    def test_carte_sans_prix_n_invente_rien(self):
+        chemin = self.ecrire(estimation(voie="19 rue des Vergers", code_postal="68300", ville="Saint-Louis",
+                                        type_bien="appartement", surface_habitable_m2=68, pieces=3))
+        avant = chemin.read_bytes()
+        code, res = lancer(self.ws, ESTIMATION, "estimations/2026-11-04-01.json")
+        self.assertEqual(code, 0, res)
+        carte = (self.ws / res["carte"]).read_text("utf-8")
+        self.assertIn("Pas encore de valeur", carte)
+        self.assertNotIn("Valeur annoncée", carte)
+        self.assertIn("pas un avis de valeur", carte)              # repère des notaires, Haut-Rhin
+        self.assertIn('data-jarvis-action="preparer_mandat"', carte)
+        self.assertIn('pastille manque">Taxe foncière', carte)      # manquant en orange
+        self.assertIn("Brouillon", carte)
+        self.assertEqual(chemin.read_bytes(), avant)                 # lecture seule
+        self.assertEqual(res["obligatoires"], 22)                    # 17 + 5 pour un appartement
+
+    def test_valeur_et_prix_au_m2(self):
+        f = estimation(ville="Villeurbanne", type_bien="maison", surface_habitable_m2=100)
+        f["feature"]["prix"] = R(320000)
+        self.ecrire(f)
+        _, res = lancer(self.ws, ESTIMATION, "estimations/2026-11-04-01.json")
+        carte = (self.ws / res["carte"]).read_text("utf-8")
+        self.assertIn(euros(320000), carte)
+        self.assertIn(euros(3200) + "/m²", carte)
+        self.assertEqual(res["obligatoires"], 18)                    # 17 + terrain
+
+    def test_fourchette_sans_prix_au_m2(self):
+        f = estimation(ville="Lyon", type_bien="appartement", surface_habitable_m2=70)
+        f["feature"]["prix"] = R({"minimum": 240000, "maximum": 260000})
+        self.ecrire(f)
+        _, res = lancer(self.ws, ESTIMATION, "estimations/2026-11-04-01.json")
+        carte = (self.ws / res["carte"]).read_text("utf-8")
+        self.assertIn(f"{euros(240000)} à {euros(260000)}", carte)
+        self.assertNotIn("/m²<small>", carte)
+
+    @unittest.skipUnless(pdf_disponible(), "bibliothèques du mandat absentes")
+    def test_avis_de_valeur_pdf(self):
+        self.ecrire(estimation(ville="Lyon", type_bien="appartement"))
+        code, res = lancer(self.ws, ESTIMATION, "estimations/2026-11-04-01.json", "--pdf")
+        self.assertEqual(code, 0, res)
+        self.assertTrue((self.ws / res["pdf"]).read_bytes().startswith(b"%PDF"))
+        self.assertIn(f'data-jarvis-document="{res["pdf"]}"', (self.ws / res["carte"]).read_text("utf-8"))
+
+    def test_hors_estimations_refuse(self):
+        (self.ws / "x.json").write_text("{}", "utf-8")
+        self.assertEqual(lancer(self.ws, ESTIMATION, "x.json")[0], 1)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

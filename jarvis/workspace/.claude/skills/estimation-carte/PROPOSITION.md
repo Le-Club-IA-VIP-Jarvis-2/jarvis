@@ -1,0 +1,34 @@
+# Carte d'estimation : proposition pour Nicolas et Muriel
+
+Ce dossier ajoute une carte à l'écran et un avis de valeur en PDF à votre fonction Estimation, sans toucher à votre skill. Le script lit la fiche d'estimation, ne la modifie jamais, et n'invente aucun prix.
+
+## Ce que montre la carte
+
+- l'adresse ou la ville, le type, la surface, les pièces, l'état, l'extérieur et le stationnement ;
+- la valeur ou la fourchette dite par l'agent (`feature.prix`), avec le prix au m² (valeur divisée par la surface) ;
+- un repère public du secteur, calculé par `dvf.py` de la fonction Acquéreurs (ventes DVF, ou repère des notaires en Alsace-Moselle), toujours présenté comme un repère et jamais comme un avis de valeur ;
+- les champs obligatoires encore manquants, en orange, avec une barre de progression ;
+- le statut (brouillon, à compléter, complète) et la date ;
+- un bouton « Préparer le mandat », qui envoie à Jarvis « Prépare le mandat pour ce bien. » par le pont des cartes du socle, et un lien vers l'avis de valeur en PDF.
+
+L'avis de valeur en PDF part de votre modèle `data/estimations/docs/avis-de-valeur.html`, resté intact : sa version Jinja2 est à côté, `avis-de-valeur.html.j2`, rendue par le même moteur que le mandat d'Amine (xhtml2pdf).
+
+## Le branchement : 3 lignes dans votre SKILL.md
+
+1. Dans l'en-tête, ajoutez à `allowed-tools` :
+   `Bash(python .claude/skills/estimation-carte/scripts/carte_estimation.py:*)`
+2. À l'étape 3 du déroulé (« Save the draft »), ajoutez :
+   `Then run python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json so the screen shows the estimation. Never read its JSON aloud.`
+3. À l'étape 7 (« Save the final status »), ajoutez :
+   `Then run the same command with --pdf: the card links to the avis de valeur.`
+
+La règle de droit correspondante est déjà dans `settings.json` (commit du socle à proposer à Brian).
+
+## Pour essayer
+
+```
+cd jarvis/workspace
+python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/2026-11-04-01.json --pdf
+```
+
+Les tests sont dans `../acquereur/tests/test_affichage.py`, classe `CarteEstimation`.
