@@ -132,7 +132,8 @@ li:nth-child(n+6), .biens > :nth-child(n+6) { animation-delay: calc(var(--decala
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 footer { margin-top: var(--esp-6); padding-top: var(--esp-4); border-top: 1px solid var(--filet); color: var(--faint);
          font-size: var(--fs-mini); display: flex; justify-content: space-between; gap: var(--esp-3); flex-wrap: wrap; }
-@media (max-width: 560px) { body { padding: var(--esp-4); } .entete { gap: var(--esp-3); } }
+@media (max-width: 560px) { body { padding: var(--esp-4); } .entete { gap: var(--esp-3); }
+  .statut { white-space: normal; max-width: 100%; } }
 """
 
 # Le seul script autorisé dans une carte : un clic sur un bouton déclaré poste
