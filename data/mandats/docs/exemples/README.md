@@ -5,7 +5,7 @@ Cinq mandats **entièrement fictifs** (noms, téléphones, adresses inventés), 
 | Fichier | Statut | Ce qu'il teste |
 |---|---|---|
 | `mandat-01-morel-couple-copropriete.json` | complète | Cas complet : deux propriétaires mariés, copropriété avec lot principal et cave, issu d'une estimation |
-| `mandat-02-petit-meme-adresse.json` | à compléter | **Même adresse que le 01** (12 rue des Tilleuls) : Jarvis doit demander lequel des deux biens (spec, section 5). Tantièmes et surface Carrez manquants |
+| `mandat-02-petit-meme-adresse.json` | à compléter | **Même adresse que le 01** (12 rue des Tilleuls) : Jarvis doit demander lequel des deux biens (spec, section 5). Surface Carrez manquante (obligatoire), tantièmes non dits (facultatifs) |
 | `mandat-03-garnier-maison-sans-estimation.json` | complète | Maison sans copropriété ni estimation, honoraires à la charge de l'acquéreur, panneau retiré des actions commerciales |
 | `mandat-04-roux-brouillon.json` | brouillon | Saisie à peine commencée, copropriété « je ne sais pas », honoraires donnés en pourcentage (décision 3) |
 | `mandat-05-lambert-incoherences.json` | à compléter | Les quatre alertes de la spec (section 6) : honoraires à 12 % du prix, prix 22 % au-dessus de l'estimation, propriétaire de 16 ans, lot sans numéro |

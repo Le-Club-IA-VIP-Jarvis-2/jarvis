@@ -93,12 +93,12 @@ Repris de l'estimation quand elle existe : `voie`, `code_postal`, `ville`, `type
 | Complément d'adresse | à ajouter au format commun (décision 2) | C : appartement | Bâtiment, étage, porte | Quel bâtiment et quelle porte ? |
 | Type de bien | `bien.type_bien` | O | Liste du format commun | C'est un appartement ou une maison ? |
 | En copropriété | `feature.copropriete` | O | Oui, non | Le bien est-il en copropriété ? |
-| Lots | `feature.lots` | C : copropriété | Liste : numéro, description, tantièmes | Quel est le numéro de lot de l'appartement ? |
+| Lots | `feature.lots` | C : copropriété | Liste : numéro (obligatoire), description et tantièmes (facultatifs) | Quel est le numéro de lot de l'appartement ? |
 | Surface privative (loi Carrez) | `feature.lots[].surface_privative_m2` | C : lot principal en copropriété | m² | Quelle est la surface Carrez ? |
 | Date de l'attestation de surface | `feature.lots[].date_attestation_surface` | P | Date | |
 | État d'occupation | `feature.occupation` | D | « libre » | |
 
-- Les tantièmes et la description d'un lot sont repris du titre de propriété : Jarvis les demande, mais l'agent peut répondre « je ne sais pas », et le lot reste « à compléter ».
+- Les tantièmes et la description d'un lot sont repris du titre de propriété : Jarvis les demande une fois, mais l'agent peut répondre « je ne sais pas ». Ils ne sont **pas obligatoires** (section 4) : le mandat peut être complet sans eux, et ils n'apparaissent alors pas dans le mandat définitif (décision d'Amine, 2026-11-04).
 - La surface Carrez n'est pas `bien.surface_habitable_m2` : les deux peuvent différer. Jarvis ne recopie pas l'une dans l'autre.
 - **Hors v1 :** les références cadastrales (section, numéro, contenance). Voir la décision 5.
 
@@ -195,7 +195,7 @@ Les questions de `data/mandats/README.md`, une par une :
 
 1. **Le cadre légal (loi Hoguet).** Faire confirmer par la direction ou un juriste : les mentions obligatoires, la tenue et la numérotation du registre, et l'absence du cadastre (décision 5). Prérequis du README avant de coder.
 2. **Le complément d'adresse** (bâtiment, étage, porte) : utile aux trois features pour reconnaître un bien. À ajouter au format commun, avec l'accord de l'équipe.
-3. **Les honoraires en pourcentage.** Le calcul est accepté (Brian, 2026-11-03) : il est fait par le script, jamais par le modèle. **Reste ouvert :** le pourcentage s'applique-t-il au prix affiché ou au net vendeur ? Question posée à l'agente par Daniel. En attendant, Jarvis enregistre le pourcentage sans calculer le montant.
+3. **Les honoraires en pourcentage.** Le calcul est accepté (Brian, 2026-11-03) : il est fait par le script, jamais par le modèle. **Tranché (agente, via Daniel, 2026-11-04) :** le pourcentage s'applique au **net vendeur**. Exemple : bien à 300 000 €, 5 % TTC ajoutés, soit 15 000 € d'honoraires et 315 000 € affichés. L'agence a un barème dégressif de 10 % à 3 % du prix : c'est l'agent qui dicte le taux, Jarvis ne le propose jamais. Réglage du script : `base_pourcentage_honoraires` à `net_vendeur` dans `reglages.json` (fichier de Brian).
 4. **La liste des obligatoires** (sections 3 et 4), à valider.
 5. **Le cadastre.** Retiré en v1 parce que l'agent le connaît rarement de tête. Le mandat reste-t-il valable sans ?
 6. **La durée de conservation** de chaque donnée (RGPD). L'état civil et le régime matrimonial sont plus sensibles que les données d'une estimation.

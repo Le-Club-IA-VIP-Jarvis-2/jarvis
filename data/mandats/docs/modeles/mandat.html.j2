@@ -109,14 +109,16 @@
   .partie { margin: .6rem 0; }
   .lot { margin: .5rem 0 .5rem 1rem; }
   .fort { font-weight: bold; }
-  .saut { break-before: page; }
-  .signatures { display: flex; justify-content: space-between; gap: 2rem; margin-top: 1.2rem; }
-  .signatures div { flex: 1; border-top: 1px solid #999; padding-top: .3rem; min-height: 5rem; font-size: 9.5pt; }
+  /* xhtml2pdf ignores flex, gap and break-before (Brian, 2026-11-04): page-break-before and a table instead. */
+  .saut { page-break-before: always; }
+  .signatures { width: 100%; border-collapse: separate; border-spacing: 18pt 0; margin-top: 14pt; table-layout: fixed; }
+  .signatures td { vertical-align: top; border-top: 1px solid #999; padding-top: 4pt; height: 60pt; font-size: 9.5pt; }
   /* Draft only: banner, green for filled fields, orange for missing ones. */
   .bandeau { position: sticky; top: 0; background: #b45309; color: #fff; text-align: center; font: bold 13pt system-ui, sans-serif; letter-spacing: .3em; padding: .5rem; margin: -1.5rem -1.5rem 1rem; }
   .ecran { font: 10pt system-ui, sans-serif; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: .4rem; padding: .6rem .8rem; margin-bottom: 1rem; }
   .brouillon .rempli { background: #dcfce7; border-radius: .2rem; padding: 0 .15rem; }
   .alertes { margin: .4rem 0 0; padding-left: 1.2rem; color: #9a3412; font-weight: bold; }
+  .facultatif { background: #e2e8f0; color: #475569; border-radius: .2rem; padding: 0 .2rem; font: italic 9.5pt system-ui, sans-serif; }
   .manque { background: #fed7aa; color: #7c2d12; border-radius: .2rem; padding: 0 .2rem; font: italic 9.5pt system-ui, sans-serif; }
   @media print { .bandeau, .ecran { display: none; } body { max-width: none; padding: 0; } }
 </style>
@@ -176,7 +178,7 @@
 <p>L'exercice de votre droit de rétractation mettra fin à nos obligations réciproques d'exécuter le contrat.</p>
 <p>Notre Agence ne commencera à exécuter sa mission qu'à l'issue de votre délai de rétractation. Cependant, vous pourrez, si vous le souhaitez, lui demander d'anticiper son intervention sans attendre la fin de ce délai. Dans ce cas, nous vous demanderons d'en faire la demande expresse, soit lors de la signature de votre MANDAT, soit ultérieurement. Vous conserverez néanmoins votre droit de vous rétracter, dans les délais et formes décrits ci-dessus, tant que l'Agence n'aura pas pleinement exécuté sa mission.</p>
 
-<section class="saut">
+<div class="saut">
 <h1>Formulaire de rétractation</h1>
 <p>Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat.</p>
 <p>À l'attention de : {{ agence.nom_commercial }}, {{ agence.adresse_siege }}. Tél. : {{ agence.telephone }}. {{ agence.email }}</p>
@@ -187,9 +189,9 @@
 <p>Signature du (des) consommateur(s) (uniquement en cas de notification du présent formulaire sur papier) :</p>
 <p>Date :</p>
 <p>(*) Rayez la mention inutile.</p>
-</section>
+</div>
 
-<section class="saut">
+<div class="saut">
 <h1>Mandat de vente sans exclusivité</h1>
 <p class="numero">N° {% if f.numero_mandat is defined and f.numero_mandat.etat == 'renseigne' %}{{ f.numero_mandat.valeur }}{% else %}<span class="manque">attribué à la validation</span>{% endif %}</p>
 
@@ -247,8 +249,11 @@ demeurant {{ v(p.adresse_personnelle, 'adresse personnelle') }}{{ ',' if not loo
 <p>Dans un ensemble immobilier soumis au régime de la copropriété tel que défini par la loi du 10 juillet 1965 :</p>
 {%- for lot in lots %}
 <p class="lot">LOT NUMÉRO {% if lot.numero %}<span class="rempli">{{ lot.numero|int|lettres|upper }} ( {{ lot.numero }} )</span>{% else %}<span class="manque">numéro du lot</span>{% endif %}<br>
-Description : {{ w(lot.description, 'description du lot') }}.<br>
-Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générales.</p>
+{#- Description and tantièmes are optional (§4): printed when known, a grey reminder on the draft only, never class="manque" (valider refuses it). -#}
+{%- if lot.description %}Description : {{ w(lot.description, 'description du lot') }}.{% elif brouillon %}<span class="facultatif">description du lot (facultatif)</span>{% endif %}
+{%- if lot.tantiemes %}{% if lot.description or brouillon %}<br>{% endif %}
+Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générales.{% elif brouillon %}<br>
+<span class="facultatif">tantièmes (facultatif)</span>{% endif %}</p>
 {%- else %}
 <p class="lot"><span class="manque">lots de copropriété</span></p>
 {%- endfor %}
@@ -402,15 +407,16 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 <p>En sa qualité de consommateur, le MANDANT reconnaît avoir reçu du MANDATAIRE, avant la signature du présent mandat, toutes les informations utiles au titre de l'obligation d'information précontractuelle.</p>
 <p>En cas de différend, le MANDANT est enfin informé qu'il devra adresser une réclamation écrite au MANDATAIRE. Si la réponse à sa réclamation ne le satisfait pas ou en l'absence de réponse dans un délai de 30 jours, le MANDANT pourra saisir le médiateur de la consommation compétent inscrit sur la liste des médiateurs agréés par la Commission d'évaluation et de contrôle de la médiation. Nom du médiateur : {{ agence.mediateur_nom }}. Adresse postale du médiateur : {{ agence.mediateur_adresse }}. Site internet du médiateur : {{ agence.mediateur_site_web }}.</p>
 
-<p>Fait à {{ v(f.lieu_signature, 'lieu de signature') }}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
+{#- Default place of signature: the agency's city (agence.ville), unless the agent dictated another one. -#}
+<p>Fait à {% if (f.lieu_signature is not defined or f.lieu_signature.etat != 'renseigne') and agence.ville %}<span class="rempli">{{ agence.ville }}</span>{% else %}{{ v(f.lieu_signature, 'lieu de signature') }}{% endif %}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
 
 <h2>Date et signatures</h2>
-<div class="signatures">
+<table class="signatures"><tr>
 {%- for p in proprietaires %}
-  <div>Le MANDANT<br>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}</div>
+  <td>Le MANDANT<br>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}</td>
 {%- endfor %}
-  <div>Le MANDATAIRE<br>{{ agence.representant_nom }}, {{ agence.representant_qualite }}</div>
+  <td>Le MANDATAIRE<br>{{ agence.representant_nom }}, {{ agence.representant_qualite }}</td>
+</tr></table>
 </div>
-</section>
 </body>
 </html>
