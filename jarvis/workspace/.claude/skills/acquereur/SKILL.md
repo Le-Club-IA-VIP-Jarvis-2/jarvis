@@ -45,6 +45,8 @@ The agent hears silence while you work.
 2. **Write** `acquereurs/nouveau.json` with everything you understood (format below). Do not look for a free number: the script names the file.
 3. **Run** `python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json`.
 4. The JSON answer gives the final record path in `fiche`: use that path from now on in this conversation.
+   - **Same client, one record.** Before creating a record, the script looks for an existing one, by phone, then email, then last and first name (case and accents ignored). If it finds one, it updates that record (new criteria replace the old ones key by key, the sending history is kept) and `fiche_reprise` is true: `resume_oral` then starts with « Je retrouve la fiche de monsieur Dupont. », say it as given. Never create a second record for the same person yourself.
+   - If `ambigu` is true, nothing was saved: say `resume_oral` (it is the question, « J'ai plusieurs fiches possibles... Laquelle est la bonne ? ») and wait. Then run `python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json --reprendre <fiche>` with the `fiche` of the candidate the agent chose, or `--nouvelle` if it is someone else.
 5. **Speak** `resume_oral` exactly as given, without quotes and without commenting on it, then ask one question:
    - if `resume_oral` already ends with « Plutôt côté Lyon ou côté Haut-Rhin ? », ask nothing else and wait for the answer, then add the sector (see Parsing rules) and run the matching again;
    - if something was found: « Je lui envoie la sélection ? », preceded by « Comment s'appelle-t-il ? » if `contact.nom` is missing;
@@ -96,7 +98,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### An existing buyer
 
-« Quels biens pour madame Exemple ? » : run `grep -il exemple acquereurs/*.json`, read the record found (ask if several match), then run `rapprocher.py` on it.
+« Quels biens pour madame Exemple ? » : run `python .claude/skills/acquereur/scripts/rapprocher.py --client "Exemple"` (a name, a phone number or an email). It finds the record, runs the matching and its `resume_oral` starts with « Je retrouve la fiche de madame Exemple. ». If `ambigu` is true, say the question and run again with the record path chosen. If `aucune_fiche` is true, say `resume_oral` and treat it as a new search.
 
 ## Parsing rules
 
@@ -163,7 +165,7 @@ The budget is what the agent says. Never suggest a price, never give your own op
 
 ## Storage
 
-The record lives in `acquereurs/` in the working directory. The script gives it its final name `AAAA-MM-JJ-NN.json`, with no personal data in the file name. It follows `data/schema/commun.schema.json`, with `type_fiche` set to `acquereur`. Never write `feature.selection`, `feature.envois` or the card in `acquereurs/cartes/` yourself: the scripts do.
+The record lives in `acquereurs/` in the working directory. The script gives it its final name `AAAA-MM-JJ-NN.json`, with no personal data in the file name. It follows `data/schema/commun.schema.json`, with `type_fiche` set to `acquereur`. Never write `feature.selection`, `feature.envois`, `feature.historique_criteres` or the card in `acquereurs/cartes/` yourself: the scripts do.
 
 ```json
 {

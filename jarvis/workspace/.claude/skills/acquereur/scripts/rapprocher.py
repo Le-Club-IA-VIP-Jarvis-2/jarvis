@@ -3,6 +3,13 @@
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json
+    python .claude/skills/acquereur/scripts/rapprocher.py --client "Dupont"
+
+- Un même client garde une seule fiche : avant d'en créer une, le script cherche
+  une fiche existante par téléphone, puis par mail, puis par nom et prénom. Il la
+  reprend et met à jour ses critères (historique des envois gardé), ou, en cas de
+  doute, répond « ambigu » avec la question à poser. Ensuite : --reprendre <fiche>
+  pour la fiche choisie, --nouvelle si c'est quelqu'un d'autre.
 
 - Une fiche nommée « nouveau.json » reçoit son nom définitif, AAAA-MM-JJ-NN.json :
   Jarvis n'a pas à chercher le prochain numéro libre.
@@ -25,6 +32,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import dvf  # noqa: E402
+import clients  # noqa: E402
 from carte import carte_html, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
@@ -87,13 +95,30 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
 def main() -> None:
     sortie_utf8()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("fiche", help="fiche acquéreur, par exemple acquereurs/nouveau.json")
+    parser.add_argument("fiche", nargs="?", help="fiche acquéreur, par exemple acquereurs/nouveau.json")
+    parser.add_argument("--client", help="retrouver la fiche d'un client par son nom, son numéro ou son mail")
+    parser.add_argument("--reprendre", help="la fiche existante à mettre à jour avec acquereurs/nouveau.json")
+    parser.add_argument("--nouvelle", action="store_true", help="créer une nouvelle fiche, même si un homonyme existe")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     parser.add_argument("--sans-import", action="store_true", help="ne pas réimporter le flux")
     args = parser.parse_args()
 
     workspace = pathlib.Path(args.workspace).resolve()
     dossier = workspace / "acquereurs"
+    reprise = None  # « monsieur Dupont » quand une fiche existante est reprise
+    if args.client:
+        trouvees = clients.chercher_texte(args.client, clients.fiches_existantes(dossier))
+        if not trouvees:
+            repondre({"success": True, "aucune_fiche": True,
+                      "resume_oral": f"Je ne trouve pas de fiche pour {args.client}. C'est un nouvel acquéreur ?"})
+        if len(trouvees) > 1:
+            repondre({"success": True, "ambigu": True,
+                      "candidats": [clients.decrire(c, f) for c, f in trouvees],
+                      "resume_oral": clients.question(trouvees)})
+        args.fiche = f"acquereurs/{trouvees[0][0].name}"
+        reprise = clients.appellation(trouvees[0][1])
+    if not args.fiche:
+        echec("Donne la fiche acquéreur, ou --client.")
     chemin = (workspace / args.fiche).resolve() if not pathlib.Path(args.fiche).is_absolute() \
         else pathlib.Path(args.fiche).resolve()
     if chemin.parent != dossier:
@@ -109,10 +134,33 @@ def main() -> None:
     if not isinstance(fiche.get("criteres"), dict) and not (fiche.get("feature") or {}).get("criteres_complementaires"):
         echec("La fiche n'a aucun critère de recherche.")
 
-    # Nom définitif pour une nouvelle fiche, sans donnée personnelle dans le nom.
+    # Un même client, une seule fiche : on cherche avant de créer.
     if not NOM_DEFINITIF.match(chemin.stem):
-        ancien, chemin = chemin, nom_libre(dossier)
-        ancien.rename(chemin)
+        existantes = clients.fiches_existantes(dossier)
+        if args.reprendre:
+            cible = (workspace / args.reprendre).resolve()
+            choix = [(c, f) for c, f in existantes if c == cible]
+            if not choix:
+                echec(f"Fiche à reprendre introuvable : {args.reprendre}")
+            statut = "trouvee"
+        elif args.nouvelle:
+            statut, choix = "aucune", []
+        else:
+            statut, choix = clients.chercher(fiche, existantes)
+        if statut == "ambigu":
+            # Rien n'est écrit : Jarvis pose la question, puis relance avec --reprendre ou --nouvelle.
+            repondre({"success": True, "ambigu": True, "fiche": chemin.relative_to(workspace).as_posix(),
+                      "candidats": [clients.decrire(c, f) for c, f in choix],
+                      "resume_oral": clients.question(choix)})
+        if statut == "trouvee":
+            ancien, chemin = chemin, choix[0][0]
+            fiche = clients.fusionner(lire_json(chemin), fiche)
+            ancien.unlink()
+            reprise = clients.appellation(fiche)
+        else:
+            # Nom définitif pour une nouvelle fiche, sans donnée personnelle dans le nom.
+            ancien, chemin = chemin, nom_libre(dossier)
+            ancien.rename(chemin)
 
     fiche.setdefault("version_schema", 1)
     fiche.setdefault("statut_saisie", "brouillon")
@@ -152,7 +200,8 @@ def main() -> None:
         "fiche": chemin.relative_to(workspace).as_posix(),
         "carte": carte.relative_to(workspace).as_posix(),
         "secteurs_trouves": sorted({r["secteur_agence"] for r in res["correspondants"]}),
-        "resume_oral": resume_oral(res),
+        "resume_oral": (f"Je retrouve la fiche de {reprise}. " if reprise else "") + resume_oral(res),
+        "fiche_reprise": bool(reprise),
         "correspondants": [compact(r) for r in res["correspondants"]],
         "proches": [compact(r) for r in res["proches"]],
         "nb_biens_parcourus": res["nb_biens_parcourus"],

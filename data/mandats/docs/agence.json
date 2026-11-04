@@ -5,6 +5,7 @@
   "forme_juridique": "SAS",
   "capital_eur": 10000,
   "adresse_siege": "25 rue Imaginaire, 69003 Lyon",
+  "ville": "Lyon",
   "ville_rcs": "Lyon",
   "numero_rcs": "000 000 001",
   "carte_professionnelle_numero": "CPI 6900 2026 000 000 001",

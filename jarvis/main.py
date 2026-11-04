@@ -22,6 +22,7 @@ import re
 import sys
 import time
 import unicodedata
+import urllib.parse
 
 from dotenv import load_dotenv
 
@@ -31,6 +32,13 @@ for stream in (sys.stdout, sys.stderr):
 
 ROOT = pathlib.Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
+
+# Les skills lancent `python` : ce doit être le Python de Jarvis (son venv), même
+# quand Jarvis est lancé sans start.sh (pm2, service, raccourci). Sans ça, `python`
+# n'existe pas sur beaucoup de Linux et toutes les recherches sont refusées.
+_BIN = os.path.dirname(sys.executable)
+if os.environ.get("PATH", "").split(os.pathsep)[0] != _BIN:
+    os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
 
 import fastapi  # noqa: E402
 import gradium  # noqa: E402
@@ -61,6 +69,8 @@ KEYWORDS = [w for w in os.environ.get("JARVIS_KEYWORDS", "Jarvis").split(",") if
 FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
 FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))
 FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne pas lasser
+# Gradium ferme une session d'écoute à 300 s : on la relaie avant (voir voice.Listener).
+STT_ROTATE_S = float(os.environ.get("JARVIS_STT_ROTATE_S", "270"))
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
@@ -337,7 +347,8 @@ class VoiceSession:
         self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
                                                    api_key=GRADIUM_API_KEY)
         self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
-                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS)
+                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
+                                 rotate_after=STT_ROTATE_S)
         self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
         self.muted = False        # True : on ne lit plus la suite du tour en cours
@@ -400,6 +411,9 @@ class VoiceSession:
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
+            # Clôt le tour ouvert (phrases d'attente, écran) et le dit à l'oral.
+            HUB.agent.emit(AgentEvent("turn_done", text=f"Agent : {exc}",
+                                      data={"is_error": True, "injoignable": True}))
 
     # -- phrases d'attente
     def _stop_fillers(self) -> None:
@@ -458,7 +472,16 @@ class VoiceSession:
             self.speaker.say("J'ai besoin de ton autorisation, regarde l'écran. ")
             self.speaker.end()
         elif ev.kind == "turn_done" and ev.data.get("is_error") and not self.muted:
-            if not self.spoke_this_turn and ev.text != "Tâche interrompue.":
+            if ev.data.get("injoignable"):
+                self.speaker.say("Désolé, je n'arrive pas à joindre mon assistant. "
+                                 "Réessaie dans un instant. ")
+                self.speaker.end()
+            elif ev.data.get("crash"):
+                # Claude Code a planté : il est relancé tout seul, la demande est perdue.
+                self.speaker.say("Désolé, j'ai eu un souci technique et je redémarre. "
+                                 "Peux-tu répéter ta demande ? ")
+                self.speaker.end()
+            elif not self.spoke_this_turn and ev.text != "Tâche interrompue.":
                 self.speaker.say("Désolé, ça n'a pas marché. Le détail est à l'écran. ")
                 self.speaker.end()
 
@@ -524,7 +547,23 @@ app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
 def allowed_origin(origin: str | None) -> bool:
     # Le serveur peut lancer des actions sur ta machine : seule la page
     # servie par Jarvis lui-même a le droit de s'y connecter.
-    return origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+    if origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}:
+        return True
+    # Démo en ligne seulement (tunnel HTTPS, proxy) : JARVIS_ALLOWED_ORIGIN_SUFFIX.
+    # « .exemple.fr » accepte les sous-domaines, « demo.exemple.fr » ce seul nom.
+    # Vide par défaut : rien d'autre que la machine locale.
+    if not origin or not origin.startswith("https://"):
+        return False
+    host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+    for entry in os.environ.get("JARVIS_ALLOWED_ORIGIN_SUFFIX", "").split(","):
+        entry = entry.strip().lower().removeprefix("https:").lstrip("/")
+        if not entry or entry == ".":
+            continue
+        if entry.startswith(".") and host.endswith(entry) and len(host) > len(entry):
+            return True
+        if host == entry:
+            return True
+    return False
 
 
 @app.websocket("/ws")
@@ -538,9 +577,15 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         await ws.send_json({"type": "error", "message": "GRADIUM_API_KEY manquante dans .env"})
         await ws.close()
         return
-    if HUB.session:  # une seule page à la fois : l'ancienne est déconnectée
+    # Une seule page à la fois. Une nouvelle page ne coupe jamais en silence celle
+    # qui est active : elle est refusée (4001) et propose « Reprendre ici ». Ce n'est
+    # qu'après ce clic (takeover) que l'ancienne est fermée (4000), avec le même bouton.
+    if HUB.session:
+        if not start.get("takeover"):
+            await ws.close(code=4001, reason="Jarvis est déjà ouvert sur un autre écran")
+            return
         with contextlib.suppress(Exception):
-            await HUB.session.ws.close(code=4000, reason="Ouvert dans un autre onglet")
+            await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE))
     HUB.session = session
     await session.send_json({"type": "hello", "activity": HUB.activity,
