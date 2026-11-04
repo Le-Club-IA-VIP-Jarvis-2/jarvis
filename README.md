@@ -35,6 +35,7 @@ Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
 | Feature **Estimations** | `data/estimations/` | Dossier créé, à spécifier |
 | Feature **Mandats** | `data/mandats/` | Dossier créé, à spécifier |
 | Feature **Acquéreurs** | `data/acquereurs/` | Dossier créé, à spécifier |
+| Skill **acquereur** : nouvel acquéreur | `jarvis/workspace/.claude/skills/acquereur/` | Branche `feature/acquereurs`, voir [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md) |
 | Socle AI OS : réglages (langue, fuseau, modèles) | `config/preferences.yaml` | Prêt |
 | Socle AI OS : profil du business et ton de voix | `context/` | À remplir |
 | Socle AI OS : mémoire (faits importants, journaux) | `memory/` | Prêt |
@@ -100,6 +101,10 @@ Chaque feature a son dossier dans `data/`, avec un `README.md` qui explique **qu
 Elles sont liées : une **estimation** peut déboucher sur un **mandat**, et les mandats sont rapprochés des **acquéreurs** dont les critères correspondent.
 
 **Une branche par développeur** : chacun crée sa branche `<prenom>/<feature>` depuis la branche de sa feature, et n'y fait ni merge ni pull request. Les règles complètes sont dans [CONTRIBUTING.md](CONTRIBUTING.md), qui fait référence.
+
+### Nouvel acquéreur
+
+« Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros » : Jarvis crée la fiche, cherche dans le stock de l'agence (flux Poliris) et dans les mandats de l'équipe, affiche une carte avec le prix du secteur (DVF à Lyon, repères des notaires dans le Haut-Rhin), puis envoie la sélection après le « oui » de l'agent. Documentation complète : [data/acquereurs/docs/nouvel-acquereur.md](data/acquereurs/docs/nouvel-acquereur.md).
 
 ---
 
