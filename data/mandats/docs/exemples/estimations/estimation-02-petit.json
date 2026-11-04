@@ -1,0 +1,30 @@
+{
+  "version_schema": 1,
+  "type_fiche": "estimation",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-25",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Petit" },
+      "prenom": { "etat": "renseigne", "valeur": "Camille" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000201" },
+      "email": { "etat": "renseigne", "valeur": "camille.petit@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "4 quai Fictif, 69002 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "12 rue des Tilleuls" },
+    "code_postal": { "etat": "renseigne", "valeur": "69003" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 41 },
+    "pieces": { "etat": "renseigne", "valeur": 2 },
+    "etage": { "etat": "renseigne", "valeur": 4 }
+  },
+  "feature": {
+    "projet": { "etat": "renseigne", "valeur": "Vendre dans les six mois" },
+    "mode_rendu": { "etat": "renseigne", "valeur": "mail" },
+    "prix": { "etat": "renseigne", "valeur": 185000 }
+  }
+}
