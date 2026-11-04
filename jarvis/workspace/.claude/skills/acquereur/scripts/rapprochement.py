@@ -134,9 +134,11 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
 def origine(fiche: dict) -> str:
     """« Stock agence », « Nouveau mandat », ou « Mandat du jour » s'il a été validé aujourd'hui.
 
-    La date de validation est lue dans `feature.valide_le` (AAAA-MM-JJ), si le script
-    `valider` du skill mandat l'écrit (proposition en attente). Jamais `cree_le`, qui
-    est la date du premier brouillon.
+    La date de validation est lue dans `feature.valide_le` (AAAA-MM-JJ), que le script
+    `valider` du skill mandat écrit dans la fiche au moment de la validation (confirmé
+    par Brian le 2026-11-04). Une fiche validée ne peut plus être modifiée : `valider`
+    refuse si son contenu a changé. On ne fait que lire la fiche, jamais le registre.
+    Jamais `cree_le`, qui est la date du premier brouillon.
     """
     if fiche.get("_source") == "stock":
         return "Stock agence"

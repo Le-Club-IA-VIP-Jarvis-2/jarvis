@@ -1,7 +1,7 @@
 ---
 name: acquereur
 description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
-allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python3 .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python3 .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python3 .claude/skills/acquereur/scripts/importer_flux.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)
 ---
 
 # Nouvel acquéreur
@@ -43,7 +43,7 @@ The agent hears silence while you work.
 
 1. Say the short sentence above.
 2. **Write** `acquereurs/nouveau.json` with everything you understood (format below). Do not look for a free number: the script names the file.
-3. **Run** `python3 .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json`.
+3. **Run** `python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json`.
 4. The JSON answer gives the final record path in `fiche`: use that path from now on in this conversation.
 5. **Speak** `resume_oral` exactly as given, without quotes and without commenting on it, then ask one question:
    - if `resume_oral` already ends with « Plutôt côté Lyon ou côté Haut-Rhin ? », ask nothing else and wait for the answer, then add the sector (see Parsing rules) and run the matching again;
@@ -59,7 +59,7 @@ The agent hears silence while you work.
 Send only when the agent answers yes to your question « Je lui envoie la sélection ? » in the turn just before (« oui », « vas-y », « envoie-la »). A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
 
 1. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. »), save it in `contact.email`, then send without asking again. Never comment on the address domain: in the demo nothing really leaves.
-2. Run `python3 .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`.
+2. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`.
    - « sans le deuxième » : add `--retirer 2` (numbers are the ranks shown on the card).
    - « ajoute la piste de Caluire » or an exact list : `--biens <ref>,<ref>`, using the `ref` values from the matching answer, near matches included.
 3. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
@@ -74,7 +74,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### Updating the stock
 
-« Mets à jour le stock », « actualise les annonces » : say « Je mets à jour le stock. », run `python3 .claude/skills/acquereur/scripts/importer_flux.py`, then speak its `resume_oral`.
+« Mets à jour le stock », « actualise les annonces » : say « Je mets à jour le stock. », run `python .claude/skills/acquereur/scripts/importer_flux.py`, then speak its `resume_oral`.
 
 ### An existing buyer
 
@@ -174,5 +174,5 @@ Values of `statut_saisie`: `brouillon` while required fields are still being dis
 ## When something goes wrong
 
 - The scripts always answer in JSON. If `success` is false, fix the record as `erreur` says and run once more. If it fails again, say « Je n'arrive pas à lancer la recherche, le détail est à l'écran. »
-- Use `python3`. If the command fails because `python3` does not exist (Windows), use `python` with the same arguments, and keep using it.
+- Always use `python`, never `python3`: Jarvis runs in its venv (started by `start.sh` or `start.bat`), where `python` exists on every system. Only `python` commands are allowed.
 - A warning in `avertissements` about an ignored criterion means you put it in the wrong place: move it to `mots_cles` and run again.

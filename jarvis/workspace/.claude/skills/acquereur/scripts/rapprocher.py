@@ -2,7 +2,7 @@
 """Cherche les biens qui correspondent à une fiche acquéreur et dessine sa carte.
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
-    python3 .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json
+    python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json
 
 - Une fiche nommée « nouveau.json » reçoit son nom définitif, AAAA-MM-JJ-NN.json :
   Jarvis n'a pas à chercher le prochain numéro libre.

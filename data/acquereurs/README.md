@@ -16,7 +16,8 @@ Feature du CRM de l'agence : suivre les personnes qui cherchent à acheter (crit
 Les tests n'ont besoin d'aucune clé ni de réseau :
 
 ```bash
-python3 jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
+# venv de Jarvis activé
+python jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
 ```
 
 À la voix ou au clavier, dans Jarvis : « Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros », « Côté Lyon », « C'est cher pour le quartier ? », puis « Oui, envoie-la ». La carte s'ouvre à l'écran, et le mail est dans `jarvis/workspace/acquereurs/envois/`.

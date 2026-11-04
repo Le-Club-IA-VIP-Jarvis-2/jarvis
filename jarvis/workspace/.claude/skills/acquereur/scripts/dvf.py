@@ -24,8 +24,8 @@ le disque, et un groupe de moins de 10 ventes n'est jamais publié.
 Fluidité : la recherche de biens lit seulement le cache (quelques millisecondes).
 
 Usage :
-    python3 dvf.py --national --biens '[["69300", "Caluire-et-Cuire"]]'   # 4 fichiers nationaux
-    python3 dvf.py --biens '[["69300", "Caluire-et-Cuire"]]'              # fichiers par commune
+    python dvf.py --national --biens '[["69300", "Caluire-et-Cuire"]]'   # 4 fichiers nationaux
+    python dvf.py --biens '[["69300", "Caluire-et-Cuire"]]'              # fichiers par commune
 """
 
 from __future__ import annotations

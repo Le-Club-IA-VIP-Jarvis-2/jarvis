@@ -25,7 +25,9 @@ Le skill mandat enregistre la fiche à chaque tour de parole, donc un brouillon 
 
 Tout autre mandat est ignoré sans bruit. Avec `DEBUG=true` dans `jarvis/.env`, une ligne « mandat ignoré : … » est écrite sur la sortie d'erreur. Les 5 mandats fictifs d'Amine (`data/mandats/docs/exemples/`) n'ont pas encore de numéro : aucun n'est proposé, et c'est voulu.
 
-**Libellé :** « Nouveau mandat ». « Mandat du jour » s'affiche seulement si la fiche porte `feature.valide_le` (date de validation, AAAA-MM-JJ) égale à aujourd'hui. Ce champ est une **proposition faite à Brian** pour `valider`. Sans lui, le libellé reste « Nouveau mandat » : `cree_le` est la date du premier brouillon, il n'est jamais utilisé. Le registre des mandats n'a pas encore de format décrit, il n'est donc pas lu.
+**Libellé :** « Nouveau mandat ». « Mandat du jour » s'affiche seulement si la fiche porte `feature.valide_le` (date de validation, AAAA-MM-JJ) égale à aujourd'hui. `valider` écrit ce champ dans la fiche, avec `feature.numero_mandat`, `feature.statut_mandat` (« valide ») et `statut_saisie` (« complete ») : c'est en place depuis le 2026-11-04 (confirmé par Brian, vérifié par Amine). `cree_le`, date du premier brouillon, n'est jamais utilisé. Le rapprochement lit la fiche et jamais le registre, qui sert à la numérotation légale et dont le format peut encore bouger.
+
+**Lecture seule :** une fiche validée ne peut plus être modifiée (`valider` refuse si son contenu a changé). Le skill acquéreur ne fait que lire les fiches de mandat, il n'écrit jamais dans `mandats/` ni dans `biens/`.
 
 ## Les fichiers
 
@@ -115,8 +117,8 @@ En cas d'échec (clé refusée, réseau), le mail reste en fichier et Jarvis le 
 ## Tester
 
 ```bash
-# 42 tests, sans clé ni réseau
-python3 jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
+# 42 tests, sans clé ni réseau, venv de Jarvis activé
+python jarvis/workspace/.claude/skills/acquereur/tests/test_rapprochement.py
 
 # Le validateur Poliris d'origine, hors ligne (Node 22 ou Docker)
 git clone --depth 1 https://github.com/fabricevilhon/validateur-poliris /tmp/vp
@@ -134,4 +136,4 @@ Dans Jarvis, après avoir approuvé le dossier une fois (`claude` lancé dans le
 
 ## Dépendances
 
-Aucune à l'exécution : bibliothèque standard de Python seulement. Pillow sert uniquement à l'outil de génération du flux de démonstration (illustrations), déjà passé. Le validateur Poliris demande Node 22, seulement pour le contrôle du flux.
+Aucune à l'exécution : bibliothèque standard de Python seulement. Le skill n'a donc pas de `requirements.txt` à ajouter au démarrage, contrairement au skill mandat. Les commandes sont toujours en `python`, jamais `python3` (règle de Brian) : Jarvis tourne dans son venv, lancé par `start.sh` ou `start.bat`, où `python` existe partout. Pillow sert uniquement à l'outil de génération du flux de démonstration (illustrations), déjà passé. Le validateur Poliris demande Node 22, seulement pour le contrôle du flux.

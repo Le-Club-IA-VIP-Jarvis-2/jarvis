@@ -4,11 +4,8 @@
       "Skill(estimation)",
       "Skill(mandat)",
       "Skill(acquereur)",
-      "Bash(python3 .claude/skills/acquereur/scripts/rapprocher.py:*)",
       "Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*)",
-      "Bash(python3 .claude/skills/acquereur/scripts/envoyer_selection.py:*)",
       "Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*)",
-      "Bash(python3 .claude/skills/acquereur/scripts/importer_flux.py:*)",
       "Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)"
     ],
     "deny": [

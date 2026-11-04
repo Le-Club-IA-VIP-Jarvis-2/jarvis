@@ -2,9 +2,9 @@
 """Importe le stock de l'agence depuis son flux d'annonces Poliris.
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
-    python3 .claude/skills/acquereur/scripts/importer_flux.py
-    python3 .claude/skills/acquereur/scripts/importer_flux.py --source export.zip
-    python3 .claude/skills/acquereur/scripts/importer_flux.py --source https://.../Annonces.csv
+    python .claude/skills/acquereur/scripts/importer_flux.py
+    python .claude/skills/acquereur/scripts/importer_flux.py --source export.zip
+    python .claude/skills/acquereur/scripts/importer_flux.py --source https://.../Annonces.csv
 
 La source par défaut est la variable JARVIS_FLUX_ANNONCES, sinon le paquet de
 démonstration (data/acquereurs/docs/exemples/flux/). Brancher un vrai

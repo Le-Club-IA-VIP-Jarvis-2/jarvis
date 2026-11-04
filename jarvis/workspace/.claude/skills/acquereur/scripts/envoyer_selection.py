@@ -2,7 +2,7 @@
 """Envoie (ou prépare) le mail de sélection pour l'acquéreur, après l'accord de l'agent.
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
-    python3 .claude/skills/acquereur/scripts/envoyer_selection.py acquereurs/2026-11-03-01.json --confirme
+    python .claude/skills/acquereur/scripts/envoyer_selection.py acquereurs/2026-11-03-01.json --confirme
     ... --retirer 2            # sans le bien n° 2 de la carte
     ... --biens bien-04,bien-01  # exactement ces biens, pistes proches comprises
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests du skill acquereur, sans clé ni réseau : python3 tests/test_rapprochement.py
+"""Tests du skill acquereur, sans clé ni réseau : python tests/test_rapprochement.py
 
 - Paquet Poliris : lecture (dossier, archive, encodages, 329 ou 334 colonnes), règles
   de structure du validateur, conversion au format commun, import « annule et remplace ».
@@ -745,15 +745,15 @@ class GardeFou(unittest.TestCase):
     def test_commandes_du_skill(self):
         for script in self.SCRIPTS_DU_SKILL:
             with self.subTest(script=script):
-                self.assertEqual(self.verdict(f"python3 .claude/skills/acquereur/scripts/{script} acquereurs/x.json"), 0)
+                self.assertEqual(self.verdict(f"python .claude/skills/acquereur/scripts/{script} acquereurs/x.json"), 0)
         self.assertEqual(self.verdict("grep -il exemple acquereurs/*.json"), 0)
 
     def test_regles_settings(self):
         regles = lire_json(WORKSPACE / ".claude" / "settings.json")["permissions"]["allow"]
         self.assertIn("Skill(acquereur)", regles)
-        for py in ("python3", "python"):
-            for script in self.SCRIPTS_DU_SKILL:
-                self.assertIn(f"Bash({py} .claude/skills/acquereur/scripts/{script}:*)", regles)
+        for script in self.SCRIPTS_DU_SKILL:  # python seul, règle de Brian (venv de Jarvis)
+            self.assertIn(f"Bash(python .claude/skills/acquereur/scripts/{script}:*)", regles)
+            self.assertNotIn(f"Bash(python3 .claude/skills/acquereur/scripts/{script}:*)", regles)
 
 
 if __name__ == "__main__":

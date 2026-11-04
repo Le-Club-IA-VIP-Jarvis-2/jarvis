@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Génère le paquet Poliris de démonstration : une agence fictive, deux secteurs.
 
-    python3 data/acquereurs/docs/exemples/flux/generer_flux_demo.py
+    python data/acquereurs/docs/exemples/flux/generer_flux_demo.py
 
 Écrit dans ce dossier, comme le paquet que les logiciels d'agence envoient aux
 portails (spécification SeLoger 4.09, colonnes de la 4.11) :
