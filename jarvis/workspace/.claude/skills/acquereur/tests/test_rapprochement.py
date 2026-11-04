@@ -34,7 +34,7 @@ import urllib.request
 import zipfile
 
 os.environ["JARVIS_HORS_LIGNE"] = "1"
-for variable in ("JARVIS_FLUX_ANNONCES", "JARVIS_ENVOI", "JARVIS_ENVOI_DESTINATAIRE_TEST"):
+for variable in ("JARVIS_FLUX_ANNONCES", "JARVIS_ENVOI", "JARVIS_ENVOI_DESTINATAIRE_TEST", "JARVIS_DEMO_ENVOI_SIMULE"):
     os.environ.pop(variable, None)
 
 ICI = pathlib.Path(__file__).resolve().parent
@@ -640,7 +640,7 @@ class Envoi(unittest.TestCase):
             self.assertEqual(args["recipient_email"], "test@demo.invalid")  # jamais l'acquéreur
             self.assertTrue(args["subject"].startswith("[TEST Jarvis]") and args["is_html"])
             self.assertIn("parti vers l'adresse de test", envoi["resume_oral"])
-            self.assertIn("envoyée", (self.ws / self.res["carte"]).read_text("utf-8"))
+            self.assertIn("Envoyée en test", (self.ws / self.res["carte"]).read_text("utf-8"))
         finally:
             serveur.shutdown()
 

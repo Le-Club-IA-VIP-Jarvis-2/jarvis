@@ -15,16 +15,12 @@ import pathlib
 
 from commun import euros, valeur
 from gabarit_carte import badge_origine, e, page, picto
-from reperes import texte_evolution
 from rapprochement import resume_criteres
 
 # À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
 # Ci-dessous, la mise en page propre à la carte acquéreur.
 STYLE = """
 .criteres { margin-top: var(--esp-1); }
-.chiffres-cles { display: flex; gap: var(--esp-6); flex-wrap: wrap; margin-top: var(--esp-5); }
-.chiffres-cles span { color: var(--dim); font-size: var(--fs-petit); display: flex; align-items: baseline; gap: var(--esp-2); }
-.chiffres-cles b { color: var(--blanc); font-size: 28px; font-weight: 650; line-height: 1; }
 ol { list-style: none; display: grid; gap: var(--esp-5);
      grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--colonne-min)), 1fr)); }
 li.bien { display: flex; flex-direction: column; border: 1px solid var(--filet); border-radius: var(--rayon);
@@ -62,12 +58,22 @@ li.bien.proche { background: rgba(255,255,255,.012); border-style: dashed; borde
 .dvf b { color: var(--blanc); font-weight: 600; }
 .dvf small { display: block; font-size: 11.5px; color: var(--faint); margin-top: 2px; }
 .avert { color: var(--warn); font-size: var(--fs-petit); margin-top: var(--esp-4); }
-/* L'acquéreur reste en haut pendant qu'on parcourt les biens. */
-.tete { position: sticky; top: 0; z-index: 5; margin: calc(var(--esp-6) * -1) calc(var(--esp-6) * -1) 0;
-        padding: var(--esp-6) var(--esp-6) var(--esp-4); background: var(--bg);
-        border-bottom: 1px solid var(--filet); box-shadow: 0 16px 24px -20px rgba(0,0,0,.9); }
-.tete .entete { margin-bottom: var(--esp-4); }
-.tete .chiffres-cles { margin-top: var(--esp-4); }
+/* L'acquéreur en une ligne compacte : le carrousel des biens prend la place. */
+.tete { display: grid; gap: var(--esp-2); padding-bottom: var(--esp-3); border-bottom: 1px solid var(--filet); }
+.tete-ligne { display: flex; align-items: center; gap: var(--esp-3) var(--esp-5); flex-wrap: wrap; }
+.qui { display: flex; align-items: baseline; gap: var(--esp-3); min-width: 0; flex-wrap: wrap; }
+.qui .kicker { font-size: 11px; }
+@media (max-width: 1100px) { .qui .kicker { display: none; } }
+.qui h1 { font-size: 22px; margin: 0; }
+.qui .sous { margin: 0; }
+.qui .sous .mail { display: none; }
+.court { color: var(--dim); font-size: var(--fs-petit); white-space: nowrap; }
+.court b { color: var(--blanc); font-weight: 650; }
+.tete-ligne .statut { margin-left: auto; font-size: var(--fs-mini); padding: 5px 12px 5px 10px; }
+.tete .criteres { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.tete .criteres::-webkit-scrollbar { display: none; }
+.tete .pastille { white-space: nowrap; }
+.deplier { display: none; }
 /* Carrousel horizontal : points d'accroche, sans barre de défilement. */
 .rangee-tete { display: flex; align-items: center; gap: var(--esp-3); margin: var(--esp-6) 0 var(--esp-4); }
 .rangee-tete h2 { flex: 1; margin: 0; }
@@ -76,7 +82,7 @@ li.bien.proche { background: rgba(255,255,255,.012); border-style: dashed; borde
           color: var(--blanc); font: 600 20px/1 var(--police); cursor: pointer; display: grid; place-items: center; }
 .fleche:hover { border-color: var(--accent-bord); } .fleche:disabled { opacity: .35; cursor: default; }
 .fleche:focus-visible, li.bien:focus-visible, .retour:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-ol.carrousel { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--esp-5)) / 3);
+ol.carrousel { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 2 * var(--esp-5)) / 3.2);
                grid-template-columns: none; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
                scroll-behavior: smooth; scrollbar-width: none; padding: 4px 4px var(--esp-3); margin: -4px; }
 ol.carrousel::-webkit-scrollbar { display: none; }
@@ -101,7 +107,20 @@ li.bien { cursor: pointer; }
 @media (max-width: 560px) {
   ol.carrousel { grid-auto-columns: 66%; }
   .fleche { display: none; }
-  .tete { margin: calc(var(--esp-4) * -1) calc(var(--esp-4) * -1) 0; padding: var(--esp-4) var(--esp-4) var(--esp-3); }
+  /* Téléphone : l'en-tête replié tient sur une ligne, un toucher sur « Détails » le déplie. */
+  .tete { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: calc(var(--esp-4) * -1) calc(var(--esp-4) * -1) 0;
+          padding: var(--esp-3) var(--esp-4); }
+  .qui .kicker, .qui .sous, .tete-ligne .statut, .tete .criteres { display: none; }
+  .tete.ouverte .qui .sous, .tete.ouverte .tete-ligne .statut { display: inline-flex; }
+  .tete.ouverte .criteres { display: flex; flex-wrap: wrap; }
+  .tete.ouverte .tete-ligne .statut { margin-left: 0; white-space: normal; }
+  .qui h1 { font-size: 19px; }
+  .tete-ligne { flex-wrap: nowrap; } .qui { flex: 1; } .court { font-size: 12px; }
+  .tete.ouverte .tete-ligne { flex-wrap: wrap; }
+  .tete.ouverte .qui .sous .mail { display: inline; }
+  .deplier { display: inline-flex; align-items: center; margin-left: auto; min-height: 44px; padding: 0 var(--esp-3);
+             border-radius: var(--rayon-pastille); border: 1px solid var(--filet-fort); background: none; color: var(--texte-doux);
+             font: 600 var(--fs-mini) var(--police); cursor: pointer; }
 }
 .source { color: var(--faint); font-size: var(--fs-mini); margin-top: var(--esp-5); line-height: 1.6; }
 """
@@ -212,10 +231,12 @@ def statut_envoi(fiche: dict) -> tuple[str, str]:
     if envois:
         dernier = envois[-1]
         quand = dernier.get("date_lisible", dernier.get("date", ""))
+        if dernier.get("envoye") and dernier.get("simule"):
+            return "ok", f"Envoyée le {quand}"
         if dernier.get("envoye"):
-            return "ok", f"Sélection envoyée le {quand} à l'adresse de test"
-        return "ok", f"Sélection préparée pour l'envoi le {quand}"
-    return "attente", "En attente de votre accord pour l'envoi"
+            return "ok", f"Envoyée en test le {quand}"
+        return "ok", f"Enregistrée le {quand}"
+    return "attente", "En attente de votre accord"
 
 
 def photo_en_ligne(workspace: pathlib.Path, nom: str | None) -> str | None:
@@ -312,7 +333,12 @@ def _rangee(titre: str, cle: str, biens: list[dict]) -> str:
 # « Retour à la sélection » ramènent au carrousel, sur le même bien.
 SCRIPT_SELECTION = """<script>
 (function () {
-  var sel = document.querySelector(".selection");
+  var sel = document.querySelector(".selection"), tete = document.querySelector(".tete");
+  var deplier = tete.querySelector(".deplier");
+  deplier.onclick = function () {
+    var ouverte = tete.classList.toggle("ouverte");
+    deplier.setAttribute("aria-expanded", String(ouverte)); deplier.textContent = ouverte ? "Replier" : "Détails";
+  };
   function rangee(ol) {
     var tete = ol.previousElementSibling, items = ol.children;
     function maj() {
@@ -375,15 +401,17 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
     corr = (_rangee(f"Biens qui correspondent ({n})", "corr", res["correspondants"]) if n
             else '<h2>Biens qui correspondent (0)</h2><p class="vide">Aucun bien ne correspond exactement.</p>')
     proches = _rangee(f"Pistes proches ({p}), un critère n&#x27;est pas rempli", "proches", res["proches"]) if p else ""
-    corps = f"""<div class="tete"><header class="entete">
-  <div><div class="kicker">Nouvel acquéreur</div><h1>{e(nom_contact(fiche))}</h1>
-  <div class="sous">{e(coord) if coord else "Coordonnées à compléter"}</div></div>
+    court = f"<b>{n}</b> bien{'s' if n > 1 else ''} · <b>{p}</b> piste{'s' if p > 1 else ''} proche{'s' if p > 1 else ''}"
+    if mandats:
+        court += f" · <b>{mandats}</b> mandat{'s' if mandats > 1 else ''} de l&#x27;équipe"
+    corps = f"""<header class="tete"><div class="tete-ligne">
+  <div class="qui"><span class="kicker">Nouvel acquéreur</span><h1>{e(nom_contact(fiche))}</h1>
+  <span class="sous">{e(tel) if tel else ""}{f'<span class="mail">{" · " if tel else ""}{e(valeur(contact, "email"))}</span>' if valeur(contact, "email") else ""}{"" if coord else "Coordonnées à compléter"}</span></div>
+  <span class="court">{court}</span>
   <span class="statut {classe}">{e(statut)}</span>
-</header>
-<div class="pastilles criteres">{chips}</div>
-<div class="chiffres-cles"><span><b>{n}</b> bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""}</span>
-<span><b>{p}</b> piste{"s" if p > 1 else ""} proche{"s" if p > 1 else ""}</span>
-{f'<span><b>{mandats}</b> mandat{"s" if mandats > 1 else ""} de l&#x27;équipe</span>' if mandats else ""}</div></div>
+  <button class="deplier" type="button" aria-expanded="false">Détails</button>
+</div>
+<div class="pastilles criteres">{chips}</div></header>
 <div class="selection">
 {corr}
 {proches}
@@ -393,7 +421,7 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
 {"".join(_fiche_bien(r) for r in tous)}
 <footer><span>{res["nb_biens_parcourus"]} biens parcourus · fiche {e(nom_fiche)}</span>
 <span>Données fictives de démonstration</span></footer>
-{SCRIPT_SELECTION if tous else ""}"""
+{SCRIPT_SELECTION}"""
     return page(f"Acquéreur · {nom_contact(fiche)}", corps, STYLE)
 
 

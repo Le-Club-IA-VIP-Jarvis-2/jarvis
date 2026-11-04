@@ -123,7 +123,7 @@ h2::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg
 h1, .sous, .lieu, .adresse, .titre-bien { overflow-wrap: anywhere; }
 /* Apparition légère, coupée si l'utilisateur réduit les animations. */
 @keyframes apparition { from { opacity: 0; transform: translateY(8px); } }
-.entete, h2, .boite, .pastilles, li, .actions, .papier, .biens > *, .chiffres-cles {
+.entete, .tete, h2, .boite, .pastilles, li, .actions, .papier, .biens > * {
   animation: apparition var(--duree-apparition) var(--courbe) both; }
 li:nth-child(2), .biens > :nth-child(2) { animation-delay: calc(var(--decalage-apparition) * 1); }
 li:nth-child(3), .biens > :nth-child(3) { animation-delay: calc(var(--decalage-apparition) * 2); }
