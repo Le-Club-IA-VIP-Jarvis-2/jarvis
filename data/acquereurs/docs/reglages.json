@@ -1,0 +1,6 @@
+{
+  "_note": "Modèles des PDF de la fonction Nouvel acquéreur, rendus par xhtml2pdf comme le mandat (data/mandats/docs/reglages.json). Chemins relatifs à la racine du dépôt.",
+  "modele_selection": "data/acquereurs/docs/modeles/selection.html.j2",
+  "modele_fiche": "data/acquereurs/docs/modeles/fiche-acquereur.html.j2",
+  "agence": "data/mandats/docs/agence.json"
+}
