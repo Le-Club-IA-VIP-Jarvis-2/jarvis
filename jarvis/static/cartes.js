@@ -46,11 +46,14 @@ export function installerCartes({ send, apresAction = () => {} }) {
   });
   $("carteClose").onclick = hideCarte;
 
-  /* À appeler pour chaque message du serveur : hello (carte déjà affichée), carte, reset. */
+  /* À appeler pour chaque message du serveur. Seul « carte » affiche une carte : à
+     l'ouverture et à la reconnexion, rien n'est rejoué : la page reste sur l'accueil. Une
+     nouvelle carte remplace l'ancienne, « Nouvelle conversation » la retire. */
   function onMessage(msg) {
-    if (msg.type === "hello") showCarte(msg.carte);
-    else if (msg.type === "carte") showCarte(msg);
+    if (msg.type === "carte") showCarte(msg);
     else if (msg.type === "reset") hideCarte();
   }
-  return { showCarte, hideCarte, onMessage };
+  /* La carte affichée, envoyée au serveur quand la page remplace sa propre connexion. */
+  const courante = () => carteCourante?.chemin ?? null;
+  return { showCarte, hideCarte, onMessage, courante };
 }

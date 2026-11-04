@@ -5,7 +5,7 @@
 <title>JARVIS x Gradium</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="static/cartes.css?v=1">
+<link rel="stylesheet" href="static/cartes.css?v=2">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -87,6 +87,7 @@
     #stage { padding-top: 110px; }
   }
 </style>
+<link rel="stylesheet" href="static/page.css?v=1">
 </head>
 <body>
   <main id="stage">
@@ -96,6 +97,7 @@
       <span class="spacer"></span>
       <button id="stopBtn" disabled title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
       <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
+      <button id="journalBtn" aria-controls="side" aria-expanded="false" title="Ce que fait Jarvis, action par action">Activité</button>
     </div>
     <div id="checks"></div>
 
@@ -115,7 +117,7 @@
   </main>
 
   <aside id="side">
-    <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2></div>
+    <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2><button id="journalFermer">Fermer</button></div>
     <div id="feed">
       <div id="perms"></div>
       <div id="turns"><div id="empty">Aucune tâche pour l'instant. Parle à Jarvis.</div></div>
@@ -125,7 +127,8 @@
 <script type="module">
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
 import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
-import { installerCartes } from "./static/cartes.js?v=1";
+import { installerCartes } from "./static/cartes.js?v=2";
+import { installerPage } from "./static/page.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
@@ -448,7 +451,8 @@ function connect(withVoice = false, takeover = false) {
 
   socket.onopen = () => {
     if (ws !== socket) return;
-    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover }));
+    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover,
+                                 carte: previous ? cartes.courante() : null }));
   };
   socket.onmessage = (ev) => {
     if (ws !== socket) return;
@@ -553,6 +557,7 @@ $("say").onsubmit = async (e) => {
     $("sayBtn").disabled = false;
   }
 };
+installerPage();
 loadInfo();
 </script>
 </body>

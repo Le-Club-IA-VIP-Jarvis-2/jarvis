@@ -635,8 +635,13 @@ async def ws_endpoint(ws: fastapi.WebSocket):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only)
     HUB.session = session
+    # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
+    # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la
+    # voix) la garde, et les boutons de la carte restent valables pour elle.
+    if not (HUB.carte and start.get("carte") == HUB.carte["chemin"]):
+        HUB.carte = None
     await session.send_json({"type": "hello", "activity": HUB.activity,
-                             "busy": HUB.agent.busy, "carte": HUB.carte})
+                             "busy": HUB.agent.busy})
     try:
         await session.run()
     except fastapi.WebSocketDisconnect:

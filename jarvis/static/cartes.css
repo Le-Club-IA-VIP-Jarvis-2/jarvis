@@ -14,7 +14,11 @@
 #stage.avec-carte #orbWrap { width: 92px; }
 #stage.avec-carte #status { margin-top: 8px; }
 #stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
+/* Téléphone : la carte s'ouvre en plein écran, avec une fermeture bien visible. */
 @media (max-width: 860px) {
-  #stage.avec-carte { padding-top: 110px; }
-  #carteWrap { flex: none; height: 72vh; }
+  #carteWrap { position: fixed; inset: 0; z-index: 40; width: 100vw; height: 100dvh; margin: 0; border: 0;
+               border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #carteHead { padding: calc(8px + env(safe-area-inset-top)) 8px 8px 16px; }
+  #carteClose { min-height: 44px; min-width: 96px; font-size: 14px; }
+  #stage.avec-carte { padding-top: 12px; }
 }
