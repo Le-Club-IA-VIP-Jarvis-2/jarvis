@@ -33,6 +33,13 @@ for stream in (sys.stdout, sys.stderr):
 ROOT = pathlib.Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
+# Les skills lancent `python` : ce doit être le Python de Jarvis (son venv), même
+# quand Jarvis est lancé sans start.sh (pm2, service, raccourci). Sans ça, `python`
+# n'existe pas sur beaucoup de Linux et toutes les recherches sont refusées.
+_BIN = os.path.dirname(sys.executable)
+if os.environ.get("PATH", "").split(os.pathsep)[0] != _BIN:
+    os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
+
 import fastapi  # noqa: E402
 import gradium  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
