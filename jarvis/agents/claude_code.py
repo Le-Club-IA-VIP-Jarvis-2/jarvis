@@ -103,6 +103,12 @@ class ClaudeCodeAgent(Agent):
             "--strict-mcp-config", "--mcp-config", str(ROOT / "mcp.json"),
             "--append-system-prompt", cfg.system_prompt,
         ]
+        # Les droits et le garde-fou du projet sont aussi passés au lancement :
+        # sans ça, Claude Code les ignore tant que le dossier n'a pas été approuvé
+        # (« trust ») une fois à la main, ce qui arrive sur un serveur ou un clone neuf.
+        settings = pathlib.Path(cfg.workdir) / ".claude" / "settings.json"
+        if settings.is_file():
+            args += ["--settings", str(settings)]
         if cfg.model:
             args += ["--model", cfg.model]
         if self.session_id:
