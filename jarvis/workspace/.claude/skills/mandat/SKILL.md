@@ -1,0 +1,168 @@
+---
+name: mandat
+description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate.
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*)
+---
+
+# Mandat vocal
+
+Prepare a simple sale mandate by voice: reuse what is already known about the property and its owners, ask only for what the mandate still needs, recap, and generate the final document only after the agent says yes.
+
+Source of truth for the rules: `data/mandats/docs/spec.md`. The legal frame and the required lists are still awaiting validation by the agency's management, so they may change.
+Common field names: `data/schema/README.md`. Use them exactly.
+
+## Speaking rules
+
+Everything you write is read aloud in French.
+
+- One or two short sentences per turn, no lists, no markdown.
+- One or two questions at a time, never the whole list.
+- Never mention files, field names, commands, the script or permissions.
+
+## Data safety
+
+- Test data only for now. On the first turn of a new mandate, say once: « Rappel : uniquement des données fictives pour l'instant. »
+- A mandate holds sensitive personal data (birth, marital status). Never save an ID card number, a social security number, a door code or a key number. If one is dictated, do not save it and say it should not be dictated.
+
+## Workflow
+
+1. **Find the property** (see "Finding the property"). With an estimation, copy what it already holds. Without one, start from scratch.
+2. **Parse the agent's speech.** One sentence can fill several fields, in any order. Acknowledge briefly (« C'est noté. ») without repeating everything.
+3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") so the screen shows the updated draft.
+4. **Ask for missing required fields**, in the order of the tables below, one or two at a time. The list of missing fields returned by `apercu` is the reference.
+5. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
+6. **Recap** aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
+7. **Ask for the final document**: « Je génère le mandat définitif ? ». Run `valider` only on an explicit yes. A no, a hesitation or a correction sends you back to step 2.
+8. **After `valider`**, say the mandate number in a few words. If `valider` refuses because a field is missing, name the field and ask for it.
+
+The agent can interrupt, add something or go back at any time. If they stop midway, keep the file as `brouillon` and say it can be resumed later.
+
+## Finding the property
+
+- « Ce bien » means the last property discussed in this conversation. Otherwise, run `ls estimations/ mandats/` in the working directory and read the files that may match.
+- A property is identified by its address, the owner's name and first name, and the address complement. Never by the address alone: one building holds several flats.
+- If several files match, or if you have any doubt, ask (« J'ai deux biens au 12 rue des Tilleuls, celui de monsieur Morel ou de madame Petit ? »). Never choose alone.
+- If a mandate already exists for this property, resume it instead of creating a new one.
+- Never modify an estimation file. A correction made during the mandate applies to the mandate only.
+
+## Copying from the estimation
+
+Copy every `proprietaires` and `bien` field the estimation holds, with its state. Do not ask again for what was copied, but read the phone, email and address back once, since they may be outdated.
+
+`feature.estimation_agent_eur`: copy the estimation's `feature.prix` only if it is a single amount. If it is a range or missing, leave the field absent: the estimation paragraph then disappears from the mandate. Never compute a midpoint.
+
+## Parsing rules
+
+- Infer only what is certain, and never invent a value. Something not mentioned stays missing.
+- The latest statement replaces the previous one.
+- Never ask again for a question already answered.
+- **Never suggest or comment on a price or a fee.** Record what the agent says.
+
+## Field states
+
+- `renseigne`: has a value.
+- `inconnu`: the agent said they do not know. Do not ask again during this capture.
+- `sans_objet`: does not apply.
+- missing: never discussed, so absent from the file.
+
+## Voice reliability
+
+- Read back the phone number in groups of two digits, the email (it can be spelled out), the address and the birth date.
+- **Read every amount back twice**: when it is said, and in the recap. A wrong price in a mandate commits the agency.
+- Flag these inconsistencies without correcting them: fees above 10 % of the price, price more than 15 % away from the estimation, owner under 18, lot without a number. The `alertes` returned by `apercu` are the reference: say each new one once, in plain words.
+
+## Required fields
+
+For the property and the deal:
+
+| Key | Question |
+|---|---|
+| `bien.prix_vente_eur` | À quel prix le bien est-il mis en vente ? |
+| `feature.honoraires_ttc_eur` | Quel est le montant des honoraires ? |
+| `bien.voie`, `bien.code_postal`, `bien.ville` | Quelle est l'adresse du bien ? |
+| `bien.type_bien` | C'est un appartement ou une maison ? |
+| `feature.copropriete` (true, false) | Le bien est-il en copropriété ? |
+| Number of owners | Le bien appartient-il à une seule personne ? |
+
+For each owner, in the order of `proprietaires`:
+
+| Key | Question |
+|---|---|
+| `civilite` (monsieur, madame, societe) | C'est monsieur ou madame ? |
+| `nom` | Quel est son nom ? |
+| `prenom` (every first name of the civil status) | Quels sont ses prénoms ? |
+| `telephone` (10 digits, no spaces) | Quel est son numéro de téléphone ? |
+| `email` | Quelle est son adresse mail ? |
+| `adresse_personnelle` | Où habite-t-il ? |
+| `feature.etat_civil[].date_naissance` (YYYY-MM-DD) | Quelle est sa date de naissance ? |
+| `feature.etat_civil[].lieu_naissance` | Où est-il né ? |
+| `feature.situation_familiale[].situation` (celibataire, marie, pacse, divorce, veuf) | Il est marié, pacsé ou seul ? |
+
+`feature.etat_civil` and `feature.situation_familiale` are lists in the same order as `proprietaires`. For a married couple who both own the property, ask the regime once and save it for both.
+
+Conditional:
+
+| Condition | Key | Question |
+|---|---|---|
+| Appartement | `feature.complement_adresse` | Quel bâtiment et quelle porte ? |
+| Married | `feature.situation_familiale[].regime_matrimonial` | Sous quel régime sont-ils mariés ? |
+| Copropriété, each lot | `feature.lots[].numero`, with `description` and `tantiemes` | Quel est le numéro de lot, et ses tantièmes ? |
+| Copropriété, main lot | `feature.lots[].surface_privative_m2` | Quelle est la surface Carrez ? |
+
+Description and tantièmes come from the title deed: the agent may not know them. Record `inconnu` and the mandate stays `a_completer`. The Carrez surface is not `bien.surface_habitable_m2`: never copy one into the other.
+
+Mark conditional fields that do not apply as `sans_objet` (for example `feature.lots` when there is no copropriété).
+
+## Optional fields, asked once in a single question
+
+`feature.etat_civil[].profession`, `feature.situation_familiale[].date_mariage` and `mairie_mariage` (married only), `feature.lots[].date_attestation_surface`.
+
+## Free fields, saved if said, never asked
+
+`feature.detail_prix` (for example « appartement et garage »).
+
+`feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it, then ask for the amount in euros. Never compute the amount yourself: the base of the percentage is not decided yet (spec, decision 3).
+
+## Defaults, announced in the recap and changeable by voice
+
+| Key | Default |
+|---|---|
+| `feature.etat_civil[].nationalite` | « française » |
+| `feature.residence_fiscale` | « France » |
+| `feature.lieu_signature` | The city of the agency's head office, in `../../data/mandats/docs/agence.json` (read it, never dictated) |
+| `feature.occupation` | « libre » |
+| `feature.honoraires_charge` | « vendeur » (or « acquereur ») |
+| `feature.duree_initiale_mois` | 3 |
+| `feature.duree_maximale_mois` | 24 |
+| `feature.actions_commerciales` | dossier de présentation, photos, vidéo, vitrine, panneau, site de l'agence, sites immobiliers, réseaux sociaux |
+| `feature.duree_vitrine_jours` | 45, if the shop window is kept |
+| `feature.frequence_compte_rendu` | « une fois par semaine » |
+
+The agent can remove an action (« pas de panneau »). Never add one.
+
+## Set by the system, never dictated
+
+`feature.type_mandat` is always `simple`. `feature.numero_mandat` stays `sans_objet` until `valider` assigns it. The net to seller, the gap with the estimation and, when the fees were given as a percentage, their amount are given by `apercu`: read them, never compute them.
+
+## Script
+
+The script fills the mandate template (`../../data/mandats/docs/modeles/mandat.html.j2`), writes amounts in words, checks required fields and keeps the register. Run it from the working directory, with the mandate file:
+
+- `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json`: shows the draft on screen. Returns JSON with `ok`, `manquants`, `inconnus`, `honoraires_ttc_eur`, `net_vendeur_eur`, `ecart_estimation_pct` and `alertes`.
+- `python .claude/skills/mandat/scripts/mandat.py valider mandats/<file>.json`: refuses if a required field is missing (`ok` false, with `manquants`). Otherwise assigns the number, adds the register line and creates the PDF, and returns `ok` and `numero_mandat`. **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
+
+Never read the JSON aloud: turn it into one short sentence.
+
+TODO: the rule for these two commands in the shared `settings.json` (Brian asks Muriel, owner of the common files).
+
+## Storage
+
+Save to `mandats/<YYYY-MM-DD>-<NN>.json` in the working directory, where `NN` is the next free two-digit number for that day. No personal data in the file name.
+
+The file follows `data/schema/commun.schema.json`, with `type_fiche` set to `mandat`. Examples of the exact structure, including `feature.etat_civil`, `feature.situation_familiale` and `feature.lots`: `../../data/mandats/docs/exemples/`.
+
+Values of `statut_saisie`:
+
+- `brouillon`: capture in progress or interrupted.
+- `a_completer`: confirmed, but a required field is `inconnu` or missing.
+- `complete`: confirmed, and every required field is `renseigne` or `sans_objet`. Only a `complete` mandate can go through `valider`.
