@@ -1,5 +1,7 @@
 # JARVIS x Gradium : le kit de départ du Projet Jarvis
 
+> **Pour cette copie locale :** voir [démarrage avec Codex et Gradium](docs/demarrage-codex.md) et [repères sur le graphisme](docs/graphisme-orbe.md). Le texte historique ci-dessous parle surtout de Claude ; il faut vérifier les instructions applicables avant de l'utiliser avec Codex.
+
 > Ce guide vient du kit d'origine. Pour les règles de ce projet (branches, conception, données), [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
 
 Un assistant vocal qui tourne sur ton PC et pilote **Claude Code** à la voix.

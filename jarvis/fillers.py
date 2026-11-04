@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 READ_TOOLS = {"Read", "Glob", "Grep", "NotebookRead"}
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
-WEB_TOOLS = {"WebSearch", "WebFetch"}
+WEB_TOOLS = {"WebSearch", "WebFetch", "web_search", "web_fetch"}
 READ_COMMANDS = {"ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "cd"}
 
 # (mot cherché dans l'action, ce qu'on lit, ce qu'on écrit)

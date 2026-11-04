@@ -1,5 +1,7 @@
 # Jarvis : l'assistant vocal de l'agence
 
+> **Repère pour cette copie locale :** Jarvis peut être configuré avec Codex et Gradium ; les indications historiques ci-dessous décrivent principalement Claude et ne constituent pas une validation complète de l'AI OS avec Codex. Voir [démarrage local Codex](jarvis/docs/demarrage-codex.md) et [graphisme de l'orbe](jarvis/docs/graphisme-orbe.md). Les fonctionnalités immobilières et l'intégration complète du socle restent à vérifier avec l'équipe.
+
 > Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.
 
 Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct, tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.
