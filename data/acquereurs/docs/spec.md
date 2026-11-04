@@ -159,6 +159,7 @@ Jarvis cherche d'abord, dès qu'il a un critère, puis demande ce qui manque : l
 - **Arrivée de l'acquéreur, consentement, durée de conservation :** hors démo. Proposition : noter la source du contact, et archiver un acquéreur sans contact depuis 6 mois (décision 4).
 - **Financement :** recueilli comme texte libre, jamais vérifié par Jarvis.
 - **Suivi (visites, offres, statuts commerciaux) :** hors v1. `statut_saisie` dit seulement si la fiche est remplie. L'historique des envois est dans `feature.envois`.
+- **Un même client, une seule fiche :** avant de créer une fiche, le script cherche une fiche existante par téléphone, puis par mail, puis par nom et prénom (sans casse ni accents). Il la reprend, met à jour ses critères clé par clé et garde les anciens dans `feature.historique_criteres`, sans toucher à `feature.envois`. Un même nom avec un autre numéro est une autre personne. En cas de doute (homonymes, même numéro sous un autre nom), Jarvis pose la question avant d'écrire quoi que ce soit.
 - **Rapprochement :** tolérant, voir la section 4. C'est l'agent qui est prévenu, à l'écran et à la voix, et l'acquéreur seulement après son accord.
 
 ## 9. Décisions à prendre
