@@ -525,6 +525,10 @@ def classer(fiche: dict, crit: dict, souhaites: set[str], cache_dvf: dict | None
         "source": fiche["_source"],
         "titre": titre(fiche),
         "titre_oral": titre_oral(fiche),
+        # Pour l'affichage seulement (carte, PDF) : ne change ni le tri ni le contenu.
+        "type_bien": valeur(b, "type_bien"),
+        "pieces": valeur(b, "pieces"),
+        "surface_m2": valeur(b, "surface_habitable_m2"),
         "lieu": lieu(fiche),
         "secteur": valeur(fiche.get("feature"), "secteur", ""),
         "prix_eur": valeur(b, "prix_vente_eur"),

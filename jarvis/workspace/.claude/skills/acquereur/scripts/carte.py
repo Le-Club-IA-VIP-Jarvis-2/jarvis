@@ -11,65 +11,53 @@ Les textes visibles n'ont ni tiret long ni point-virgule (règle de l'équipe).
 from __future__ import annotations
 
 import base64
-import html
 import pathlib
 
 from commun import euros, valeur
+from gabarit_carte import badge_origine, e, page, picto
 from reperes import texte_evolution
 from rapprochement import resume_criteres
 
+# À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
+# Ci-dessous, la mise en page propre à la carte acquéreur.
 STYLE = """
-:root { --bg:#05070d; --panel:#0b101c; --line:#18223a; --accent:#59d4fc; --accent2:#9e6bfa;
-        --text:#dfe9ff; --dim:#7d8fb3; --ok:#39d98a; --warn:#ffc857; --err:#ff6b6b; }
-* { box-sizing:border-box; margin:0; padding:0; }
-body { background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif; padding:18px; }
-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:12px; }
-.kicker { font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--accent); }
-h1 { font-size:20px; font-weight:600; margin-top:2px; }
-.contact { color:var(--dim); font-size:13px; margin-top:2px; }
-.statut { font-size:12px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); white-space:nowrap; color:var(--dim); }
-.statut.attente { color:var(--warn); border-color:var(--warn); }
-.statut.envoye { color:var(--ok); border-color:var(--ok); }
-.chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 16px; }
-.chip { font-size:12px; padding:4px 10px; border-radius:999px; background:#111a2e; border:1px solid #22304f; }
-.chip.souhaite { border-style:dashed; color:var(--dim); }
-.chip.souhaite::after { content:" (souhaité)"; font-size:11px; }
-h2 { font-size:11px; letter-spacing:.2em; text-transform:uppercase; color:var(--dim); font-weight:600; margin:14px 0 8px; }
-ol { list-style:none; display:grid; gap:8px; }
-li.bien { display:grid; grid-template-columns:28px 96px 1fr auto; gap:3px 12px; align-items:start;
-          border:1px solid var(--line); border-radius:12px; padding:10px 12px; background:linear-gradient(180deg,rgba(89,212,252,.06),transparent); }
-li.bien.proche { background:none; border-style:dashed; }
-.vignette { grid-row:span 4; width:96px; height:64px; object-fit:cover; border-radius:8px; border:1px solid var(--line); }
-.rang { grid-row:span 4; width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
-        font-weight:700; font-size:13px; background:#13213d; color:var(--accent); }
-.proche .rang { color:var(--accent2); font-size:11px; }
-.titre { font-weight:600; }
-.prix { font-weight:700; color:var(--accent); white-space:nowrap; text-align:right; }
-.lieu { color:var(--dim); font-size:12.5px; grid-column:3 / span 2; }
-.tags { grid-column:3 / span 2; display:flex; flex-wrap:wrap; gap:4px 10px; font-size:12px; color:#a9bcdf; }
-.tag.ok::before { content:"✓ "; color:var(--ok); }
-.tag.alerte { color:var(--warn); }
-.tag.alerte::before { content:"! "; }
-.tag.ecart { color:var(--err); }
-.tag.ecart::before { content:"✗ "; }
-.ref { color:#4d5d80; font-size:11px; }
-.origine { color:#6f7fa3; font-size:10.5px; letter-spacing:.04em; border:1px solid #22304f; border-radius:6px; padding:0 5px; margin-left:4px; }
-.origine.mandat { color:var(--ok); border-color:rgba(57,217,138,.45); }
-.dvf { grid-column:3 / span 2; font-size:12px; color:#9fb4e0; }
-
-.dvf b { color:var(--text); font-weight:600; }
-.dvf .ecart { color:var(--dim); }
-.dvf .tendance { color:var(--text); }
-.vide { color:var(--dim); font-style:italic; padding:8px 0; }
-footer { margin-top:16px; padding-top:10px; border-top:1px solid var(--line); color:var(--dim); font-size:11.5px;
-         display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; }
-.avert { color:var(--warn); font-size:12px; margin-top:8px; }
-.source { color:var(--dim); font-size:11.5px; margin-top:12px; }
+.resume { display: flex; gap: var(--esp-4); flex-wrap: wrap; color: var(--dim); font-size: var(--fs-petit);
+          margin-top: var(--esp-3); }
+.resume b { color: var(--text); font-size: var(--fs-base); }
+ol { list-style: none; display: grid; gap: var(--esp-3); }
+li.bien { display: grid; grid-template-columns: var(--photo-l) 1fr; gap: var(--esp-4); align-items: start;
+          border: 1px solid var(--line2); border-radius: var(--rayon); padding: var(--esp-3);
+          background: linear-gradient(180deg, var(--accent-fond), transparent 70%); }
+li.bien.proche { background: none; border-style: dashed; border-color: var(--line2); }
+.visuel { position: relative; width: var(--photo-l); height: var(--photo-h); }
+.visuel img, .visuel .picto { width: 100%; height: 100%; object-fit: cover; border-radius: var(--rayon-petit);
+                              border: 1px solid var(--line); display: grid; }
+.rang { position: absolute; top: var(--esp-2); left: var(--esp-2); min-width: 32px; height: 32px; padding: 0 6px;
+        border-radius: var(--rayon-pastille); display: grid; place-items: center; font-weight: 750;
+        font-size: var(--fs-petit); background: var(--bg); color: var(--accent); border: 1px solid var(--line2); }
+.proche .rang { color: var(--accent2); }
+.corps { min-width: 0; display: grid; gap: var(--esp-2); }
+.haut { display: flex; justify-content: space-between; align-items: center; gap: var(--esp-2); flex-wrap: wrap; }
+.ref { color: var(--faint); font-size: var(--fs-mini); }
+.prix-ligne { display: flex; align-items: baseline; gap: var(--esp-3); flex-wrap: wrap; }
+.lieu { font-size: var(--fs-base); font-weight: 600; }
+.lieu .quartier { color: var(--dim); font-weight: 400; }
+.faits { color: var(--dim); font-size: var(--fs-petit); }
+.faits b { color: var(--text); font-weight: 600; }
+.raison { font-size: var(--fs-petit); color: var(--err); border-left: 3px solid var(--err);
+          padding: 2px 0 2px var(--esp-2); }
+.raison b { color: var(--text); font-weight: 600; }
+.dvf { font-size: var(--fs-mini); color: var(--texte-doux); }
+.dvf b { color: var(--text); font-weight: 600; }
+.dvf .ecart { color: var(--dim); }
+.dvf .tendance { color: var(--text); }
+.avert { color: var(--warn); font-size: var(--fs-petit); margin-top: var(--esp-3); }
+.source { color: var(--dim); font-size: var(--fs-mini); margin-top: var(--esp-4); }
+@media (max-width: 560px) {
+  li.bien { grid-template-columns: 1fr; }
+  .visuel { width: 100%; }
+}
 """
-
-
-def e(texte) -> str:
-    return html.escape(str(texte), quote=True)
 
 
 def nom_contact(fiche: dict) -> str:
@@ -79,22 +67,38 @@ def nom_contact(fiche: dict) -> str:
     return " ".join(x for x in (civ, nom) if x) or "Acquéreur sans nom"
 
 
+def faits(r: dict) -> str:
+    """« Appartement · 3 pièces · 68 m² », d'après les champs du bien."""
+    nom = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
+           "local_commercial": "Local commercial", "immeuble": "Immeuble"}.get(r.get("type_bien"), "")
+    morceaux = [nom] if nom else []
+    if r.get("pieces"):
+        morceaux.append(f"<b>{e(r['pieces'])} pièce{'s' if r['pieces'] > 1 else ''}</b>")
+    if r.get("surface_m2"):
+        morceaux.append(f"<b>{e(format(r['surface_m2'], 'g'))} m²</b>")
+    return " · ".join(morceaux) or e(r["titre"])
+
+
 def _bien(r: dict) -> str:
-    tags = [f'<span class="tag ok">{e(t)}</span>' for t in r["criteres_ok"]]
-    tags += [f'<span class="tag">{e(t)}</span>' for t in r["atouts"] if t not in r["criteres_ok"]]
-    tags += [f'<span class="tag alerte">{e(t)}</span>' for t in r["alertes"]]
-    tags += [f'<span class="tag ecart">{e(t)}</span>' for t in r["ecarts"]]
-    lieu = r["lieu"] + (f" · {r['secteur']}" if r.get("secteur") else "")
-    classe = "bien proche" if r["categorie"] == "proche" else "bien"
-    origine = r.get("origine", "")
-    badge = (f'<span class="origine{" mandat" if "mandat" in origine.lower() else ""}">{e(origine)}</span>'
-             if origine else "")
-    vignette = (f'<img class="vignette" src="{r["photo_data"]}" alt="">' if r.get("photo_data")
-                else '<span class="vignette"></span>')
-    return (f'<li class="{classe}"><span class="rang">{e(r["rang"])}</span>{vignette}'
-            f'<span class="titre">{e(r["titre"])}</span><span class="prix">{e(r["prix"])}</span>'
-            f'<span class="lieu">{e(lieu)} <span class="ref">réf. {e(r["ref"])}</span>{badge}</span>'
-            f'<span class="tags">{"".join(tags)}</span>{ligne_dvf(r.get("dvf"))}</li>')
+    pastilles = [f'<span class="pastille ok">{e(t)}</span>' for t in r["criteres_ok"]]
+    pastilles += [f'<span class="pastille">{e(t)}</span>' for t in r["atouts"] if t not in r["criteres_ok"]]
+    pastilles += [f'<span class="pastille alerte">{e(t)}</span>' for t in r["alertes"]]
+    proche = r["categorie"] == "proche"
+    raison = (f'<div class="raison"><b>Écart :</b> {e(", ".join(r["ecarts"]))}</div>'
+              if proche and r["ecarts"] else "")
+    quartier = f' <span class="quartier">· {e(r["secteur"])}</span>' if r.get("secteur") else ""
+    visuel = (f'<img src="{r["photo_data"]}" alt="Photo du bien {e(r["ref"])}">' if r.get("photo_data")
+              else f'<span class="picto">{picto(r.get("type_bien"))}</span>')
+    return (f'<li class="bien{" proche" if proche else ""}">'
+            f'<div class="visuel">{visuel}<span class="rang">{e(r["rang"])}</span></div>'
+            f'<div class="corps">'
+            f'<div class="haut">{badge_origine(r.get("origine", ""))}<span class="ref">réf. {e(r["ref"])}</span></div>'
+            f'<div class="prix-ligne"><span class="gros">{e(r["prix"])}</span></div>'
+            f'<div class="lieu">{e(r["lieu"])}{quartier}</div>'
+            f'<div class="faits">{faits(r)}</div>'
+            f'{raison}'
+            f'<div class="pastilles">{"".join(pastilles)}</div>'
+            f'{ligne_dvf(r.get("dvf"))}</div></li>')
 
 
 def ligne_dvf(d: dict | None) -> str:
@@ -155,8 +159,8 @@ def statut_envoi(fiche: dict) -> tuple[str, str]:
         dernier = envois[-1]
         quand = dernier.get("date_lisible", dernier.get("date", ""))
         if dernier.get("envoye"):
-            return "envoye", f"Sélection envoyée le {quand} à l'adresse de test"
-        return "envoye", f"Sélection préparée pour l'envoi le {quand}"
+            return "ok", f"Sélection envoyée le {quand} à l'adresse de test"
+        return "ok", f"Sélection préparée pour l'envoi le {quand}"
     return "attente", "En attente de votre accord pour l'envoi"
 
 
@@ -173,39 +177,37 @@ def photo_en_ligne(workspace: pathlib.Path, nom: str | None) -> str | None:
 
 
 def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
-    """La page complète de la carte."""
+    """La page complète de la carte (aucun script : elle n'a pas de bouton)."""
     contact = fiche.get("contact") or {}
     tel = valeur(contact, "telephone") or ""
     tel = " ".join(tel[i:i + 2] for i in range(0, len(tel), 2))  # 06 00 00 00 01
     coord = " · ".join(x for x in (tel, valeur(contact, "email")) if x)
-    chips = "".join(f'<span class="chip{" souhaite" if c["souhaite"] else ""}">{e(c["texte"])}</span>'
-                    for c in resume_criteres(fiche)) or '<span class="chip">Aucun critère pour l\'instant</span>'
+    chips = "".join(f'<span class="pastille{" souhaite" if c["souhaite"] else ""}">{e(c["texte"])}'
+                    f'{" (souhaité)" if c["souhaite"] else ""}</span>'
+                    for c in resume_criteres(fiche)) or '<span class="pastille">Aucun critère pour l\'instant</span>'
     classe, statut = statut_envoi(fiche)
     corr = "".join(_bien(r) for r in res["correspondants"])
     proches = "".join(_bien(r) for r in res["proches"])
     avert = "".join(f'<p class="avert">{e(a)}</p>' for a in res["avertissements"])
-    n = len(res["correspondants"])
-    return f"""<!doctype html>
-<html lang="fr"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Acquéreur · {e(nom_contact(fiche))}</title>
-<style>{STYLE}</style></head>
-<body>
-<header>
+    n, p = len(res["correspondants"]), len(res["proches"])
+    mandats = sum(1 for r in res["correspondants"] + res["proches"] if "mandat" in r.get("origine", "").lower())
+    corps = f"""<header class="entete">
   <div><div class="kicker">Nouvel acquéreur</div><h1>{e(nom_contact(fiche))}</h1>
-  <div class="contact">{e(coord) if coord else "Coordonnées à compléter"}</div></div>
+  <div class="sous">{e(coord) if coord else "Coordonnées à compléter"}</div></div>
   <span class="statut {classe}">{e(statut)}</span>
 </header>
-<div class="chips">{chips}</div>
+<div class="pastilles">{chips}</div>
+<div class="resume"><span><b>{n}</b> bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""}</span>
+<span><b>{p}</b> piste{"s" if p > 1 else ""} proche{"s" if p > 1 else ""}</span>
+{f'<span><b>{mandats}</b> mandat{"s" if mandats > 1 else ""} de l&#x27;équipe</span>' if mandats else ""}</div>
 <h2>Biens qui correspondent ({n})</h2>
 {f"<ol>{corr}</ol>" if corr else '<p class="vide">Aucun bien ne correspond exactement.</p>'}
-{f"<h2>Pistes proches ({len(res['proches'])})</h2><ol>{proches}</ol>" if proches else ""}
+{f"<h2>Pistes proches ({p}), un critère n&#x27;est pas rempli</h2><ol>{proches}</ol>" if proches else ""}
 {avert}
 {pied_dvf(res)}
 <footer><span>{res["nb_biens_parcourus"]} biens parcourus · fiche {e(nom_fiche)}</span>
-<span>Données fictives de démonstration</span></footer>
-</body></html>
-"""
+<span>Données fictives de démonstration</span></footer>"""
+    return page(f"Acquéreur · {nom_contact(fiche)}", corps, STYLE)
 
 
 def mail_html(fiche: dict, biens: list[dict]) -> str:
