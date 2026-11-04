@@ -10,6 +10,7 @@
 const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat",
                        lecture_mandats: "Mandat" };
 const ACTIONS_CARTE = new Set(["envoyer", "modifier", "preparer_mandat"]);
+const BUREAU = window.matchMedia("(min-width: 861px)");
 const DOCUMENT_CHEMIN = /^[a-z_]+\/(?:documents\/)?[A-Za-z0-9_.-]+\.pdf$/;
 
 /* send(objet) envoie au serveur et rend false si la connexion n'est pas ouverte.
@@ -31,6 +32,7 @@ export function installerCartes({ send, apresAction = () => {} }) {
     carteCourante = null;
     $("stage").classList.remove("avec-carte");
     $("carte").removeAttribute("src");
+    $("carte").style.height = "";
   }
 
   window.addEventListener("message", (e) => {
@@ -42,6 +44,10 @@ export function installerCartes({ send, apresAction = () => {} }) {
       apresAction();
     } else if (d.type === "document" && typeof d.chemin === "string" && DOCUMENT_CHEMIN.test(d.chemin)) {
       window.open(`documents/${d.chemin}`, "_blank", "noopener");
+    } else if (d.type === "hauteur" && Number.isFinite(d.hauteur)) {
+      // Sur ordinateur, le cadre prend la hauteur de la carte : la page défile, pas la carte.
+      // Au téléphone, la carte reste en plein écran et défile d'elle-même.
+      $("carte").style.height = BUREAU.matches ? `${Math.min(20000, Math.max(120, Math.round(d.hauteur)))}px` : "";
     }
   });
   $("carteClose").onclick = hideCarte;

@@ -10,6 +10,9 @@
         box-shadow: -24px 0 48px -24px rgba(0,0,0,.8); }
 body.journal-ouvert #side { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2,.75,.25,1); }
 #journalFermer { font-size: 12px; }
+/* Aucune barre de défilement grise : le tiroir et la transcription défilent sans barre visible. */
+#side, body { scrollbar-width: none; }
+#side::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
 #journalBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { #side, body.journal-ouvert #side { transition: none; } }
 
