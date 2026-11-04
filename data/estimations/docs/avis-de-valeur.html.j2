@@ -146,7 +146,7 @@
   </table>
 
   <table style="margin-top:6pt"><tr><td style="width:4%"></td><td class="bandeau">Surfaces</td><td style="width:4%"></td></tr></table>
-  <table class="ligne"><tr><td class="etiq">Hauteur sous plafond</td><td class="val" style="text-align:right">{% if f.hauteur_sous_plafond is defined and f.hauteur_sous_plafond.etat == 'renseigne' %}{{ '%g'|format(f.hauteur_sous_plafond.valeur)|replace('.', ',') }} m{% endif %}</td></tr></table>
+  <table class="ligne"><tr><td class="etiq" style="width:70%">Hauteur sous plafond</td><td class="val" style="width:30%;text-align:right">{% if f.hauteur_sous_plafond is defined and f.hauteur_sous_plafond.etat == 'renseigne' %}{{ '%g'|format(f.hauteur_sous_plafond.valeur)|replace('.', ',') }} m{% endif %}</td></tr></table>
   <table class="cadre"><tr><td>
   <table class="grille">
     {%- for r in pieces_m2 %}
