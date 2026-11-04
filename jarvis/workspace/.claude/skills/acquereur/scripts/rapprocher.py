@@ -66,7 +66,10 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
             r["dvf"] = {"en_cours": True}
     dvf.lancer_en_arriere_plan(workspace, manquants_dvf)
 
-    fiche.setdefault("feature", {})["selection"] = renseigne({
+    # Une nouvelle recherche (ou un envoi fait) périme l'aperçu du mail : le
+    # prochain envoi repartira de la nouvelle sélection, après un nouvel aperçu.
+    fiche.setdefault("feature", {}).pop("apercu_envoi", None)
+    fiche["feature"]["selection"] = renseigne({
         "date": aujourd_hui(),
         "correspondants": [r["ref"] for r in res["correspondants"]],
         "proches": [r["ref"] for r in res["proches"]],

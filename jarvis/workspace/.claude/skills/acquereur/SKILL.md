@@ -1,7 +1,7 @@
 ---
 name: acquereur
-description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
-allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)
+description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "imprime sa fiche", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*), Bash(python .claude/skills/acquereur/scripts/fiche_pdf.py:*)
 ---
 
 # Nouvel acquéreur
@@ -56,13 +56,31 @@ The agent hears silence while you work.
 
 ### Sending the selection
 
-Send only when the agent answers yes to your question « Je lui envoie la sélection ? » in the turn just before (« oui », « vas-y », « envoie-la »). A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
+Sending always goes in two steps: first the preview on screen, then the yes.
 
-1. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. »), save it in `contact.email`, then send without asking again. Never comment on the address domain: in the demo nothing really leaves.
-2. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`.
+**Step 1, the preview.** When the agent asks to send (« envoie-lui la sélection », « oui » to « Je lui envoie la sélection ? »):
+
+1. Say « Je prépare le mail. »
+2. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. ») and save it in `contact.email`. Never comment on the address domain: in the demo nothing really leaves.
+3. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --apercu`.
    - « sans le deuxième » : add `--retirer 2` (numbers are the ranks shown on the card).
    - « ajoute la piste de Caluire » or an exact list : `--biens <ref>,<ref>`, using the `ref` values from the matching answer, near matches included.
-3. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
+4. The card now shows the email: subject, recipient, text, properties and the PDF attachment, with the buttons « Envoyer » and « Modifier ». Speak `resume_oral` as given (« Voici le mail pour monsieur Exemple, avec 6 biens et la sélection en PDF. Je l'envoie ? ») and wait.
+
+**Step 2, the yes.** Send only on a yes to « Je l'envoie ? » in the turn just before (« oui », « vas-y », « envoie »), or on the message « Oui, envoie le mail. (bouton « Envoyer » de la carte …) », which the screen sends when the agent clicks « Envoyer ». Both are the same yes. A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
+
+1. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`, with no other option: it sends exactly the properties of the preview.
+2. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
+
+**Modifier.** On « Je veux modifier le mail avant l'envoi. (bouton « Modifier » …) », or any change asked after the preview, ask « Qu'est-ce que je change ? » (a property to remove or add, the address). Apply it, run `--apercu` again with the new options, speak the new `resume_oral` and wait for the yes again.
+
+### The printable record
+
+« Imprime sa fiche », « la fiche en PDF » : run `python .claude/skills/acquereur/scripts/fiche_pdf.py <record path>` and speak its `resume_oral`.
+
+### Showing a mandate
+
+« Montre-moi le mandat de monsieur Morel », « quels mandats aujourd'hui ? » : this is the skill `lecture-mandats`, which only reads the mandates. Never use the skill `mandat` for that.
 
 ### After the selection
 
