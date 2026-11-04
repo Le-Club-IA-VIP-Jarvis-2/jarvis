@@ -275,14 +275,27 @@ class Hub:
             turn["steps"].append({"id": ev.tool_id, "tool": ev.tool_name,
                                   "label": ev.text, "status": "running"})
         elif ev.kind == "tool_end":
+            status = "error" if ev.data.get("is_error") else "done"
             for step in turn["steps"]:
                 if step["id"] == ev.tool_id:
-                    step["status"] = "error" if ev.data.get("is_error") else "done"
+                    step["status"] = status
+                    if ev.text:
+                        step["label"] = ev.text
+                    break
+            else:
+                if ev.tool_name:
+                    turn["steps"].append({"id": ev.tool_id, "tool": ev.tool_name,
+                                          "label": ev.text, "status": status})
         elif ev.kind == "permission_request":
             self._perm_timers[ev.tool_id] = asyncio.create_task(
                 self._permission_timeout(ev.tool_id))
         elif ev.kind == "turn_done":
-            turn["status"] = "error" if ev.data.get("is_error") else "done"
+            turn["status"] = ("stopped" if ev.data.get("interrupted")
+                              else "error" if ev.data.get("is_error") else "done")
+            if turn["status"] == "stopped":
+                for step in turn["steps"]:
+                    if step["status"] == "running":
+                        step["status"] = "stopped"
             turn["ended"] = time.time()
             if not turn["reply"].strip():
                 turn["reply"] = ev.text
@@ -339,17 +352,35 @@ HUB = Hub()
 
 # ------------------------------------------------------------------ session vocale
 
+# Scripts des skills qui cherchent ou lisent : l'orbe passe en « recherche ».
+SCRIPTS_RECHERCHE = ("rapprocher.py", "voir_mandats.py", "dvf.py", "reperes.py")
+
+
+def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
+    """État de l'orbe pendant une action : recherche pour une lecture, le web ou un
+    script de recherche des skills, travail pour le reste (Write, Edit, Bash...)."""
+    kind = activity.key.split(":")[0]
+    command = str((args or {}).get("command", ""))
+    if kind in ("web", "read") or any(nom in command for nom in SCRIPTS_RECHERCHE):
+        return "searching"
+    return "working"
+
+
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
-    def __init__(self, ws: fastapi.WebSocket, voice_id: str):
+    def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False):
         self.ws = ws
-        self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
-                                                   api_key=GRADIUM_API_KEY)
-        self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
-                                 self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
-                                 rotate_after=STT_ROTATE_S)
-        self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
+        self.listener = self.speaker = None
+        if not text_only:
+            self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
+                                                       api_key=GRADIUM_API_KEY)
+            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
+                                     self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
+                                     rotate_after=STT_ROTATE_S)
+            self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
+        self._audio_phase = "voice"
+        self.phase_now = "thinking"   # état de l'orbe pendant une phrase d'attente
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
@@ -365,11 +396,14 @@ class VoiceSession:
             async with self._send_lock:
                 await self.ws.send_json(payload)
 
-    async def on_audio(self, pcm: bytes) -> None:
+    async def on_audio(self, pcm: bytes, phase: str) -> None:
         now = time.monotonic()
         self.playback_end = max(now, self.playback_end) + len(pcm) / 2 / SAMPLE_RATE
         with contextlib.suppress(Exception):
             async with self._send_lock:
+                if phase != self._audio_phase:
+                    await self.ws.send_json({"type": "audio_phase", "phase": phase})
+                    self._audio_phase = phase
                 await self.ws.send_bytes(pcm)
 
     @property
@@ -381,9 +415,16 @@ class VoiceSession:
 
     async def shut_up(self) -> None:
         """Coupe la voix de Jarvis, tout de suite."""
-        await self.speaker.cancel()
+        if self.speaker:
+            await self.speaker.cancel()
         self.playback_end = 0.0
         await self.send_json({"type": "clear_audio"})
+
+    async def interrupt(self) -> None:
+        self.muted = True
+        self._stop_fillers()
+        await asyncio.gather(self.shut_up(), HUB.agent.interrupt(), HUB.deny_all_permissions())
+        await self.send_json({"type": "interrupted", "busy": HUB.agent.busy})
 
     # -- ce que tu dis
     async def on_user_text(self, text: str) -> None:
@@ -401,10 +442,7 @@ class VoiceSession:
         if not normalize(phrase):
             return  # que de la ponctuation (un « ? » transcrit en retard...)
         if normalize(phrase) in STOP_WORDS:
-            self.muted = True
-            await self.shut_up()
-            await HUB.deny_all_permissions()
-            await HUB.agent.interrupt()
+            await self.interrupt()
             return
         try:
             await HUB.agent.send(phrase)
@@ -432,21 +470,24 @@ class VoiceSession:
             elif now - self.last_activity >= (FILLER_REPEAT if said else FILLER_DELAY):
                 last = fillers.pick(self.activity_now, last_key, last)
                 last_key = self.activity_now.key
-                self.speaker.say(last + " ")
-                self.speaker.end()
+                self.speaker.say_waiting(last, self.phase_now)
                 self.last_activity = now
                 said += 1
 
     # -- ce que fait l'agent
     async def on_agent_event(self, ev: AgentEvent) -> None:
+        if self.speaker is None:
+            return
         log.debug("agent %s %r (muted=%s)", ev.kind, ev.text[:60], self.muted)
         # Seul ce qui s'entend compte : une suite d'actions rapides reste un silence.
         if ev.kind in ("turn_start", "text_delta", "text_break"):
             self.last_activity = time.monotonic()
         if ev.kind == "tool_start":
             self.activity_now = fillers.describe(ev.tool_name, ev.data.get("input"))
+            self.phase_now = phase_orbe(ev.tool_name, ev.data.get("input"), self.activity_now)
         elif ev.kind == "tool_end":
             self.activity_now = fillers.WRAPPING_UP
+            self.phase_now = "thinking"
         if ev.kind == "text_delta":
             self.text_open = True
         elif ev.kind == "text_break":
@@ -454,7 +495,7 @@ class VoiceSession:
 
         if ev.kind == "turn_start":
             self.muted, self.spoke_this_turn, self.text_open = False, False, False
-            self.activity_now = fillers.THINKING
+            self.activity_now, self.phase_now = fillers.THINKING, "thinking"
             self._stop_fillers()
             if FILLER_DELAY > 0 and FILLER_MAX > 0:
                 self._filler_task = asyncio.create_task(self._filler_loop())
@@ -487,32 +528,37 @@ class VoiceSession:
 
     # -- boucle principale
     async def run(self) -> None:
-        self.listener.start()
-        self.speaker.start()
-        if GREETING:
-            self.speaker.say(GREETING + " ")
-            self.speaker.end()
+        if self.listener and self.speaker:
+            self.listener.start()
+            self.speaker.start()
+            if GREETING:
+                self.speaker.say(GREETING + " ")
+                self.speaker.end()
         try:
             while True:
                 msg = await self.ws.receive()
                 if msg["type"] == "websocket.disconnect":
                     break
-                if msg.get("bytes"):
+                if msg.get("bytes") and self.listener:
                     self.listener.feed(msg["bytes"])
                 elif msg.get("text"):
                     await self.on_command(json.loads(msg["text"]))
         finally:
             self._stop_fillers()
-            await self.listener.stop()
-            await self.speaker.stop()
+            if self.listener:
+                await self.listener.stop()
+            if self.speaker:
+                await self.speaker.stop()
 
     async def on_command(self, cmd: dict) -> None:
         kind = cmd.get("type")
         if kind == "interrupt":            # bouton « Stop »
-            self.muted = True
-            await self.shut_up()
-            await HUB.deny_all_permissions()
-            await HUB.agent.interrupt()
+            await self.interrupt()
+        elif kind == "voice":
+            voice_id = cmd.get("voice_id")
+            if self.speaker and (voice_id in VOICES.values() or voice_id == resolve_voice(VOICE)):
+                self.speaker.voice_id = voice_id
+                await self.send_json({"type": "voice_changed", "voice_id": voice_id})
         elif kind == "permission":         # boutons Autoriser / Refuser
             await HUB.answer_permission(cmd.get("id", ""), bool(cmd.get("allow")))
         elif kind == "reset":              # bouton « Nouvelle conversation »
@@ -573,7 +619,8 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         return
     await ws.accept()
     start = await ws.receive_json()
-    if not GRADIUM_API_KEY:
+    text_only = start.get("text_only") is True
+    if not GRADIUM_API_KEY and not text_only:
         await ws.send_json({"type": "error", "message": "GRADIUM_API_KEY manquante dans .env"})
         await ws.close()
         return
@@ -586,7 +633,7 @@ async def ws_endpoint(ws: fastapi.WebSocket):
             return
         with contextlib.suppress(Exception):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
-    session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE))
+    session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only)
     HUB.session = session
     await session.send_json({"type": "hello", "activity": HUB.activity,
                              "busy": HUB.agent.busy, "carte": HUB.carte})

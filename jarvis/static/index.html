@@ -5,6 +5,7 @@
 <title>JARVIS x Gradium</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/cartes.css?v=1">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -32,14 +33,16 @@
   #top .spacer { flex: 1; }
   #checks { position: absolute; top: 58px; left: 16px; font-size: 12px; line-height: 1.7; color: var(--warn); }
 
-  #orbWrap { position: relative; width: min(44vh, 380px, 80vw); aspect-ratio: 1; cursor: pointer; }
-  #orb { width: 100%; height: 100%; display: block; }
+  #orbWrap { position: relative; isolation: isolate; width: min(35vh, 320px, 70vw); aspect-ratio: 1; cursor: pointer; }
+  #orb { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
   #orbWrap.nowebgl { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #dff4ff, var(--accent) 40%, #142a5a 75%); }
-  #status { margin-top: 20px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: var(--dim); text-align: center; }
+  #status { margin-top: 30px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: var(--dim); text-align: center; }
   #status b { color: var(--accent); font-weight: 600; }
   #status.error b { color: var(--err); }
   #status .reprendre { display: block; margin: 14px auto 0; padding: 10px 22px; font-size: 14px; letter-spacing: .05em; text-transform: none; border-color: var(--accent); color: var(--accent); }
 
+  html, #transcript, #feed { scrollbar-width: none; }
+  html::-webkit-scrollbar, #transcript::-webkit-scrollbar, #feed::-webkit-scrollbar { display: none; }
   #transcript { width: min(680px, 100%); margin-top: 22px; max-height: 24vh; overflow-y: auto; font-size: 14px; line-height: 1.5; text-align: center; }
   .line { margin: 4px 0; }
   .line.user { color: #9fb4e0; }
@@ -47,21 +50,6 @@
   .line.jarvis::before { content: "JARVIS  "; color: var(--accent); font-size: 11px; letter-spacing: .15em; }
 
   #say { width: min(520px, 100%); margin-top: 14px; display: flex; gap: 8px; }
-
-  /* ---------------------------------------------------------------- carte d'une feature */
-  /* Une feature écrit une page dans workspace/<feature>/cartes/ : elle s'affiche ici,
-     dans un cadre isolé (sandbox), et l'orbe se fait petite pour lui laisser la place. */
-  #carteWrap { display: none; width: min(860px, 100%); flex: 1 1 auto; min-height: 0; margin-top: 14px;
-               flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden;
-               background: var(--bg); }
-  #carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
-  #carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
-  #carte { flex: 1; width: 100%; border: 0; background: var(--bg); }
-  #stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
-  #stage.avec-carte #carteWrap { display: flex; }
-  #stage.avec-carte #orbWrap { width: 92px; }
-  #stage.avec-carte #status { margin-top: 8px; }
-  #stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
   #say input { flex: 1; }
 
   /* ---------------------------------------------------------------- panneau */
@@ -97,8 +85,6 @@
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
     #stage { padding-top: 110px; }
-    #stage.avec-carte { padding-top: 110px; }
-    #carteWrap { flex: none; height: 72vh; }
   }
 </style>
 </head>
@@ -108,21 +94,23 @@
       <select id="voice" title="Voix de Jarvis"></select>
       <label title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho</label>
       <span class="spacer"></span>
-      <button id="stopBtn" title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
+      <button id="stopBtn" disabled title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
       <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
     </div>
     <div id="checks"></div>
 
-    <div id="orbWrap" title="Clique pour démarrer / arrêter"><canvas id="orb"></canvas></div>
-    <div id="status">clique l'orbe pour <b>démarrer</b></div>
+    <div id="orbWrap" data-state="idle" title="Clique pour démarrer / arrêter">
+      <canvas id="orb"></canvas>
+    </div>
+    <div id="status">clique l'orbe pour <b>parler</b> ou écris ci-dessous</div>
     <section id="carteWrap" aria-label="Carte">
       <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
       <iframe id="carte" sandbox="allow-scripts" title="Carte affichée par Jarvis"></iframe>
     </section>
-    <div id="transcript"></div>
+    <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
     <form id="say" autocomplete="off">
-      <input id="sayText" placeholder="… ou écris à Jarvis" disabled>
-      <button id="sayBtn" disabled>Envoyer</button>
+      <input id="sayText" aria-label="Message à Jarvis" placeholder="Écris à Jarvis…">
+      <button id="sayBtn" type="submit">Envoyer</button>
     </form>
   </main>
 
@@ -136,34 +124,74 @@
 
 <script type="module">
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
-import { OrbRenderer } from "./static/vendor/ai-orb/renderer.mjs";
+import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
+import { installerCartes } from "./static/cartes.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
 
 let ws = null, ctx = null, mic = null, micStream = null, player = null;
 let running = false, busy = false, playing = false;
+let voiceMode = false, startingVoice = false, connectionReady = null, submitting = false;
+let incomingAudioPhase = "voice", playbackPhase = null;
 let inLevel = 0, outLevel = 0;
+let micActive = false, lastMicSound = 0, errorTimer;
+let activeTurn = null;
+let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
 
-function setStatus(html, isError = false) {
+/* Branchement des états sur notre socle : une lecture (Read, Grep, Glob, ls, cat...)
+   ou un script de recherche des skills (rapprochement, lecture des mandats, DVF) est
+   une recherche. Le reste (Write, Edit, Bash, Skill...) est un travail. */
+const LECTURES = new Set(["Read", "Grep", "Glob", "NotebookRead", "WebSearch", "WebFetch"]);
+const SCRIPTS_RECHERCHE = /rapproch|voir_mandats|lecture.?mandats|dvf|reperes|cherch|consult|regard|lis |lire|\b(?:ls|cat|head|grep|find)\b/i;
+function toolPhase(tool, label = "") {
+  if (LECTURES.has(tool)) return "searching";
+  if (/(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)) return "searching";
+  if (tool === "Bash" && SCRIPTS_RECHERCHE.test(label)) return "searching";
+  return "working";
+}
+
+function setStatus(html) {
+  clearTimeout(errorTimer);
   statusEl.innerHTML = html;
-  statusEl.className = isError ? "error" : "";
+  statusEl.className = "";
+}
+
+function showOrbError(message) {
+  setStatus("<b></b>");
+  statusEl.classList.add("error");
+  statusEl.firstElementChild.textContent = message;
+  refreshOrb(true);
+  errorTimer = setTimeout(() => {
+    setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
+    refreshOrb();
+  }, 6000);
 }
 
 /* ------------------------------------------------------------ orbe */
-const orb = new OrbRenderer($("orb"), {
-  finish: "aurora", field: "dark", state: "idle",
-  colors: { stops: ["#2a85f5", "#59d4fc", "#9e6bfa"], body: "#07080e" },
-  grain: 0.05, seed: 0, speed: 1, still: false,
-}, { getInputLevel: () => inLevel, getOutputLevel: () => outLevel });
+const orb = new LivingOrb($("orb"), () => playing ? outLevel : inLevel, { revision: 16 });
 if (orb.supported) orb.start(); else $("orbWrap").classList.add("nowebgl");
 
-function refreshOrb() {
-  const state = !running ? "idle" : playing ? "speaking" : busy ? "thinking" : "listening";
-  orb.update({ state });
+function refreshOrb(restartError = false) {
+  const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
+  const searching = activeTools.some(step => toolPhase(step.tool, step.label) === "searching");
+  const state = !running ? "idle"
+    : playing && playbackPhase && playbackPhase !== "voice" ? playbackPhase
+    : micActive ? "voice"
+    : searching ? "searching"
+    : activeTools.length ? "working"
+    : recentToolPhase || (playing ? "voice" : busy ? "thinking" : "idle");
+  const visualState = statusEl.classList.contains("error") ? "error" : state;
+  orb.update({ state: visualState, restartError });
+  $("orbWrap").dataset.state = visualState;
   if (running && !statusEl.classList.contains("error")) {
-    setStatus({ speaking: "jarvis <b>parle</b>", thinking: "jarvis <b>travaille</b>",
-                listening: "je t'<b>écoute</b>" }[state]);
+    setStatus({
+      idle: voiceMode ? "je t'<b>écoute</b>" : "prêt à te <b>lire</b>",
+      voice: playing ? "jarvis <b>parle</b>" : "je t'<b>écoute</b>",
+      thinking: "jarvis <b>réfléchit</b>",
+      searching: "jarvis <b>recherche</b>",
+      working: "jarvis <b>travaille</b>",
+    }[state]);
   }
 }
 
@@ -252,7 +280,7 @@ function tick(card) {
   const t = card._turn;
   const end = t.ended || Date.now() / 1000;
   const secs = Math.max(0, Math.round(end - t.started));
-  const label = { running: "en cours", done: "terminé", error: "erreur" }[t.status] || t.status;
+  const label = { running: "en cours", done: "terminé", error: "erreur", stopped: "interrompu" }[t.status] || t.status;
   const n = t.steps.length;
   card.querySelector(".lbl").textContent = `${label} · ${secs} s${n ? ` · ${n} action${n > 1 ? "s" : ""}` : ""}`;
 }
@@ -275,176 +303,255 @@ function showPermission(ev) {
   permsEl.append(card);
 }
 
-/* ------------------------------------------------------------ carte d'une feature */
-const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat",
-                       lecture_mandats: "Mandat" };
-let carteCourante = null;
-
-function showCarte(carte) {
-  if (!carte) return;
-  carteCourante = carte;
-  const feature = carte.chemin.split("/")[0];
-  $("carteTitre").textContent = CARTE_TITRES[feature] || feature;
-  $("carte").src = carte.url;
-  $("stage").classList.add("avec-carte");
-}
-
-function hideCarte() {
-  carteCourante = null;
-  $("stage").classList.remove("avec-carte");
-  $("carte").removeAttribute("src");
-}
-
-/* Pont des boutons de carte. La carte (sandbox, origine opaque) ne peut que
-   poster un message. On n'accepte que la carte affichée, et deux formes fixes :
-   {jarvis: 1, type: "action", action} avec une action connue, renvoyée au
-   serveur qui la contrôle à nouveau, et {jarvis: 1, type: "document", chemin}
-   pour ouvrir un PDF servi par /documents/. Tout le reste est ignoré. */
-const ACTIONS_CARTE = new Set(["envoyer", "modifier", "preparer_mandat"]);
-const DOCUMENT_CHEMIN = /^[a-z_]+\/(?:documents\/)?[A-Za-z0-9_.-]+\.pdf$/;
-window.addEventListener("message", (e) => {
-  if (e.source !== $("carte").contentWindow || e.origin !== "null" || !carteCourante) return;
-  const d = e.data;
-  if (!d || typeof d !== "object" || d.jarvis !== 1) return;
-  if (d.type === "action" && typeof d.action === "string" && ACTIONS_CARTE.has(d.action)) {
-    send({ type: "carte_action", action: d.action, chemin: carteCourante.chemin });
-    userLine = null;
-  } else if (d.type === "document" && typeof d.chemin === "string" && DOCUMENT_CHEMIN.test(d.chemin)) {
-    window.open(`documents/${d.chemin}`, "_blank", "noopener");
-  }
-});
+/* ------------------------------------------------------------ cartes (static/cartes.js) */
+const cartes = installerCartes({ send, apresAction: () => { userLine = null; } });
 
 /* ------------------------------------------------------------ messages du serveur */
 function onServerMessage(msg) {
+  cartes.onMessage(msg);
   switch (msg.type) {
     case "hello":
       busy = msg.busy;
+      activeTurn = msg.activity.findLast(turn => turn.status === "running") ?? null;
       for (const t of msg.activity) renderTurn(t);
-      showCarte(msg.carte);
       break;
-    case "carte": showCarte(msg); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
-    case "clear_audio": player?.port.postMessage("clear"); playing = false; break;
+    case "audio_phase":
+      incomingAudioPhase = ["thinking", "searching", "working"].includes(msg.phase) ? msg.phase : "voice";
+      break;
+    case "clear_audio": player?.port.postMessage("clear"); playing = false; playbackPhase = null; break;
+    case "voice_changed": $("voice").value = msg.voice_id; break;
+    case "interrupted":
+      stopPending = false;
+      busy = msg.busy;
+      activeTurn = null;
+      recentToolPhase = null;
+      clearTimeout(toolPhaseTimer);
+      $("stopBtn").disabled = !running;
+      $("stopBtn").textContent = "Arrêté";
+      clearTimeout(stopFeedbackTimer);
+      stopFeedbackTimer = setTimeout(() => { $("stopBtn").textContent = "Stop"; }, 1100);
+      break;
     case "agent":
       busy = msg.busy;
+      activeTurn = msg.turn?.status === "running" && !stopPending ? msg.turn : null;
       renderTurn(msg.turn);
+      if (msg.event === "tool_end" && !stopPending) {
+        const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
+        const tool = msg.tool_name || step?.tool;
+        if (tool) {
+          recentToolPhase = toolPhase(tool, step?.label || msg.text || "");
+          clearTimeout(toolPhaseTimer);
+          toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, 700);
+        }
+      }
       if (msg.event === "text_delta") jarvisText(msg.text);
       if (msg.event === "text_break" || msg.event === "turn_done") jarvisLine = null;
+      if (!stopPending && msg.event === "turn_done" && msg.turn?.status === "error" && msg.text !== "Tâche interrompue.") {
+        showOrbError(msg.text?.split("\n")[0] || "Une erreur est survenue");
+      }
       if (msg.event === "permission_request") showPermission(msg);
       break;
     case "permission_answered": $(`perm-${msg.id}`)?.remove(); break;
     case "reset":
+      activeTurn = null;
+      busy = false;
+      recentToolPhase = null;
+      clearTimeout(toolPhaseTimer);
       turnsEl.replaceChildren(Object.assign(el("div", "", "Nouvelle conversation. Parle à Jarvis."), { id: "empty" }));
       permsEl.replaceChildren();
       for (const k in cards) delete cards[k];
       transcriptEl.replaceChildren(); userLine = jarvisLine = null;
-      hideCarte();
       break;
     case "error":
       console.error(msg.message);
-      setStatus(`<b></b>`, true);
-      statusEl.querySelector("b").textContent = msg.message.split("\n")[0];
-      setTimeout(() => { statusEl.classList.remove("error"); refreshOrb(); }, 6000);
+      showOrbError(msg.message.split("\n")[0]);
       break;
   }
   refreshOrb();
 }
 
 function send(obj) {
-  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+  if (!running || ws?.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(obj));
+  return true;
 }
 
 /* ------------------------------------------------------------ session vocale */
-async function start(takeover = false) {
+async function start() {
+  if (startingVoice) return;
+  startingVoice = true;
   setStatus("connexion…");
+  $("orbWrap").dataset.state = "connecting";
+  let stream, audioContext;
   try {
-    micStream = await navigator.mediaDevices.getUserMedia({
+    stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: $("echo").checked, noiseSuppression: true, autoGainControl: true },
     });
+    audioContext = new AudioContext();
+    await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=2");
+    const micNode = new AudioWorkletNode(audioContext, "mic");
+    const playerNode = new AudioWorkletNode(audioContext, "player", { outputChannelCount: [2] });
+    audioContext.createMediaStreamSource(stream).connect(micNode);
+    playerNode.connect(audioContext.destination);
+    ctx = audioContext; micStream = stream; mic = micNode; player = playerNode;
+    await connect(true);
   } catch (e) {
-    setStatus("<b>micro refusé</b>", true);
-    return;
+    stream?.getTracks().forEach(track => track.stop());
+    await audioContext?.close();
+    showOrbError(e.name === "NotAllowedError" ? "micro refusé" : "Impossible de démarrer le micro.");
+  } finally {
+    startingVoice = false;
   }
-  ctx = new AudioContext();
-  await ctx.audioWorklet.addModule("static/audio-worklet.js");
-  mic = new AudioWorkletNode(ctx, "mic");
-  player = new AudioWorkletNode(ctx, "player", { outputChannelCount: [2] });
-  ctx.createMediaStreamSource(micStream).connect(mic);
-  player.connect(ctx.destination);
+}
 
-  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws.binaryType = "arraybuffer";
+function connect(withVoice = false, takeover = false) {
+  if (!withVoice && connectionReady && ws?.readyState < WebSocket.CLOSING) return connectionReady;
+  const previous = ws;
+  // Remplacer sa propre connexion (texte puis voix) n'est pas reprendre un autre écran.
+  takeover = takeover || !!previous;
+  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws = socket;
+  voiceMode = withVoice;
+  running = false;
+  stopPending = false;
+  socket.binaryType = "arraybuffer";
+  previous?.close();
+  let ready;
+  connectionReady = new Promise(resolve => { ready = resolve; });
+  const timeout = setTimeout(() => { if (ws === socket && !running) socket.close(); }, 8000);
 
-  mic.port.onmessage = (e) => {
+  if (withVoice) mic.port.onmessage = (e) => {
+    if (!running || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
     inLevel = Math.min(1, e.data.level * 6);
-    if (running && ws.readyState === WebSocket.OPEN) ws.send(e.data.pcm);
+    const now = performance.now();
+    // Deux seuils et un court délai évitent de basculer entre chaque syllabe.
+    const audible = e.data.level >= (micActive ? .010 : .018);
+    if (audible) lastMicSound = now;
+    const nextMicActive = audible || (micActive && now - lastMicSound < 240);
+    if (micActive !== nextMicActive) {
+      micActive = nextMicActive;
+      refreshOrb();
+    }
+    socket.send(e.data.pcm);
   };
-  player.port.onmessage = (e) => {
+  if (withVoice) player.port.onmessage = (e) => {
+    if (ws !== socket || stopPending) return;
     outLevel = Math.min(1, e.data.level * 4);
-    if (playing !== e.data.playing) { playing = e.data.playing; refreshOrb(); }
+    if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
+      playing = e.data.playing;
+      playbackPhase = e.data.phase;
+      refreshOrb();
+    }
   };
 
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ type: "start", voice_id: $("voice").value, takeover }));
-    running = true;
-    for (const id of ["voice", "echo"]) $(id).disabled = true;
-    for (const id of ["sayText", "sayBtn"]) $(id).disabled = false;
-    refreshOrb();
+  socket.onopen = () => {
+    if (ws !== socket) return;
+    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover }));
   };
-  ws.onmessage = (ev) => {
-    if (typeof ev.data === "string") onServerMessage(JSON.parse(ev.data));
-    else player.port.postMessage(ev.data, [ev.data]);
+  socket.onmessage = (ev) => {
+    if (ws !== socket) return;
+    if (typeof ev.data === "string") {
+      const message = JSON.parse(ev.data);
+      if (message.type === "hello") {
+        clearTimeout(timeout);
+        running = true;
+        $("echo").disabled = withVoice;
+        $("stopBtn").disabled = false;
+        ready(true);
+      }
+      onServerMessage(message);
+    } else if (!stopPending) {
+      player?.port.postMessage({ pcm: ev.data, phase: incomingAudioPhase }, [ev.data]);
+    }
   };
-  ws.onclose = (ev) => {
+  socket.onclose = (ev) => {
+    clearTimeout(timeout);
+    ready(false);
+    if (ws !== socket) return;
     const was = running;
     cleanup();
     // Une seule page parle à Jarvis : 4001 = elle est déjà ouverte ailleurs (rien n'est coupé),
     // 4000 = une autre page a repris la main. Dans les deux cas, un bouton pour la reprendre ici.
     if (ev.code === 4000 || ev.code === 4001) showTakeover(ev.code === 4001
       ? "Jarvis est déjà ouvert sur un autre écran" : "Jarvis a été repris sur un autre écran");
-    else if (ev.code === 4003) setStatus("<b>connexion refusée (origine)</b>", true);
-    else if (was) setStatus("session <b>terminée</b>");
+    else if (ev.code === 4003) showOrbError("connexion refusée (origine)");
+    else if ((!was || ev.code === 1006) && !statusEl.classList.contains("error")) showOrbError("Impossible de se connecter à Jarvis.");
+    else if (was && !statusEl.classList.contains("error")) setStatus("session <b>terminée</b>");
   };
+  return connectionReady;
 }
 
 function showTakeover(message) {
-  setStatus("<b></b>", true);
-  statusEl.querySelector("b").textContent = message;
+  setStatus("<b></b>");
+  statusEl.firstElementChild.textContent = message;
   const btn = el("button", "reprendre", "Reprendre ici");
-  btn.onclick = (e) => { e.stopPropagation(); start(true); };
+  btn.onclick = (e) => { e.stopPropagation(); connect(false, true); };
   statusEl.append(btn);
 }
 
 function stop() {
   ws?.close();
   cleanup();
-  setStatus("clique l'orbe pour <b>démarrer</b>");
+  setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
+  refreshOrb();
 }
 
 function cleanup() {
   running = false; playing = false; inLevel = outLevel = 0; ws = null;
+  connectionReady = null; voiceMode = false;
+  incomingAudioPhase = "voice"; playbackPhase = null;
+  busy = false; activeTurn = null; recentToolPhase = null; stopPending = false;
+  clearTimeout(toolPhaseTimer);
+  clearTimeout(stopFeedbackTimer);
+  $("stopBtn").textContent = "Stop";
+  micActive = false; lastMicSound = 0;
   micStream?.getTracks().forEach((t) => t.stop());
   ctx?.close();
   ctx = mic = player = micStream = null;
-  for (const id of ["voice", "echo"]) $(id).disabled = false;
-  for (const id of ["sayText", "sayBtn"]) $(id).disabled = true;
+  $("echo").disabled = false;
+  $("stopBtn").disabled = true;
   refreshOrb();
 }
 
-$("orbWrap").onclick = () => (running ? stop() : start());
-$("stopBtn").onclick = () => send({ type: "interrupt" });
-$("carteClose").onclick = hideCarte;
+$("orbWrap").onclick = () => (voiceMode && running ? stop() : start());
+$("voice").onchange = () => send({ type: "voice", voice_id: $("voice").value });
+$("stopBtn").onclick = () => {
+  if (!running || stopPending) return;
+  stopPending = true;
+  $("stopBtn").disabled = true;
+  $("stopBtn").textContent = "Arrêt…";
+  playing = false;
+  busy = false;
+  activeTurn = recentToolPhase = null;
+  clearTimeout(toolPhaseTimer);
+  clearTimeout(stopFeedbackTimer);
+  player?.port.postMessage("clear");
+  send({ type: "interrupt" });
+  refreshOrb();
+};
 $("resetBtn").onclick = () => {
   if (confirm("Jarvis va oublier toute la conversation. Continuer ?")) send({ type: "reset" });
 };
-$("say").onsubmit = (e) => {
+$("say").onsubmit = async (e) => {
   e.preventDefault();
-  const text = $("sayText").value.trim();
-  if (!text) return;
-  userText(text); userLine = null;
-  send({ type: "say", text });
-  $("sayText").value = "";
+  const input = $("sayText");
+  const draft = input.value;
+  const text = draft.trim();
+  if (!text || submitting) return;
+  submitting = true;
+  $("sayBtn").disabled = true;
+  try {
+    if (!(await connect()) || !send({ type: "say", text })) return;
+    userText(text); userLine = null;
+    if (input.value === draft) input.value = "";
+  } catch {
+    showOrbError("Impossible d’envoyer le message à Jarvis.");
+  } finally {
+    submitting = false;
+    $("sayBtn").disabled = false;
+  }
 };
 loadInfo();
 </script>

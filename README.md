@@ -1,5 +1,7 @@
 # Jarvis : l'assistant vocal de l'agence
 
+> **Graphisme :** l'orbe et ses états sont décrits dans [graphisme de l'orbe](jarvis/docs/graphisme-orbe.md) (travail de Daniel).
+
 > Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.
 
 Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct, tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.

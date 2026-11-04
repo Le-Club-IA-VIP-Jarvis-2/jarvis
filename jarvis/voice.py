@@ -242,13 +242,13 @@ class Speaker:
         self,
         client: gradium.client.GradiumClient,
         voice_id: str,
-        on_audio: Callable[[bytes], Awaitable[None]],
+        on_audio: Callable[[bytes, str], Awaitable[None]],
         on_error: Callable[[str], Awaitable[None]],
     ):
         self.client = client
         self.voice_id = voice_id
         self.on_audio, self.on_error = on_audio, on_error
-        self._queue: asyncio.Queue[str | None] = asyncio.Queue()
+        self._queue: asyncio.Queue[str | tuple[str, str] | None] = asyncio.Queue()
         self._buffer = ""
         self._in_code = False
         self._worker: asyncio.Task | None = None
@@ -273,6 +273,11 @@ class Speaker:
         """Fin d'un bloc de texte : on prononce ce qui reste."""
         self._push(self._buffer)
         self._buffer = ""
+        self._queue.put_nowait(None)
+
+    def say_waiting(self, text: str, phase: str) -> None:
+        """Ajoute une phrase d’attente distincte, avec son état visuel."""
+        self._queue.put_nowait((text, phase))
         self._queue.put_nowait(None)
 
     async def cancel(self) -> None:
@@ -303,14 +308,15 @@ class Speaker:
             if first is None:
                 continue
             try:
-                await self._speak(first)
+                text, phase = first if isinstance(first, tuple) else (first, "voice")
+                await self._speak(text, phase)
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
                 log.warning("TTS : %s", exc)
                 await self.on_error(f"Voix Gradium : {exc}")
 
-    async def _speak(self, first: str) -> None:
+    async def _speak(self, first: str, phase: str) -> None:
         """Une session TTS par bloc de texte : ouverte au premier mot,
         fermée quand le bloc est fini."""
         log.debug("TTS : %r", first)
@@ -324,7 +330,7 @@ class Speaker:
             async def pump_audio():
                 async for msg in tts:
                     if msg.get("type") == "audio":
-                        await self.on_audio(msg["audio"])
+                        await self.on_audio(msg["audio"], phase)
                     elif msg.get("type") == "end_of_stream":
                         return
 

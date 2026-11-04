@@ -1,0 +1,20 @@
+/* Cartes des features dans la page de Jarvis : le cadre, et la place qu'il prend.
+   Isolé de l'orbe et du thème (index.html) : ce fichier ne redéfinit aucune variable,
+   il reprend celles du thème (--bg, --line, --line2, --dim, --accent).
+   Une feature écrit une page dans workspace/<feature>/cartes/ : elle s'affiche ici,
+   dans un cadre isolé (sandbox), et l'orbe se fait petite pour lui laisser la place. */
+#carteWrap { display: none; width: min(860px, 100%); flex: 1 1 auto; min-height: 0; margin-top: 14px;
+             flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden;
+             background: var(--bg); }
+#carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+#carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
+#carte { flex: 1; width: 100%; border: 0; background: var(--bg); }
+#stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
+#stage.avec-carte #carteWrap { display: flex; }
+#stage.avec-carte #orbWrap { width: 92px; }
+#stage.avec-carte #status { margin-top: 8px; }
+#stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
+@media (max-width: 860px) {
+  #stage.avec-carte { padding-top: 110px; }
+  #carteWrap { flex: none; height: 72vh; }
+}

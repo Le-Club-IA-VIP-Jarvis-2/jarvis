@@ -1,5 +1,7 @@
 # JARVIS x Gradium : le kit de départ du Projet Jarvis
 
+> **Graphisme :** l'orbe et ses états sont décrits dans [graphisme de l'orbe](docs/graphisme-orbe.md) (travail de Daniel).
+
 > Ce guide vient du kit d'origine. Pour les règles de ce projet (branches, conception, données), [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
 
 Un assistant vocal qui tourne sur ton PC et pilote **Claude Code** à la voix.

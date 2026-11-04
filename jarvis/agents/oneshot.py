@@ -35,6 +35,8 @@ class OneShotAgent(Agent):
         self._queue: asyncio.Queue[str] = asyncio.Queue()
         self._worker: asyncio.Task | None = None
         self._proc: asyncio.subprocess.Process | None = None
+        self._turn_running = False
+        self._interrupted = False
 
     # -- à implémenter par chaque CLI
     def command(self, prompt: str) -> list[str]:
@@ -61,8 +63,10 @@ class OneShotAgent(Agent):
     async def interrupt(self) -> None:
         while not self._queue.empty():
             self._queue.get_nowait()
+        self._interrupted = self._turn_running
+        self.busy = False
         if self._proc:
-            kill_tree(self._proc)
+            await asyncio.to_thread(kill_tree, self._proc)
 
     async def stop(self) -> None:
         await self.interrupt()
@@ -73,15 +77,22 @@ class OneShotAgent(Agent):
         while True:
             text = await self._queue.get()
             self.busy = True
+            self._turn_running, self._interrupted = True, False
             self.emit(AgentEvent("turn_start", text=text))
             self._final, self._error = "", False
             try:
-                await self._run(self.prompt_for(text))
+                await self.run_turn(text)
             except Exception as exc:
                 self._final, self._error = str(exc), True
-            self.emit(AgentEvent("text_break"))
-            self.emit(AgentEvent("turn_done", text=self._final, data={"is_error": self._error}))
+            self._turn_running = False
             self.busy = not self._queue.empty()
+            self.emit(AgentEvent("text_break"))
+            self.emit(AgentEvent("turn_done", text="Tâche interrompue." if self._interrupted else self._final,
+                                 data={"is_error": self._error and not self._interrupted,
+                                       "interrupted": self._interrupted}))
+
+    async def run_turn(self, text: str) -> None:
+        await self._run(self.prompt_for(text))
 
     async def _run(self, prompt: str) -> None:
         self._proc = proc = await asyncio.create_subprocess_exec(
@@ -94,9 +105,13 @@ class OneShotAgent(Agent):
             **popen_kwargs(),
         )
         stderr_task = asyncio.create_task(proc.stderr.read())
+        if self._interrupted:
+            await asyncio.to_thread(kill_tree, proc)
         other = []  # lignes non JSON : souvent un message d'erreur ou de connexion
         try:
             while line := await proc.stdout.readline():
+                if self._interrupted:
+                    continue
                 try:
                     msg = json.loads(line)
                 except json.JSONDecodeError:

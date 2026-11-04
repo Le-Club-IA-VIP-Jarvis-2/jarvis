@@ -54,10 +54,16 @@ def test_relance_apres_plantage(tmp_path, monkeypatch):
 class FauxSpeaker:
     def __init__(self):
         self.dit = []
+        self.phases = []
         self._bloc = ""
 
     def say(self, t):
         self._bloc += t
+
+    def say_waiting(self, t, phase):
+        """Phrase d'attente avec l'état visuel de l'orbe (travail de Daniel)."""
+        self.dit.append(t.strip())
+        self.phases.append(phase)
 
     def end(self):
         if self._bloc.strip():
@@ -90,6 +96,8 @@ def test_phrase_attente_si_silence(session):
     dit = asyncio.run(scenario())
     assert dit, "aucune phrase d'attente après le délai"
     assert "biens" in dit[0]  # elle dit ce que fait l agent : « Je travaille sur la recherche des biens. »
+    # Le rapprochement est une recherche : l'orbe de Daniel passe en « recherche ».
+    assert s.speaker.phases[0] == "searching"
 
 
 def test_message_oral_apres_plantage(session):
