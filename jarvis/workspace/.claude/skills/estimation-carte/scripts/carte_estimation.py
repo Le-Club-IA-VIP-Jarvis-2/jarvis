@@ -182,7 +182,7 @@ def prix_annonce(f: dict) -> tuple[str | None, float | None]:
 
 
 def repere_secteur(fiche: dict, workspace: pathlib.Path) -> str:
-    """Le repère public du secteur, depuis dvf.py, sans réseau. Jamais un avis de valeur."""
+    """Le prix du secteur, depuis dvf.py, sans réseau (une donnée publique, pas la valeur du bien)."""
     b = fiche.get("bien") or {}
     if valeur(b, "type_bien") not in ("appartement", "maison") or not valeur(b, "surface_habitable_m2"):
         return ""
@@ -200,14 +200,12 @@ def repere_secteur(fiche: dict, workspace: pathlib.Path) -> str:
             return ""
         mesure = f"{euros(r['valeur'])}/m²" if r["mesure"] == "prix_m2" else f"prix médian {euros(r['valeur'])}"
         evo = texte_evolution(r.get("evolution_pct"))
-        return (f'<p class="repere">Repère des {e(r["source"])}, {e(r["libelle"])}, {e(r["perimetre"])} : '
-                f'<b>{e(mesure)}</b>{", " + e(evo) if evo else ""} ({e(r["periode"])})'
-                f'<small>Repère public, pas un avis de valeur. Pas de ventes publiques en Alsace-Moselle.</small></p>')
+        return (f'<p class="repere">Secteur : <b>{e(mesure)}</b>{", " + e(evo) if evo else ""}'
+                f'<small>notaires d&#x27;Alsace-Moselle, ventes {e(r["periode"])}</small></p>')
     t = d.get("tendance") or {}
     evo = f", {texte_evolution(t['evolution_pct'])} sur un an" if "evolution_pct" in t else ""
-    return (f'<p class="repere">Repère DVF du secteur, {e(d["zone"])} : <b>{e(euros(d["mediane_m2"]))}/m²</b>'
-            f'{e(evo)}<small>Médiane de {d["ventes"]} ventes {e(d["de_comparables"])}, {e(d["periode"])}. '
-            f'Repère public, pas un avis de valeur.</small></p>')
+    return (f'<p class="repere">Secteur : <b>{e(euros(d["mediane_m2"]))}/m²</b>{e(evo)}'
+            f'<small>ventes publiques, {e(d["periode"])}</small></p>')
 
 
 def _info(etiquette: str, v) -> str:
