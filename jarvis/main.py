@@ -363,6 +363,9 @@ class VoiceSession:
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
+            # Clôt le tour ouvert (phrases d'attente, écran) et le dit à l'oral.
+            HUB.agent.emit(AgentEvent("turn_done", text=f"Agent : {exc}",
+                                      data={"is_error": True, "injoignable": True}))
 
     # -- phrases d'attente
     def _stop_fillers(self) -> None:
@@ -421,7 +424,16 @@ class VoiceSession:
             self.speaker.say("J'ai besoin de ton autorisation, regarde l'écran. ")
             self.speaker.end()
         elif ev.kind == "turn_done" and ev.data.get("is_error") and not self.muted:
-            if not self.spoke_this_turn and ev.text != "Tâche interrompue.":
+            if ev.data.get("injoignable"):
+                self.speaker.say("Désolé, je n'arrive pas à joindre mon assistant. "
+                                 "Réessaie dans un instant. ")
+                self.speaker.end()
+            elif ev.data.get("crash"):
+                # Claude Code a planté : il est relancé tout seul, la demande est perdue.
+                self.speaker.say("Désolé, j'ai eu un souci technique et je redémarre. "
+                                 "Peux-tu répéter ta demande ? ")
+                self.speaker.end()
+            elif not self.spoke_this_turn and ev.text != "Tâche interrompue.":
                 self.speaker.say("Désolé, ça n'a pas marché. Le détail est à l'écran. ")
                 self.speaker.end()
 

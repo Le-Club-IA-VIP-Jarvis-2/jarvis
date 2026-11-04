@@ -81,6 +81,8 @@ class ClaudeCodeAgent(Agent):
         self._permissions: dict[str, dict] = {}  # request_id -> input de l'outil
         self._lock = asyncio.Lock()
         self._initialized = False               # le processus a-t-il démarré correctement ?
+        self._stopped = False                   # arrêt volontaire : pas de relance
+        self._crashes: list[float] = []         # heures des derniers plantages
 
     # ------------------------------------------------------------ cycle de vie
 
@@ -117,6 +119,7 @@ class ClaudeCodeAgent(Agent):
 
     async def start(self) -> None:
         self._initialized = False
+        self._stopped = False
         self.proc = await asyncio.create_subprocess_exec(
             *self._args(),
             cwd=self.config.workdir,
@@ -129,6 +132,7 @@ class ClaudeCodeAgent(Agent):
         self._reader = asyncio.create_task(self._read_loop(self.proc))
 
     async def stop(self) -> None:
+        self._stopped = True
         proc, self.proc = self.proc, None
         if proc:
             kill_tree(proc)
@@ -154,12 +158,20 @@ class ClaudeCodeAgent(Agent):
         self._pending += 1
         self._inflight.append(text)
         self.busy = True
-        await self._write({
-            "type": "user",
-            "message": {"role": "user", "content": [{"type": "text", "text": text}]},
-            "parent_tool_use_id": None,
-            "session_id": self.session_id or "",
-        })
+        try:
+            await self._write({
+                "type": "user",
+                "message": {"role": "user", "content": [{"type": "text", "text": text}]},
+                "parent_tool_use_id": None,
+                "session_id": self.session_id or "",
+            })
+        except Exception:
+            # Claude Code ne démarre pas : la demande n'est pas en cours.
+            self._pending = max(0, self._pending - 1)
+            if text in self._inflight:
+                self._inflight.remove(text)
+            self.busy = self._pending > 0
+            raise
 
     async def interrupt(self) -> None:
         if self.busy and self.proc and self.proc.returncode is None:
@@ -216,10 +228,28 @@ class ClaudeCodeAgent(Agent):
                 self._pending, self.busy = 0, False
                 self.emit(AgentEvent(
                     "turn_done", text=short(err or "Claude Code s'est arrêté.", 400),
-                    data={"is_error": True},
+                    data={"is_error": True, "crash": True},
                 ))
             elif err:
                 self.emit(AgentEvent("error", text=short(err, 400)))
+            await self._restart_after_crash()
+
+    async def _restart_after_crash(self) -> None:
+        """Relance Claude Code tout de suite après un plantage, en gardant la
+        conversation (--resume). Au plus 3 relances par minute : au-delà, la
+        relance se fera à la prochaine demande, pour ne pas boucler."""
+        now = asyncio.get_running_loop().time()
+        self._crashes = [t for t in self._crashes if now - t < 60] + [now]
+        if len(self._crashes) > 3:
+            self.emit(AgentEvent("error", text="Claude Code plante en boucle : relance à la prochaine demande."))
+            return
+        await asyncio.sleep(1)
+        async with self._lock:
+            if self.proc is None and not self._stopped:
+                try:
+                    await self.start()
+                except Exception as exc:
+                    self.emit(AgentEvent("error", text=f"Relance de Claude Code impossible : {exc}"))
 
     def _handle(self, msg: dict) -> None:
         kind = msg.get("type")
