@@ -509,9 +509,15 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         await ws.send_json({"type": "error", "message": "GRADIUM_API_KEY manquante dans .env"})
         await ws.close()
         return
-    if HUB.session:  # une seule page à la fois : l'ancienne est déconnectée
+    # Une seule page à la fois. Une nouvelle page ne coupe jamais en silence celle
+    # qui est active : elle est refusée (4001) et propose « Reprendre ici ». Ce n'est
+    # qu'après ce clic (takeover) que l'ancienne est fermée (4000), avec le même bouton.
+    if HUB.session:
+        if not start.get("takeover"):
+            await ws.close(code=4001, reason="Jarvis est déjà ouvert sur un autre écran")
+            return
         with contextlib.suppress(Exception):
-            await HUB.session.ws.close(code=4000, reason="Ouvert dans un autre onglet")
+            await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE))
     HUB.session = session
     await session.send_json({"type": "hello", "activity": HUB.activity,
