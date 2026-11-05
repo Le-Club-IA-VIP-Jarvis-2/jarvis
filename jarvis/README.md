@@ -200,7 +200,7 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 
 Jarvis tourne aussi sur le VPS de l'équipe, dans un conteneur, derrière Traefik et un mot de passe. Ce dépôt y est cloné dans `/home/deploy/jarvis`, à côté de la configuration du serveur (`/home/deploy/stack`, dépôt de l'infra). Le `Dockerfile` de ce dossier ne contient que Python, Node et Claude Code : le dépôt entier est monté dans le conteneur, et le VPS récupère les nouveautés par un `git pull` de `main`.
 
-- **Mettre à jour le VPS** après une fusion sur `main` : job manuel `deploy:jarvis` dans le CI du dépôt de l'infra (`vps-ovh-3`).
+- **Mettre à jour le VPS** après une fusion sur `main` : « Run pipeline » sur `main` dans le CI du dépôt de l'infra (`vps-ovh-3`). Le pipeline déploie le serveur puis Jarvis, tout seul.
 - **Les fichiers de travail du VPS** (`workspace/`, `data/agence/`, `memory/`) restent sur le VPS : ils sont ignorés par git.
 - **Une nouvelle bibliothèque** dans `requirements.txt` est installée au déploiement suivant, sans autre action.
 - **Une nouvelle version de Claude Code** : changer `CLAUDE_CODE_VERSION` dans le `Dockerfile`.
