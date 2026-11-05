@@ -121,16 +121,12 @@
     #ficheBar i, .fcard { transition: none; }
   }
 
-  @media (max-width: 1240px) {
-    #fiche { width: 280px; }
-    #side { width: 300px; }
-  }
-  @media (max-width: 960px) {
+  @media (max-width: 1240px) { #fiche { width: 280px; } }
+  @media (max-width: 860px) {
+    #fiche { display: none; }  /* le téléphone n'a de place que pour l'orbe (page.css) */
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
-    #stage { order: 1; padding-top: 110px; min-height: 80vh; }
-    #fiche { order: 2; width: 100%; border-right: 0; border-top: 1px solid var(--line); }
-    #ficheCards { flex: none; height: 640px; }
-    #side { order: 3; width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
+    #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
+    #stage { padding-top: 110px; }
   }
 </style>
 <link rel="stylesheet" href="static/page.css?v=1">
