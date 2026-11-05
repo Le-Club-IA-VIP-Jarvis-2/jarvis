@@ -50,11 +50,12 @@ RUN groupadd -g "${JARVIS_GID}" jarvis \
  && useradd -u "${JARVIS_UID}" -g "${JARVIS_GID}" -m -d /home/jarvis -s /usr/sbin/nologin jarvis
 
 # HOME garde la connexion et les conversations de Claude Code : volume sur le VPS.
+# Pas de JARVIS_HOST ici : l'image écoute sur 127.0.0.1 par défaut. Seul le
+# compose du VPS, derrière Traefik et sa basicAuth, pose JARVIS_HOST=0.0.0.0.
 ENV PATH=/opt/venv/bin:$PATH \
     HOME=/home/jarvis \
     PYTHONUNBUFFERED=1 \
     DISABLE_AUTOUPDATER=1 \
-    JARVIS_HOST=0.0.0.0 \
     JARVIS_OPEN_BROWSER=false
 
 USER jarvis
