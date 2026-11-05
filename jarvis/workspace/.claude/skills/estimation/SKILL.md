@@ -1,7 +1,7 @@
 ---
 name: estimation
 description: Voice capture of a real estate valuation (avis de valeur). Use when the user says "nouvelle estimation", "créer une estimation", "faire une estimation", or asks to resume or complete an estimation.
-allowed-tools: Read, Bash(ls:*)
+allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/estimation-carte/scripts/carte_estimation.py:*)
 ---
 
 # Estimation vocale
@@ -31,7 +31,7 @@ Everything you write is read aloud in French.
 4. **Ask for missing required fields**, following the order of the tables below. Group related questions (« Combien de pièces et de chambres ? »).
 5. **Offer the optional fields** in one single question once required fields are handled. Accept a refusal without insisting.
 6. **Recap** the essentials aloud, naming any field still unknown, and ask for confirmation.
-7. **Send the final status** only after confirmation, then say it is saved in a few words.
+7. **Send the final status** only after confirmation, then say it is saved in a few words. Once that message and its block are sent, run `ls -t estimations/*.json` to find the file, then `python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json --pdf`: the screen shows the estimation and the card links to the avis de valeur.
 
 The agent can interrupt, add something else or go back at any time. If they stop midway, say it can be resumed later: the fiche stays `brouillon`.
 
