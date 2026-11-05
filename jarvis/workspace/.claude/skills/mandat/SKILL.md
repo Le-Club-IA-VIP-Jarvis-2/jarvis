@@ -154,6 +154,8 @@ The script fills the mandate template (`../../data/mandats/docs/modeles/mandat.h
 
 Never read the JSON aloud: turn it into one short sentence.
 
+Always use `python`, never `python3`: Jarvis runs in its venv, where `python` exists on every system. Only `python` commands are allowed.
+
 TODO: the rule for these two commands in the shared `settings.json` (Brian asks Muriel, owner of the common files).
 
 ## Storage
