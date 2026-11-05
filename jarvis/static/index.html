@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="static/pulse-inner.css">
+<link rel="stylesheet" href="static/cartes.css?v=2">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -41,6 +42,7 @@
   #status { margin-top: 30px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: var(--dim); text-align: center; }
   #status b { color: var(--accent); font-weight: 600; }
   #status.error b { color: var(--err); }
+  #status .reprendre { display: block; margin: 14px auto 0; padding: 10px 22px; font-size: 14px; letter-spacing: .05em; text-transform: none; border-color: var(--accent); color: var(--accent); }
 
   html, #transcript, #feed { scrollbar-width: none; }
   html::-webkit-scrollbar, #transcript::-webkit-scrollbar, #feed::-webkit-scrollbar { display: none; }
@@ -88,15 +90,67 @@
   .error > .dot, .dot.error { background: var(--err); animation: none; }
   @keyframes blink { to { opacity: .25; } }
 
+  /* ---------------------------------------------------------------- fiche */
+  #fiche { width: 330px; flex-shrink: 0; border-right: 1px solid var(--line); background: rgba(11,16,28,.85); display: flex; flex-direction: column; min-height: 0; }
+  #fiche[hidden] { display: none; }
+  #ficheHead { padding: 16px; border-bottom: 1px solid var(--line); }
+  #ficheHead h2 { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  #ficheCount { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+  #ficheBar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+  #ficheBar i { display: block; height: 100%; width: 0; background: var(--accent2); transition: width .35s ease; }
+  #ficheStatut { margin-top: 8px; font-size: 11px; color: var(--dim); }
+  /* Une pile en désordre : la carte qui vient de changer passe devant. */
+  #ficheCards { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+  .fcard {
+    position: absolute; left: 16px; right: 16px; padding: 10px 12px; cursor: pointer;
+    background: #0f1728; border: 1px solid rgba(158,107,250,.4); border-radius: 10px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.45);
+    transform: translateX(var(--x, 0)) rotate(var(--r, 0));
+    transition: top .35s ease, transform .35s ease, border-color .3s;
+  }
+  .fcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fcard.front { transform: none; box-shadow: 0 12px 30px rgba(0,0,0,.7); }
+  .fcard.pop { animation: cardPop .5s ease; }
+  @keyframes cardPop { 0% { transform: translateY(18px) scale(.96); } 45% { transform: translateY(-8px) scale(1.04); } }
+  .fcard.full { border-color: var(--accent2); }  /* le violet de l'orbe */
+  .fcard h3 { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .fcard h3 span { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+  .fcard ul { list-style: none; display: grid; gap: 5px; }
+  .fitem { display: grid; grid-template-columns: 16px 1fr; gap: 8px; font-size: 12px; line-height: 1.35; color: var(--dim); }
+  .fitem .box { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-size: 10px; line-height: 1; font-weight: 700; color: var(--bg); margin-top: 1px; }
+  .fitem .v { display: block; color: #a9bcdf; font-size: 11px; overflow-wrap: anywhere; }
+  .fitem.fait { color: var(--text); }
+  .fitem.fait .box { background: var(--ok); border-color: var(--ok); }
+  .fitem.inconnu { color: var(--warn); }
+  .fitem.inconnu .box { border-color: var(--warn); color: var(--warn); }
+  .fitem.new .box { animation: tick .45s ease; }
+  @keyframes tick { 40% { transform: scale(1.45); } }
+  @media (prefers-reduced-motion: reduce) {
+    .fitem.new .box, .fcard.pop { animation: none; }
+    #ficheBar i, .fcard { transition: none; }
+  }
+
+  @media (max-width: 1240px) { #fiche { width: 280px; } }
   @media (max-width: 860px) {
+    #fiche { display: none; }  /* le téléphone n'a de place que pour l'orbe (page.css) */
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
     #stage { height: 100svh; min-height: 100svh; padding-top: 110px; }
     #transcript { max-height: min(20vh, 160px); }
   }
 </style>
+<link rel="stylesheet" href="static/page.css?v=1">
 </head>
 <body>
+  <aside id="fiche" hidden aria-label="Ce qui est obligatoire dans la fiche">
+    <div id="ficheHead">
+      <h2><span id="ficheTitre"></span><span id="ficheCount"></span></h2>
+      <div id="ficheBar"><i></i></div>
+      <div id="ficheStatut"></div>
+    </div>
+    <div id="ficheCards"></div>
+  </aside>
+
   <main id="stage">
     <div id="top">
       <select id="voice" title="Voix de Jarvis"></select>
@@ -104,6 +158,7 @@
       <span class="spacer"></span>
       <button id="stopBtn" disabled title="Arrête la discussion et le microphone">Stop</button>
       <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
+      <button id="journalBtn" aria-controls="side" aria-expanded="false" title="Ce que fait Jarvis, action par action">Activité</button>
     </div>
     <div id="checks"></div>
 
@@ -112,6 +167,10 @@
       <canvas id="orb"></canvas>
     </div>
     <div id="status">clique l'orbe pour <b>parler</b> ou écris ci-dessous</div>
+    <section id="carteWrap" aria-label="Carte">
+      <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
+      <iframe id="carte" sandbox="allow-scripts" title="Carte affichée par Jarvis"></iframe>
+    </section>
     <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
     <form id="say" autocomplete="off" data-beam="jarvis-pulse" data-active style="--beam-strength:1">
       <span data-beam-bloom aria-hidden="true"></span>
@@ -122,7 +181,7 @@
   </main>
 
   <aside id="side">
-    <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2></div>
+    <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2><button id="journalFermer">Fermer</button></div>
     <div id="feed">
       <div id="perms"></div>
       <div id="turns"><div id="empty">Aucune tâche pour l'instant. Parle à Jarvis.</div></div>
@@ -133,6 +192,8 @@
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
 import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
 import "./static/pulse-inner.mjs";
+import { installerCartes } from "./static/cartes.js?v=2";
+import { installerPage } from "./static/page.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
@@ -149,10 +210,16 @@ let thinkingAfterSearch = false;
 let orbDocked = false, orbMovement;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-function toolPhase(tool) {
-  if (/(?:^|[_.-])file[_.-]?search(?:$|[_.-])/i.test(tool)) return "working";
-  return /(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)
-    ? "searching" : "working";
+/* Branchement des états sur notre socle : une lecture (Read, Grep, Glob, ls, cat...)
+   ou un script de recherche des skills (rapprochement, lecture des mandats, DVF) est
+   une recherche. Le reste (Write, Edit, Bash, Skill...) est un travail. */
+const LECTURES = new Set(["Read", "Grep", "Glob", "NotebookRead", "WebSearch", "WebFetch"]);
+const SCRIPTS_RECHERCHE = /rapproch|voir_mandats|lecture.?mandats|dvf|reperes|cherch|consult|regard|lis |lire|\b(?:ls|cat|head|grep|find)\b/i;
+function toolPhase(tool, label = "") {
+  if (LECTURES.has(tool)) return "searching";
+  if (/(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)) return "searching";
+  if (tool === "Bash" && SCRIPTS_RECHERCHE.test(label)) return "searching";
+  return "working";
 }
 
 function setStatus(html) {
@@ -178,7 +245,7 @@ if (orb.supported) orb.start(); else $("orbWrap").classList.add("nowebgl");
 
 function refreshOrb(restartError = false) {
   const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
-  const searching = activeTools.some(step => toolPhase(step.tool) === "searching");
+  const searching = activeTools.some(step => toolPhase(step.tool, step.label) === "searching");
   const state = !running ? "idle"
     : searching ? "searching"
     : activeTools.length ? "working"
@@ -256,6 +323,7 @@ async function loadInfo() {
       const o = new Option(v.name, v.voice_id, false, v.voice_id === info.default_voice_id);
       $("voice").add(o);
     }
+    renderFiche(info.fiche);
     const c = info.checks, lines = [];
     if (!c.gradium_key) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env");
     if (!c.agent_cli) lines.push(`Commande « ${c.agent_cli_name} » introuvable : installe l'agent`);
@@ -355,14 +423,121 @@ function showPermission(ev) {
   permsEl.append(card);
 }
 
+/* ------------------------------------------------------------ cartes (static/cartes.js) */
+const cartes = installerCartes({ send, apresAction: () => { userLine = null; } });
+
+/* ------------------------------------------------------------ cartes de la fiche */
+const STATUTS = { brouillon: "En cours", a_completer: "À compléter", complete: "Complète" };
+const MARKS = { fait: "✓", inconnu: "?", manquant: "" };
+const TILTS = [["-5px", "-2.2deg"], ["7px", "1.6deg"], ["-2px", "-1.1deg"], ["8px", "2.3deg"],
+               ["-7px", "-1.7deg"], ["4px", "1.2deg"], ["-4px", "-2.5deg"]];
+let ficheStates = null;  // ce qui était affiché, pour repérer ce qui vient de changer
+const ficheNodes = new Map();  // titre de la carte -> son élément
+let ficheOrder = [];           // de la carte la plus au fond à celle de devant
+
+function stackCards() {
+  const list = $("ficheCards"), nodes = [...ficheNodes.values()];
+  if (!nodes.length) return;
+  // Les cartes gardent leur place dans la pile : chacune laisse voir le haut de la précédente.
+  const tallest = Math.max(...nodes.map((n) => n.offsetHeight));
+  const room = list.clientHeight - tallest - 20;
+  const step = Math.min(120, Math.max(34, room / Math.max(1, nodes.length - 1)));
+  nodes.forEach((node, i) => {
+    const top = Math.min(10 + i * step, list.clientHeight - node.offsetHeight - 10);
+    node.style.top = `${Math.max(4, top)}px`;
+  });
+  ficheOrder.forEach((title, i) => {
+    const node = ficheNodes.get(title);
+    node.style.zIndex = i + 1;
+    node.classList.toggle("front", i === ficheOrder.length - 1);
+  });
+}
+
+function bringToFront(title) {
+  ficheOrder = [...ficheOrder.filter((t) => t !== title), title];
+  stackCards();
+  const node = ficheNodes.get(title);
+  node.classList.remove("pop");
+  void node.offsetWidth;  // relance l'animation
+  node.classList.add("pop");
+}
+window.addEventListener("resize", stackCards);
+
+function renderFiche(fiche) {
+  $("fiche").hidden = !fiche;
+  if (!fiche) {
+    ficheStates = null; ficheOrder = [];
+    ficheNodes.forEach((node) => node.remove());
+    ficheNodes.clear();
+    return;
+  }
+  const states = {}, touched = [];
+  $("ficheTitre").textContent = fiche.titre;
+  $("ficheCount").textContent = `${fiche.faits} / ${fiche.total}`;
+  $("ficheBar").querySelector("i").style.width = `${fiche.total ? (100 * fiche.faits) / fiche.total : 0}%`;
+  $("ficheStatut").textContent = [STATUTS[fiche.statut] || fiche.statut, fiche.nom].filter(Boolean).join(" · ");
+  const list = $("ficheCards");
+  const titles = fiche.cartes.map((c) => c.titre);
+  for (const [title, node] of ficheNodes) {
+    if (!titles.includes(title)) { node.remove(); ficheNodes.delete(title); }
+  }
+  ficheOrder = ficheOrder.filter((t) => titles.includes(t));
+  if (fiche.faits === 0) ficheOrder = [];  // nouvelle fiche : la pile repart de zéro
+  fiche.cartes.forEach((card, index) => {
+    let box = ficheNodes.get(card.titre);
+    if (!box) {
+      box = el("section");
+      box.tabIndex = 0;
+      const [x, r] = TILTS[index % TILTS.length];
+      box.style.setProperty("--x", x);
+      box.style.setProperty("--r", r);
+      box.onclick = () => bringToFront(card.titre);
+      box.onkeydown = (e) => { if (e.key === "Enter") bringToFront(card.titre); };
+      ficheNodes.set(card.titre, box);
+      list.append(box);
+    }
+    if (!ficheOrder.includes(card.titre)) ficheOrder.push(card.titre);
+    const done = card.champs.filter((c) => c.etat === "fait").length;
+    box.classList.toggle("fcard", true);
+    box.classList.toggle("full", done === card.champs.length);
+    const title = el("h3", "", card.titre);
+    title.append(el("span", "", `${done} / ${card.champs.length}`));
+    const ul = el("ul");
+    for (const item of card.champs) {
+      states[item.cle] = item.etat;
+      const changed = ficheStates && ficheStates[item.cle] !== item.etat;
+      const fresh = changed && item.etat !== "manquant";
+      if (fresh && !touched.includes(card.titre)) touched.push(card.titre);
+      const li = el("li", `fitem ${item.etat}${fresh ? " new" : ""}`);
+      const label = el("span", "", item.libelle);
+      if (item.etat === "inconnu") label.append(el("span", "v", "Inconnu pour l'instant"));
+      else if (item.valeur) label.append(el("span", "v", item.valeur));
+      li.append(el("span", "box", MARKS[item.etat]), label);
+      ul.append(li);
+    }
+    box.replaceChildren(title, ul);
+  });
+  // L'ordre du document suit celui des cartes, pour le clavier et les lecteurs d'écran.
+  fiche.cartes.forEach((card) => list.append(ficheNodes.get(card.titre)));
+  const ordered = titles.map((t) => [t, ficheNodes.get(t)]);
+  ficheNodes.clear();
+  ordered.forEach(([t, n]) => ficheNodes.set(t, n));
+  ficheStates = states;
+  stackCards();
+  touched.forEach(bringToFront);
+}
+
 /* ------------------------------------------------------------ messages du serveur */
 function onServerMessage(msg) {
+  cartes.onMessage(msg);
   switch (msg.type) {
     case "hello":
       busy = msg.busy;
       activeTurn = msg.activity.findLast(turn => turn.status === "running") ?? null;
       for (const t of msg.activity) renderTurn(t);
+      renderFiche(msg.fiche);
       break;
+    case "fiche": renderFiche(msg.fiche); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
     case "audio_phase":
@@ -393,10 +568,11 @@ function onServerMessage(msg) {
         thinkingAfterSearch = false;
       }
       if (msg.event === "tool_end" && !stopPending) {
-        const tool = msg.tool_name || msg.turn?.steps.find(step => step.id === msg.tool_id)?.tool;
+        const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
+        const tool = msg.tool_name || step?.tool;
         if (tool) {
           clearTimeout(toolPhaseTimer);
-          if (toolPhase(tool) === "searching") {
+          if (toolPhase(tool, step?.label || msg.text || "") === "searching") {
             recentToolPhase = null;
             thinkingAfterSearch = busy;
           } else {
@@ -466,9 +642,11 @@ async function start() {
   }
 }
 
-function connect(withVoice = false) {
+function connect(withVoice = false, takeover = false) {
   if (!withVoice && connectionReady && ws?.readyState < WebSocket.CLOSING) return connectionReady;
   const previous = ws;
+  // Remplacer sa propre connexion (texte puis voix) n'est pas reprendre un autre écran.
+  takeover = takeover || !!previous;
   const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws = socket;
   voiceMode = withVoice;
@@ -506,7 +684,8 @@ function connect(withVoice = false) {
 
   socket.onopen = () => {
     if (ws !== socket) return;
-    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice }));
+    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover,
+                                 carte: previous ? cartes.courante() : null }));
   };
   socket.onmessage = (ev) => {
     if (ws !== socket) return;
@@ -530,12 +709,23 @@ function connect(withVoice = false) {
     if (ws !== socket) return;
     const was = running;
     cleanup();
-    if (ev.code === 4000) showOrbError(ev.reason);
+    // Une seule page parle à Jarvis : 4001 = elle est déjà ouverte ailleurs (rien n'est coupé),
+    // 4000 = une autre page a repris la main. Dans les deux cas, un bouton pour la reprendre ici.
+    if (ev.code === 4000 || ev.code === 4001) showTakeover(ev.code === 4001
+      ? "Jarvis est déjà ouvert sur un autre écran" : "Jarvis a été repris sur un autre écran");
     else if (ev.code === 4003) showOrbError("connexion refusée (origine)");
     else if ((!was || ev.code === 1006) && !statusEl.classList.contains("error")) showOrbError("Impossible de se connecter à Jarvis.");
     else if (was && !statusEl.classList.contains("error")) setStatus("session <b>terminée</b>");
   };
   return connectionReady;
+}
+
+function showTakeover(message) {
+  setStatus("<b></b>");
+  statusEl.firstElementChild.textContent = message;
+  const btn = el("button", "reprendre", "Reprendre ici");
+  btn.onclick = (e) => { e.stopPropagation(); connect(false, true); };
+  statusEl.append(btn);
 }
 
 function stop() {
@@ -634,6 +824,7 @@ $("say").onsubmit = async (e) => {
     $("sayBtn").disabled = false;
   }
 };
+installerPage();
 loadInfo();
 </script>
 </body>

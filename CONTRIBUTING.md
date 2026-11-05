@@ -30,6 +30,40 @@ git switch -c <prenom>/<feature> origin/feature/<feature>
 
 **Les fusions et la mise à jour de ta branche sont faites par le responsable des fusions.** Avant de commiter, vérifie ta branche avec `git status`, et ajoute tes fichiers un par un, sans `git add .`.
 
+## Les pull requests (responsable des fusions)
+
+Les développeurs n'ouvrent pas de pull request : ils poussent leur branche et préviennent le responsable des fusions. Cette section s'adresse à lui.
+
+### Quand ouvrir une pull request
+
+| De | Vers | Quand |
+|---|---|---|
+| `<prenom>/<feature>` | `feature/<feature>` | Un développeur dit que son travail est prêt |
+| `feature/<feature>` | `main` | La feature est testée et prête à être assemblée avec les autres |
+| `<prenom>/socle` | `main` | Un changement des fichiers communs est prêt |
+
+Jamais de pull request d'une branche de développeur directement vers `main`.
+
+### L'ouvrir sur GitHub
+
+1. Onglet **Pull requests**, puis **New pull request**.
+2. Choisis **base** (la branche qui reçoit) et **compare** (la branche qui apporte le travail). GitHub propose `main` par défaut : vérifie toujours la base.
+3. Le titre suit la forme `<Zone> : <ce que ça apporte, en une phrase>`, par exemple `Mandat : saisie vocale du mandat simple de vente`.
+4. La description se préremplit avec le modèle `.github/pull_request_template.md` : remplis chaque section, et écris « Rien » si une section est vide.
+5. Clique sur **Create pull request**.
+
+Ignore les bandeaux jaunes « Compare & pull request » qui apparaissent après un push : ils proposent toujours `main` comme base, ce qui est souvent faux.
+
+### Fusionner
+
+- Coche d'abord toutes les cases « Avant de fusionner » du modèle.
+- Choisis **Create a merge commit**. N'utilise pas « Squash and merge » : il effacerait l'historique de chaque développeur.
+- Ne supprime pas la branche du développeur après la fusion, il continue souvent dessus. Le réglage GitHub « Automatically delete head branches » (Settings > General > Pull Requests) reste décoché.
+
+### Après la fusion
+
+Préviens sur Discord, dans le salon de la feature : ce qui est fusionné, dans quelle branche, et ce que chacun doit faire (par exemple relancer `start.sh` ou `start.bat` pour installer de nouvelles bibliothèques).
+
 ## Où ranger les fichiers
 
 ```
@@ -37,7 +71,7 @@ jarvis/                                      # Socle : voir « Les fichiers comm
 └── workspace/.claude/skills/<skill>/        # Le skill de ta feature
 data/
 ├── schema/                                  # Le format commun
-└── <feature>/docs/                          # Spec, modèles, exemples/
+└── <feature>/docs/                          # Spec, obligatoires.json, modèles, exemples/
 ```
 
 - **Noms des features :** `estimations`, `mandats`, `acquereurs`.
@@ -49,9 +83,10 @@ data/
 
 1. Écrire `data/<feature>/docs/spec.md`, sur le modèle de `data/estimations/docs/spec.md`.
 2. La faire valider par la direction de l'agence, avant de coder.
-3. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
-4. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
-5. Tester à la voix avec les exemples fictifs.
+3. Lister les champs obligatoires dans `data/<feature>/docs/obligatoires.json`, sur le modèle de celui des estimations. La page de Jarvis en fait des cartes, cochées au fil de la dictée.
+4. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
+5. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
+6. Tester à la voix avec les exemples fictifs.
 
 La forme technique est décidée : chaque feature est un skill de Jarvis.
 
@@ -59,11 +94,12 @@ La forme technique est décidée : chaque feature est un skill de Jarvis.
 
 Ne les modifie pas sans l'accord du responsable du socle :
 
-- `jarvis/main.py`, `voice.py`, `agents/`, `static/`
+- `jarvis/main.py`, `voice.py`, `fiches.py`, `agents/`, `static/`
 - `jarvis/jarvis.md` : personnalité et ton
 - `jarvis/fillers.py` : phrases d'attente. Une feature ne crée pas les siennes, elle demande à y ajouter son sujet si besoin
 - `jarvis/workspace/.claude/settings.json` et `hooks/` : droits et garde-fou
-- `data/schema/` : format commun
+- `data/schema/` : format commun et glossaire
+- `jarvis/vocabulaire.txt` : mots que l'écoute doit bien reconnaître, un par ligne, sans espace. Une feature demande à y ajouter les siens
 - Les dossiers des autres features
 
 ## Le format commun des données
@@ -87,6 +123,7 @@ Lis `data/schema/README.md` avant toute conception.
 **Dans la saisie**
 - Les informations peuvent arriver en vrac : Jarvis les range et ne redemande pas ce qui a été dit.
 - Il demande les champs obligatoires manquants, et propose le reste une seule fois.
+- Il répond d'abord, sans outil : le bloc `<fiche>` de son message enregistre aussitôt la fiche (`jarvis/fiches.py`, voir `docs/modele-skill.md`).
 - Il n'invente jamais de valeur : ce qui n'a pas été dit reste vide.
 - La dernière information donnée remplace la précédente.
 - Il relit le téléphone, l'e-mail et l'adresse, signale les incohérences sans les corriger, et récapitule avant d'enregistrer.

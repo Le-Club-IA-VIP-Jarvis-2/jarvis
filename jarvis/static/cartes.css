@@ -1,0 +1,32 @@
+/* Cartes des features dans la page de Jarvis : le cadre, et la place qu'il prend.
+   Isolé de l'orbe et du thème (index.html) : ce fichier ne redéfinit aucune variable,
+   il reprend celles du thème (--bg, --line, --line2, --dim, --accent).
+   Une feature écrit une page dans workspace/<feature>/cartes/ : elle s'affiche ici,
+   dans un cadre isolé (sandbox), et l'orbe se fait petite pour lui laisser la place. */
+#carteWrap { display: none; width: min(860px, 100%); flex: none; margin-top: 14px;
+             flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden;
+             background: var(--bg); }
+#carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+#carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
+#carte { display: block; width: 100%; height: 70vh; border: 0; background: var(--bg); }
+/* Sur ordinateur, la page défile à la molette quand une carte est ouverte, sans barre visible. */
+@media (min-width: 861px) {
+  body:has(#stage.avec-carte) { height: auto; min-height: 100vh; overflow: visible; }
+  #stage.avec-carte { min-height: 100vh; padding-bottom: 48px; }
+  #stage.avec-carte #say { position: sticky; bottom: 16px; z-index: 20; padding: 8px; border-radius: 12px;
+                           background: rgba(5,7,13,.86); backdrop-filter: blur(8px); }
+}
+#stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
+#stage.avec-carte #carteWrap { display: flex; }
+#stage.avec-carte #orbWrap { width: 92px; }
+#stage.avec-carte #status { margin-top: 8px; }
+#stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
+/* Téléphone : la carte s'ouvre en plein écran, avec une fermeture bien visible. */
+@media (max-width: 860px) {
+  #carte { height: auto; flex: 1; }
+  #carteWrap { position: fixed; inset: 0; z-index: 40; width: 100vw; height: 100dvh; margin: 0; border: 0;
+               border-radius: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #carteHead { padding: calc(8px + env(safe-area-inset-top)) 8px 8px 16px; }
+  #carteClose { min-height: 44px; min-width: 96px; font-size: 14px; }
+  #stage.avec-carte { padding-top: 12px; }
+}

@@ -1,0 +1,28 @@
+{
+  "version_schema": 1,
+  "type_fiche": "estimation",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-10-29",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Lambert" },
+      "prenom": { "etat": "renseigne", "valeur": "Hugo" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000501" },
+      "email": { "etat": "renseigne", "valeur": "hugo.lambert@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "21 rue du Test, 69007 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "21 rue du Test" },
+    "code_postal": { "etat": "renseigne", "valeur": "69007" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 58 }
+  },
+  "feature": {
+    "projet": { "etat": "renseigne", "valeur": "Vendre rapidement" },
+    "mode_rendu": { "etat": "renseigne", "valeur": "mail" },
+    "prix": { "etat": "renseigne", "valeur": 245000 }
+  }
+}

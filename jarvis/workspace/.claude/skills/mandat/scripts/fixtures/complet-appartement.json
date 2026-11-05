@@ -1,0 +1,63 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-02",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Vasseur" },
+      "prenom": { "etat": "renseigne", "valeur": "Antoine" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000901" },
+      "email": { "etat": "renseigne", "valeur": "antoine.vasseur@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "5 impasse des Lilas, 69008 Lyon" }
+    },
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Vasseur" },
+      "prenom": { "etat": "renseigne", "valeur": "Claire" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000902" },
+      "email": { "etat": "renseigne", "valeur": "claire.vasseur@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "5 impasse des Lilas, 69008 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "5 impasse des Lilas" },
+    "code_postal": { "etat": "renseigne", "valeur": "69008" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 345000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "Bâtiment C, 3e étage" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "1980-05-11", "lieu_naissance": "Dijon", "nationalite": "française", "profession": "ingénieur" },
+        { "date_naissance": "1982-09-23", "lieu_naissance": "Nancy", "nationalite": "française", "profession": "architecte" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2010-06-19", "mairie_mariage": "Lyon 8e" },
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2010-06-19", "mairie_mariage": "Lyon 8e" }
+      ]
+    },
+    "copropriete": { "etat": "renseigne", "valeur": true },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        { "numero": "21", "description": "Appartement de 4 pièces", "tantiemes": "150/10000", "principal": true, "surface_privative_m2": 85.2 },
+        { "numero": "47", "description": "Cave", "tantiemes": "4/10000", "principal": false }
+      ]
+    },
+    "estimation_agent_eur": { "etat": "renseigne", "valeur": 340000 },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 15000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 },
+    "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 }
+  }
+}

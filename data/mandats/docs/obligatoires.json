@@ -1,0 +1,20 @@
+{
+  "_note": "Spec mandat d'Amine §4, non validée par la direction.",
+  "listes_alignees": { "feature.etat_civil": "proprietaires", "feature.situation_familiale": "proprietaires" },
+  "champs": [
+    { "chemin": "proprietaires" },
+    { "chemin": "proprietaires[].civilite" }, { "chemin": "proprietaires[].nom" }, { "chemin": "proprietaires[].prenom" },
+    { "chemin": "proprietaires[].telephone" }, { "chemin": "proprietaires[].email" }, { "chemin": "proprietaires[].adresse_personnelle" },
+    { "chemin": "feature.etat_civil[].date_naissance" }, { "chemin": "feature.etat_civil[].lieu_naissance" },
+    { "chemin": "feature.situation_familiale[].situation" },
+    { "chemin": "feature.situation_familiale[].regime_matrimonial", "si": { "chemin": "feature.situation_familiale[].situation", "egal": "marie" } },
+    { "chemin": "bien.voie" }, { "chemin": "bien.code_postal" }, { "chemin": "bien.ville" }, { "chemin": "bien.type_bien" },
+    { "chemin": "feature.complement_adresse", "si": { "chemin": "bien.type_bien", "egal": "appartement" } },
+    { "chemin": "feature.copropriete" },
+    { "chemin": "feature.lots", "si": { "chemin": "feature.copropriete", "egal": true } },
+    { "chemin": "feature.lots[].numero" },
+    { "chemin": "feature.lots[].surface_privative_m2", "si": { "chemin": "feature.lots[].principal", "egal": true } },
+    { "chemin": "bien.prix_vente_eur" },
+    { "chemin": "feature.honoraires_ttc_eur" }
+  ]
+}

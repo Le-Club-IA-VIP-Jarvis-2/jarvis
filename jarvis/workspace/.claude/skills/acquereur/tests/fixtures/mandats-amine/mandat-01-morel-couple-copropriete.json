@@ -1,0 +1,79 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-10-22",
+  "modifie_le": "2026-10-22",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Morel" },
+      "prenom": { "etat": "renseigne", "valeur": "Julien Pierre" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000101" },
+      "email": { "etat": "renseigne", "valeur": "julien.morel@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "12 rue des Tilleuls, 69003 Lyon" }
+    },
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Morel" },
+      "prenom": { "etat": "renseigne", "valeur": "Sophie Anne" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000102" },
+      "email": { "etat": "renseigne", "valeur": "sophie.morel@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "12 rue des Tilleuls, 69003 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "12 rue des Tilleuls" },
+    "code_postal": { "etat": "renseigne", "valeur": "69003" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 74 },
+    "pieces": { "etat": "renseigne", "valeur": 3 },
+    "chambres": { "etat": "renseigne", "valeur": 2 },
+    "etage": { "etat": "renseigne", "valeur": 2 },
+    "ascenseur": { "etat": "renseigne", "valeur": true },
+    "cave": { "etat": "renseigne", "valeur": { "present": true, "detail": "cave n° 8" } },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 345000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "lieu_signature": { "etat": "renseigne", "valeur": "Lyon" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "Bâtiment A, 2e étage, porte gauche" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "1979-03-14", "lieu_naissance": "Grenoble", "nationalite": "française", "profession": "Professeur" },
+        { "date_naissance": "1981-07-02", "lieu_naissance": "Annecy", "nationalite": "française" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Lyon 3e" },
+        { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Lyon 3e" }
+      ]
+    },
+    "residence_fiscale": { "etat": "renseigne", "valeur": "France" },
+    "copropriete": { "etat": "renseigne", "valeur": true },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        { "numero": "14", "description": "Appartement de 3 pièces", "tantiemes": "120/10000", "principal": true, "surface_privative_m2": 72.4 },
+        { "numero": "38", "description": "Cave", "tantiemes": "5/10000", "principal": false }
+      ]
+    },
+    "occupation": { "etat": "renseigne", "valeur": "libre" },
+    "estimation_agent_eur": { "etat": "renseigne", "valeur": 340000 },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 15000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 },
+    "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": ["dossier de présentation", "photos", "vidéo", "vitrine", "panneau", "site de l'agence", "sites immobiliers", "réseaux sociaux"]
+    },
+    "duree_vitrine_jours": { "etat": "renseigne", "valeur": 45 },
+    "frequence_compte_rendu": { "etat": "renseigne", "valeur": "une fois par semaine" }
+  }
+}

@@ -18,9 +18,11 @@ import json
 import logging
 import os
 import pathlib
+import re
 import sys
 import time
 import unicodedata
+import urllib.parse
 
 from dotenv import load_dotenv
 
@@ -31,12 +33,20 @@ for stream in (sys.stdout, sys.stderr):
 ROOT = pathlib.Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 
+# Les skills lancent `python` : ce doit être le Python de Jarvis (son venv), même
+# quand Jarvis est lancé sans start.sh (pm2, service, raccourci). Sans ça, `python`
+# n'existe pas sur beaucoup de Linux et toutes les recherches sont refusées.
+_BIN = os.path.dirname(sys.executable)
+if os.environ.get("PATH", "").split(os.pathsep)[0] != _BIN:
+    os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
+
 import fastapi  # noqa: E402
 import gradium  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 import fillers  # noqa: E402
+from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
@@ -53,13 +63,21 @@ WORKDIR = pathlib.Path(
 ).resolve()
 GREETING = os.environ.get("JARVIS_GREETING", "Bonjour, je t'écoute.")
 END_OF_TURN = float(os.environ.get("JARVIS_END_OF_TURN", "0.8"))
+END_OF_TURN_HORIZON = int(os.environ.get("JARVIS_END_OF_TURN_HORIZON", "2"))
 BARGE_IN = os.environ.get("JARVIS_BARGE_IN", "true").lower() == "true"
 PERMISSION_TIMEOUT = float(os.environ.get("JARVIS_PERMISSION_TIMEOUT", "120"))
-KEYWORDS = [w for w in os.environ.get("JARVIS_KEYWORDS", "Jarvis").split(",") if w.strip()]
+# Vocabulaire à bien reconnaître : vocabulaire.txt, plus JARVIS_KEYWORDS. Gradium
+# refuse les espaces dans un mot et en accepte 500 au maximum.
+KEYWORDS = list(dict.fromkeys(
+    (ROOT / "vocabulaire.txt").read_text("utf-8").split()
+    + os.environ.get("JARVIS_KEYWORDS", "").replace(",", " ").split()
+))[:500]
 # Secondes de silence avant une phrase d'attente (0 : désactivé), puis entre deux phrases.
 FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
 FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))
 FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne pas lasser
+# Gradium ferme une session d'écoute à 300 s : on la relaie avant (voir voice.Listener).
+STT_ROTATE_S = float(os.environ.get("JARVIS_STT_ROTATE_S", "270"))
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
@@ -98,6 +116,7 @@ logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
 log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
+DATA_DIR = ROOT.parent / "data"            # les listes d'obligatoires des features
 
 
 def load_state() -> dict:
@@ -109,6 +128,69 @@ def load_state() -> dict:
 
 def save_state(state: dict) -> None:
     STATE_FILE.write_text(json.dumps(state), "utf-8")
+
+
+# ------------------------------------------------------------------ cartes
+# Une feature affiche une carte en écrivant une page HTML dans
+# workspace/<feature>/cartes/ (exemple : acquereurs/cartes/2026-11-03-01.html).
+# Le serveur la repère après chaque action de l'agent et la montre à l'écran,
+# dans un cadre isolé : la page ne peut lancer aucun script ni joindre ce serveur.
+CARTE_CHEMIN = re.compile(r"^[a-z_]+/cartes/[A-Za-z0-9_.-]+\.html$")
+# La carte peut lancer son propre petit script (boutons), mais reste isolée :
+# origine opaque (pas de allow-same-origin), aucune requête réseau (default-src
+# 'none'), aucun formulaire. Le seul canal vers Jarvis est postMessage, filtré
+# par la page (static/index.html) puis par carte_action() ci-dessous.
+CARTE_ENTETES = {
+    "Content-Security-Policy": ("sandbox allow-scripts; default-src 'none'; style-src 'unsafe-inline'; "
+                                "script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"),
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+}
+
+# Pont des boutons de carte. Une carte déclare un bouton avec
+# data-jarvis-action="<action>" ; un clic envoie à la page {jarvis: 1,
+# type: "action", action}. Seules les actions de cette table passent, et
+# seulement si la carte affichée les déclare : le serveur envoie alors à
+# l'agent la phrase FIXE de la table, comme si l'utilisateur l'avait dite.
+# Rien de ce que la carte envoie n'est transmis tel quel à l'agent.
+ACTIONS_CARTE = {
+    "envoyer": ("Envoyer", "Oui, envoie le mail."),
+    "modifier": ("Modifier", "Je veux modifier le mail avant l'envoi."),
+    "preparer_mandat": ("Préparer le mandat", "Prépare le mandat pour ce bien."),
+}
+
+# Documents PDF qu'une carte peut ouvrir (lien « Voir le PDF ») : un PDF rangé
+# directement dans le dossier d'une feature, ou dans son sous-dossier documents/.
+DOCUMENT_CHEMIN = re.compile(r"^[a-z_]+/(?:documents/)?[A-Za-z0-9_.-]+\.pdf$")
+
+
+def carte_action(action, chemin, carte_affichee: dict | None) -> str | None:
+    """La phrase à envoyer à l'agent pour un clic sur une carte, ou None si refusé."""
+    if not isinstance(action, str) or action not in ACTIONS_CARTE:
+        return None
+    if not isinstance(chemin, str) or not CARTE_CHEMIN.match(chemin):
+        return None
+    if not carte_affichee or carte_affichee.get("chemin") != chemin:
+        return None  # la carte a changé entre-temps : on ignore le clic
+    fichier = (WORKDIR / chemin).resolve()
+    if WORKDIR not in fichier.parents or not fichier.is_file():
+        return None
+    try:
+        page = fichier.read_text("utf-8", errors="replace")
+    except OSError:
+        return None
+    if f'data-jarvis-action="{action}"' not in page:
+        return None  # la carte ne propose pas ce bouton
+    return f"{ACTIONS_CARTE[action][1]} (bouton « {ACTIONS_CARTE[action][0]} » de la carte {chemin})"
+
+
+def cartes_modifiees(depuis: float) -> list[tuple[float, str]]:
+    """Les cartes écrites après `depuis`, de la plus ancienne à la plus récente."""
+    trouvees = []
+    for chemin in WORKDIR.glob("*/cartes/*.html"):
+        with contextlib.suppress(OSError):
+            trouvees.append((chemin.stat().st_mtime, chemin.relative_to(WORKDIR).as_posix()))
+    return sorted(t for t in trouvees if t[0] > depuis)
 
 
 def normalize(text: str) -> str:
@@ -129,11 +211,17 @@ class Hub:
         self.activity: list[dict] = []   # un élément par tour de l'agent
         self._pump: asyncio.Task | None = None
         self._perm_timers: dict[str, asyncio.Task] = {}
+        self._filter = StreamFilter()
+        self.fiches = FicheStore(WORKDIR)
+        self.carte: dict | None = None     # dernière carte affichée
+        self._cartes_vues = time.time()    # les cartes d'avant le démarrage ne s'affichent pas
 
     async def start_agent(self, resume: bool = True) -> None:
         state = load_state() if resume else {}
         if state.get("agent") != AGENT_NAME:
             state = {}
+        self._filter = StreamFilter()
+        self.fiches = FicheStore(WORKDIR, state.get("fiche"))
         self.agent = create_agent(AGENT_NAME, AgentConfig(
             workdir=WORKDIR,
             system_prompt=(ROOT / "jarvis.md").read_text("utf-8"),
@@ -160,8 +248,10 @@ class Hub:
         self._perm_timers.clear()
         STATE_FILE.unlink(missing_ok=True)
         self.activity.clear()
+        self.carte = None
         await self.start_agent(resume=False)
         await self.broadcast({"type": "reset"})
+        await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
 
     async def broadcast(self, payload: dict) -> None:
         if self.session:
@@ -174,11 +264,53 @@ class Hub:
             except Exception:
                 log.exception("Erreur en traitant l'événement %s", ev.kind)
 
+    def _save_state(self, session_id: str | None) -> None:
+        save_state({"agent": AGENT_NAME, "session_id": session_id, "fiche": self.fiches.current})
+
+    async def _warn_fiche(self, reason: object) -> None:
+        """Une fiche non enregistrée se dit à voix haute : l'utilisateur ne regarde pas l'écran."""
+        log.error("Fiche non enregistrée : %s", reason)
+        if self.session:
+            self.session.speaker.say("Attention, la fiche n'a pas été enregistrée. ")
+            self.session.speaker.end()
+            await self.session.on_error(f"Fiche non enregistrée : {reason}")
+
+    async def _apply_block(self, block: str) -> None:
+        try:
+            self.fiches.apply(block)
+        except (FicheError, OSError) as exc:
+            await self._warn_fiche(exc)
+            return
+        self._save_state(self.agent.session_id)
+        await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
+
     async def _on_event(self, ev: AgentEvent) -> None:
         if ev.kind == "session":
-            save_state({"agent": AGENT_NAME, "session_id": ev.data["session_id"]})
+            self._save_state(ev.data["session_id"])
             return
 
+        # Les blocs de fiche ne sont ni lus à voix haute, ni affichés.
+        if ev.kind == "text_delta":
+            spoken, blocks, opened = self._filter.feed(ev.text)
+            ev.text = spoken
+            if spoken:
+                await self._dispatch(ev)
+            if opened:  # la phrase est finie : la voix n'attend pas la fin du bloc
+                await self._dispatch(AgentEvent("text_break"))
+            for block in blocks:
+                await self._apply_block(block)
+            return
+        if ev.kind in ("text_break", "turn_done"):
+            rest, broken = self._filter.flush()
+            if rest:
+                await self._dispatch(AgentEvent("text_delta", text=rest))
+            if broken:
+                await self._warn_fiche("bloc incomplet")
+            if ev.kind == "turn_done":
+                ev.text = strip_blocks(ev.text)
+        await self._dispatch(ev)
+
+    async def _dispatch(self, ev: AgentEvent) -> None:
         if ev.kind == "permission_request" and not ASK_PERMISSIONS:
             log.info("Action refusée sans question : %s %s", ev.tool_name, ev.text)
             await self.agent.respond_permission(ev.tool_id, False)
@@ -239,6 +371,15 @@ class Hub:
                               "turn": turn, "busy": self.agent.busy})
         if self.session:
             await self.session.on_agent_event(ev)
+        if ev.kind in ("tool_end", "turn_done"):
+            await self._check_cartes()
+
+    async def _check_cartes(self) -> None:
+        """Une feature a écrit ou mis à jour une carte : on l'affiche."""
+        for mtime, chemin in cartes_modifiees(self._cartes_vues):
+            self._cartes_vues = max(self._cartes_vues, mtime)
+            self.carte = {"url": f"cartes/{chemin}?v={int(mtime * 1000)}", "chemin": chemin}
+            await self.broadcast({"type": "carte", **self.carte})
 
     async def answer_permission(self, request_id: str, allow: bool) -> None:
         timer = self._perm_timers.pop(request_id, None)
@@ -266,6 +407,20 @@ HUB = Hub()
 
 # ------------------------------------------------------------------ session vocale
 
+# Scripts des skills qui cherchent ou lisent : l'orbe passe en « recherche ».
+SCRIPTS_RECHERCHE = ("rapprocher.py", "voir_mandats.py", "dvf.py", "reperes.py")
+
+
+def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
+    """État de l'orbe pendant une action : recherche pour une lecture, le web ou un
+    script de recherche des skills, travail pour le reste (Write, Edit, Bash...)."""
+    kind = activity.key.split(":")[0]
+    command = str((args or {}).get("command", ""))
+    if kind in ("web", "read") or any(nom in command for nom in SCRIPTS_RECHERCHE):
+        return "searching"
+    return "working"
+
+
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
@@ -273,12 +428,15 @@ class VoiceSession:
         self.ws = ws
         self.listener = self.speaker = None
         if not text_only:
-            client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
-                                                  api_key=GRADIUM_API_KEY)
-            self.listener = Listener(client, "fr", self.on_user_text, self.on_user_turn,
-                                     self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS)
-            self.speaker = Speaker(client, voice_id, self.on_audio, self.on_error)
+            self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
+                                                       api_key=GRADIUM_API_KEY)
+            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
+                                     self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
+                                     horizon=END_OF_TURN_HORIZON,
+                                     rotate_after=STT_ROTATE_S)
+            self.speaker = Speaker(self.client, voice_id, self.on_audio, self.on_error)
         self._audio_phase = "voice"
+        self.phase_now = "thinking"   # état de l'orbe pendant une phrase d'attente
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
@@ -347,6 +505,9 @@ class VoiceSession:
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
+            # Clôt le tour ouvert (phrases d'attente, écran) et le dit à l'oral.
+            HUB.agent.emit(AgentEvent("turn_done", text=f"Agent : {exc}",
+                                      data={"is_error": True, "injoignable": True}))
 
     # -- phrases d'attente
     def _stop_fillers(self) -> None:
@@ -366,12 +527,9 @@ class VoiceSession:
                 spoken_activity = self.activity_now
                 last = fillers.pick(spoken_activity, last_key, last)
                 last_key = spoken_activity.key
-                activity = spoken_activity.key.split(":")[0]
-                phase = {"web": "searching", "read": "working", "write": "working",
-                         "work": "working"}.get(activity, "thinking")
                 # Ne pas lire une phrase encore en attente si l'activité a changé.
                 self.speaker.say_waiting(
-                    last, phase,
+                    last, self.phase_now,
                     lambda activity=spoken_activity: (
                         self.activity_now is activity and HUB.agent.busy and not self.muted
                     ),
@@ -389,8 +547,10 @@ class VoiceSession:
             self.last_activity = time.monotonic()
         if ev.kind == "tool_start":
             self.activity_now = fillers.describe(ev.tool_name, ev.data.get("input"))
+            self.phase_now = phase_orbe(ev.tool_name, ev.data.get("input"), self.activity_now)
         elif ev.kind == "tool_end":
             self.activity_now = fillers.WRAPPING_UP
+            self.phase_now = "thinking"
         if ev.kind == "text_delta":
             self.text_open = True
         elif ev.kind == "text_break":
@@ -398,7 +558,7 @@ class VoiceSession:
 
         if ev.kind == "turn_start":
             self.muted, self.spoke_this_turn, self.text_open = False, False, False
-            self.activity_now = fillers.THINKING
+            self.activity_now, self.phase_now = fillers.THINKING, "thinking"
             self._stop_fillers()
             if FILLER_DELAY > 0 and FILLER_MAX > 0:
                 self._filler_task = asyncio.create_task(self._filler_loop())
@@ -416,7 +576,16 @@ class VoiceSession:
             self.speaker.say("J'ai besoin de ton autorisation, regarde l'écran. ")
             self.speaker.end()
         elif ev.kind == "turn_done" and ev.data.get("is_error") and not self.muted:
-            if not self.spoke_this_turn and ev.text != "Tâche interrompue.":
+            if ev.data.get("injoignable"):
+                self.speaker.say("Désolé, je n'arrive pas à joindre mon assistant. "
+                                 "Réessaie dans un instant. ")
+                self.speaker.end()
+            elif ev.data.get("crash"):
+                # Claude Code a planté : il est relancé tout seul, la demande est perdue.
+                self.speaker.say("Désolé, j'ai eu un souci technique et je redémarre. "
+                                 "Peux-tu répéter ta demande ? ")
+                self.speaker.end()
+            elif not self.spoke_this_turn and ev.text != "Tâche interrompue.":
                 self.speaker.say("Désolé, ça n'a pas marché. Le détail est à l'écran. ")
                 self.speaker.end()
 
@@ -458,6 +627,14 @@ class VoiceSession:
         elif kind == "reset":              # bouton « Nouvelle conversation »
             await self.shut_up()
             await HUB.reset()
+        elif kind == "carte_action":       # bouton d'une carte (pont postMessage)
+            phrase = carte_action(cmd.get("action"), cmd.get("chemin"), HUB.carte)
+            if phrase is None:
+                log.info("Clic de carte refusé : %r", {k: cmd.get(k) for k in ("action", "chemin")})
+                return
+            await self.send_json({"type": "transcript", "role": "user",
+                                  "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
+            await self.on_user_turn(phrase)
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
@@ -479,7 +656,23 @@ app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
 def allowed_origin(origin: str | None) -> bool:
     # Le serveur peut lancer des actions sur ta machine : seule la page
     # servie par Jarvis lui-même a le droit de s'y connecter.
-    return origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}
+    if origin in {f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"}:
+        return True
+    # Démo en ligne seulement (tunnel HTTPS, proxy) : JARVIS_ALLOWED_ORIGIN_SUFFIX.
+    # « .exemple.fr » accepte les sous-domaines, « demo.exemple.fr » ce seul nom.
+    # Vide par défaut : rien d'autre que la machine locale.
+    if not origin or not origin.startswith("https://"):
+        return False
+    host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+    for entry in os.environ.get("JARVIS_ALLOWED_ORIGIN_SUFFIX", "").split(","):
+        entry = entry.strip().lower().removeprefix("https:").lstrip("/")
+        if not entry or entry == ".":
+            continue
+        if entry.startswith(".") and host.endswith(entry) and len(host) > len(entry):
+            return True
+        if host == entry:
+            return True
+    return False
 
 
 @app.websocket("/ws")
@@ -494,13 +687,24 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         await ws.send_json({"type": "error", "message": "GRADIUM_API_KEY manquante dans .env"})
         await ws.close()
         return
-    if HUB.session:  # une seule page à la fois : l'ancienne est déconnectée
+    # Une seule page à la fois. Une nouvelle page ne coupe jamais en silence celle
+    # qui est active : elle est refusée (4001) et propose « Reprendre ici ». Ce n'est
+    # qu'après ce clic (takeover) que l'ancienne est fermée (4000), avec le même bouton.
+    if HUB.session:
+        if not start.get("takeover"):
+            await ws.close(code=4001, reason="Jarvis est déjà ouvert sur un autre écran")
+            return
         with contextlib.suppress(Exception):
-            await HUB.session.ws.close(code=4000, reason="Ouvert dans un autre onglet")
+            await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only)
     HUB.session = session
+    # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
+    # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la
+    # voix) la garde, et les boutons de la carte restent valables pour elle.
+    if not (HUB.carte and start.get("carte") == HUB.carte["chemin"]):
+        HUB.carte = None
     await session.send_json({"type": "hello", "activity": HUB.activity,
-                             "busy": HUB.agent.busy})
+                             "busy": HUB.agent.busy, "fiche": HUB.fiches.view(DATA_DIR)})
     try:
         await session.run()
     except fastapi.WebSocketDisconnect:
@@ -518,6 +722,7 @@ async def info():
     return {
         "agent": HUB.agent.name if HUB.agent else AGENT_NAME,
         "workdir": str(WORKDIR),
+        "fiche": HUB.fiches.view(DATA_DIR),
         "voices": [{"name": n, "voice_id": v} for n, v in VOICES.items()],
         "default_voice_id": resolve_voice(VOICE),
         "checks": {
@@ -526,6 +731,26 @@ async def info():
             "agent_cli_name": cli,
         },
     }
+
+
+@app.get("/cartes/{chemin:path}")
+async def carte(chemin: str):
+    """Sert une carte d'une feature, et rien d'autre du dossier de travail."""
+    fichier = (WORKDIR / chemin).resolve()
+    if not CARTE_CHEMIN.match(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
+        raise fastapi.HTTPException(status_code=404)
+    return FileResponse(fichier, media_type="text/html", headers=CARTE_ENTETES)
+
+
+@app.get("/documents/{chemin:path}")
+async def document(chemin: str):
+    """Sert un PDF produit par une feature (mandat, sélection), et rien d'autre."""
+    fichier = (WORKDIR / chemin).resolve()
+    if not DOCUMENT_CHEMIN.match(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
+        raise fastapi.HTTPException(status_code=404)
+    return FileResponse(fichier, media_type="application/pdf", headers={
+        "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store", "Content-Disposition": f'inline; filename="{fichier.name}"'})
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

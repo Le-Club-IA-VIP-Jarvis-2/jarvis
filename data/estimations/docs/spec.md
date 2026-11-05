@@ -72,6 +72,7 @@ Légende des niveaux :
 | Hauteur sous plafond | PDF | L | m | |
 | Surfaces pièce par pièce | PDF, XLS (avec exposition et vue) | L | Liste pièce + m² | |
 | Secteur, surface du séjour, nombre de niveaux | XLS | L | | |
+| Surface Carrez (`feature.surface_carrez_m2`) | Vocabulaire métier | L | m², distincte de la surface habitable | |
 
 ### Annexes
 
@@ -180,7 +181,7 @@ La fiche `avis-de-valeur.html` contient déjà cette checklist, qui réagit à l
 
 ## 6. Décisions à prendre
 
-1. **Le prix.** Aucune fiche ne dit comment il est calculé. Proposition : Jarvis enregistre la valeur ou la fourchette dite par l'agent, sans jamais la calculer ni la suggérer. La méthode (DVF, grille interne, expérience) reste à trancher.
+1. **Le prix.** Aucune fiche ne dit comment il est calculé. Proposition : Jarvis enregistre la valeur ou la fourchette dite par l'agent, sans jamais la calculer ni la suggérer. Si l'agent précise « net vendeur » ou « FAI », cette précision est gardée dans `feature.prix_base`. La méthode (DVF, grille interne, expérience) reste à trancher.
 2. **La liste des obligatoires** (sections 3 et 4), à valider.
 3. **Le livrable.** Fiche enregistrée seule, ou aussi le PDF « Avis de valeur » rempli ? Si oui, le PDF devra être complété, car il n'a ni prix, ni type de bien, ni ville.
 4. **Le rôle du XLS.** Remplacé par le PDF, ou encore utilisé ?
