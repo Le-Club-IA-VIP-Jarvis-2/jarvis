@@ -7,11 +7,20 @@
       "Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*)",
       "Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*)",
       "Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)",
-      "Bash(python .claude/skills/mandat/scripts/mandat.py:*)"
+      "Bash(python .claude/skills/mandat/scripts/mandat.py:*)",
+      "Skill(lecture-mandats)",
+      "Bash(python .claude/skills/acquereur/scripts/fiche_pdf.py:*)",
+      "Bash(python .claude/skills/lecture-mandats/scripts/voir_mandats.py:*)",
+      "Bash(python .claude/skills/estimation-carte/scripts/carte_estimation.py:*)",
+      "Skill(agence)",
+      "Bash(python .claude/skills/agence/scripts/agence.py:*)",
+      "Edit(../../data/agence/**)"
     ],
     "deny": [
       "Read(//**/.env)",
-      "Read(//**/.env.*)"
+      "Read(//**/.env.*)",
+      "Edit(../../data/agence/**/.env)",
+      "Edit(../../data/agence/**/.env.*)"
     ]
   },
   "hooks": {

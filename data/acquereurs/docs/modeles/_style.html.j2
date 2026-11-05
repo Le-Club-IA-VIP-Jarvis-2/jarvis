@@ -1,0 +1,25 @@
+{#- Style commun des PDF acquéreur, repris du modèle de mandat d'Amine
+    (data/mandats/docs/modeles/mandat.html.j2). xhtml2pdf ignore flex et gap :
+    tableaux seulement. À reprendre par Daniel : couleurs et tailles ci-dessous. -#}
+<style>
+  /* À reprendre par Daniel : couleurs, tailles et espacements des PDF */
+  @page { size: a4 portrait; margin: 1.6cm 1.6cm 1.8cm 1.6cm;
+          @frame pied { -pdf-frame-content: pied; bottom: .7cm; height: .8cm; left: 1.6cm; right: 1.6cm; } }
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.45; color: #111; }
+  h1 { font-size: 16pt; margin: 0 0 2pt 0; }
+  h2 { font-size: 11pt; text-transform: uppercase; border-bottom: 1px solid #999; padding-bottom: 2pt; margin: 14pt 0 6pt 0; }
+  .agence { font-size: 9pt; color: #555; }
+  .sous { color: #444; font-size: 10pt; }
+  .prix { font-size: 15pt; font-weight: bold; color: #0b5c86; }
+  .dim { color: #666; font-size: 9pt; }
+  .pastille { font-size: 9pt; }
+  table.bien { width: 100%; border: 1px solid #bbb; margin: 0 0 8pt 0; }
+  table.bien td { vertical-align: top; padding: 5pt; }
+  td.photo { width: 120pt; }
+  table.infos { width: 100%; }
+  table.infos td { padding: 2pt 4pt; vertical-align: top; }
+  td.etiquette { width: 34%; color: #555; }
+  .manque { color: #9a3412; font-style: italic; }
+  .badge { font-size: 8pt; color: #1d6b43; font-weight: bold; text-transform: uppercase; }
+  #pied { font-size: 8pt; color: #777; text-align: center; }
+</style>

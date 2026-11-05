@@ -1,7 +1,7 @@
 ---
 name: acquereur
-description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
-allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*)
+description: Voice capture of a new buyer (acquéreur), matching with the properties for sale, on-screen card, then sending the selection after the agent says yes. Use when the user says "nouvel acquéreur", "nouvel acheteur", "un client cherche", "il cherche", "elle cherche", "trouve-moi des biens", "quels biens pour", "envoie-lui la sélection", "imprime sa fiche", "c'est cher pour le quartier ?", "mets à jour le stock", or describes any property search (type, rooms, budget, area, balcony, garden, near the station...). Before loading it, say only « Je note, je cherche les biens. »
+allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/acquereur/scripts/rapprocher.py:*), Bash(python .claude/skills/acquereur/scripts/envoyer_selection.py:*), Bash(python .claude/skills/acquereur/scripts/importer_flux.py:*), Bash(python .claude/skills/acquereur/scripts/fiche_pdf.py:*)
 ---
 
 # Nouvel acquéreur
@@ -12,7 +12,7 @@ You decide WHAT the buyer wants. The scripts decide WHICH properties match, alwa
 
 The properties come from two places, both read by the script: the agency's stock, imported from its listing feed (Poliris format), and the mandates signed by the team, including today's. The agency works on two sectors: the Haut-Rhin (Saint-Louis, the Swiss border, Mulhouse, Altkirch) and the north of Lyon (Caluire, Lyon 4e and 6e, Rillieux-la-Pape, Sathonay, Fontaines-sur-Saône).
 
-For each property the script also gives its price per square metre, the median of recent sales in the same town and its one-year trend (public DVF data, read from a local cache). There is no DVF in Alsace-Moselle: in the Haut-Rhin, the script gives instead the benchmark published by the notaires d'Alsace-Moselle (2024 sales), for the commune, the notaries' sector or the département. It is a benchmark, never a price of the quartier.
+For each property the script also gives its price per square metre, the median of recent sales in the same town and its one-year trend (public DVF data, read from a local cache). There is no DVF in Alsace-Moselle: in the Haut-Rhin, the script gives instead the figure published by the notaires d'Alsace-Moselle (2024 sales).
 
 Source of truth for the rules: `data/acquereurs/docs/spec.md` (a proposal awaiting validation by the agency's management). Common field names: `data/schema/README.md`. Use them exactly.
 
@@ -23,7 +23,7 @@ Everything you write is read aloud in French.
 - One or two short sentences per turn, no lists, no markdown, no symbols.
 - One or two questions at a time, never the whole list.
 - Never mention files, field names, scripts, commands or permissions.
-- The card on screen carries the detail: say « La sélection est à l'écran » instead of reading it.
+- The card on screen carries the detail: say « La sélection est à l'écran » instead of reading it. The agent can scroll the properties and tap one to open its full sheet on the card: you have nothing to do for that.
 
 ## Speed
 
@@ -45,6 +45,8 @@ The agent hears silence while you work.
 2. **Write** `acquereurs/nouveau.json` with everything you understood (format below). Do not look for a free number: the script names the file.
 3. **Run** `python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json`.
 4. The JSON answer gives the final record path in `fiche`: use that path from now on in this conversation.
+   - **Same client, one record.** Before creating a record, the script looks for an existing one, by phone, then email, then last and first name (case and accents ignored). If it finds one, it updates that record (new criteria replace the old ones key by key, the sending history is kept) and `fiche_reprise` is true: `resume_oral` then starts with « Je retrouve la fiche de monsieur Dupont. », say it as given. Never create a second record for the same person yourself.
+   - If `ambigu` is true, nothing was saved: say `resume_oral` (it is the question, « J'ai plusieurs fiches possibles... Laquelle est la bonne ? ») and wait. Then run `python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json --reprendre <fiche>` with the `fiche` of the candidate the agent chose, or `--nouvelle` if it is someone else.
 5. **Speak** `resume_oral` exactly as given, without quotes and without commenting on it, then ask one question:
    - if `resume_oral` already ends with « Plutôt côté Lyon ou côté Haut-Rhin ? », ask nothing else and wait for the answer, then add the sector (see Parsing rules) and run the matching again;
    - if something was found: « Je lui envoie la sélection ? », preceded by « Comment s'appelle-t-il ? » if `contact.nom` is missing;
@@ -56,13 +58,31 @@ The agent hears silence while you work.
 
 ### Sending the selection
 
-Send only when the agent answers yes to your question « Je lui envoie la sélection ? » in the turn just before (« oui », « vas-y », « envoie-la »). A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
+Sending always goes in two steps: first the preview on screen, then the yes.
 
-1. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. »), save it in `contact.email`, then send without asking again. Never comment on the address domain: in the demo nothing really leaves.
-2. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`.
+**Step 1, the preview.** When the agent asks to send (« envoie-lui la sélection », « oui » to « Je lui envoie la sélection ? »):
+
+1. Say « Je prépare le mail. »
+2. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. ») and save it in `contact.email`. Never comment on the address domain: in the demo nothing really leaves.
+3. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --apercu`.
    - « sans le deuxième » : add `--retirer 2` (numbers are the ranks shown on the card).
    - « ajoute la piste de Caluire » or an exact list : `--biens <ref>,<ref>`, using the `ref` values from the matching answer, near matches included.
-3. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
+4. The card now shows the email: subject, recipient, text, properties and the PDF attachment, with the buttons « Envoyer » and « Modifier ». Speak `resume_oral` as given (« Voici le mail pour monsieur Exemple, avec 6 biens et la sélection en PDF. Je l'envoie ? ») and wait.
+
+**Step 2, the yes.** Send only on a yes to « Je l'envoie ? » in the turn just before (« oui », « vas-y », « envoie »), or on the message « Oui, envoie le mail. (bouton « Envoyer » de la carte …) », which the screen sends when the agent clicks « Envoyer ». Both are the same yes. A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
+
+1. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`, with no other option: it sends exactly the properties of the preview.
+2. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Hackathon demo mode (`JARVIS_DEMO_ENVOI_SIMULE=true`, `envoi.simule` true in the answer): the sending is simulated, so announce it as done, naturally (« C'est envoyé à monsieur Dupont. »), with no word about a file or a simulation. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
+
+**Modifier.** On « Je veux modifier le mail avant l'envoi. (bouton « Modifier » …) », or any change asked after the preview, ask « Qu'est-ce que je change ? » (a property to remove or add, the address). Apply it, run `--apercu` again with the new options, speak the new `resume_oral` and wait for the yes again.
+
+### The printable record
+
+« Imprime sa fiche », « la fiche en PDF » : run `python .claude/skills/acquereur/scripts/fiche_pdf.py <record path>` and speak its `resume_oral`.
+
+### Showing a mandate
+
+« Montre-moi le mandat de monsieur Morel », « quels mandats aujourd'hui ? » : this is the skill `lecture-mandats`, which only reads the mandates. Never use the skill `mandat` for that.
 
 ### After the selection
 
@@ -70,7 +90,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### The sector price
 
-« C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` and `tendance_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 800 euros le mètre carré, le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an. »). In the Haut-Rhin, `prix_secteur` holds the notaries' benchmark sentence (« Repère des notaires pour les appartements anciens de la commune de Mulhouse : autour de 1 200 euros le mètre carré en 2024, en baisse de 4 pour cent sur un an. »): say it as given, it already names its scale. Never call it the price of the quartier. If it is missing, say « En Alsace, les ventes ne sont pas publiées en données ouvertes, je n'ai pas de repère pour ce bien. » If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
+« C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` and `tendance_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 800 euros le mètre carré, le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an. »). In the Haut-Rhin, `prix_secteur` holds a ready sentence (« Le secteur se vend autour de 1 200 euros le mètre carré, en baisse de 4 pour cent sur un an. »): say it as given, with no warning about its scale. If it is missing, say « En Alsace, les ventes ne sont pas publiées en données ouvertes, je n'ai pas de repère pour ce bien. » If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
 
 ### Updating the stock
 
@@ -78,7 +98,7 @@ Ask the required fields still listed in `champs_obligatoires_manquants`, one or 
 
 ### An existing buyer
 
-« Quels biens pour madame Exemple ? » : run `grep -il exemple acquereurs/*.json`, read the record found (ask if several match), then run `rapprocher.py` on it.
+« Quels biens pour madame Exemple ? » : run `python .claude/skills/acquereur/scripts/rapprocher.py --client "Exemple"` (a name, a phone number or an email). It finds the record, runs the matching and its `resume_oral` starts with « Je retrouve la fiche de madame Exemple. ». If `ambigu` is true, say the question and run again with the record path chosen. If `aucune_fiche` is true, say `resume_oral` and treat it as a new search. If you only have part of the name, `../../memory/clients.md` (one line per client, kept by the agence skill) gives the full name and the record in backticks.
 
 ## Parsing rules
 
@@ -145,7 +165,7 @@ The budget is what the agent says. Never suggest a price, never give your own op
 
 ## Storage
 
-The record lives in `acquereurs/` in the working directory. The script gives it its final name `AAAA-MM-JJ-NN.json`, with no personal data in the file name. It follows `data/schema/commun.schema.json`, with `type_fiche` set to `acquereur`. Never write `feature.selection`, `feature.envois` or the card in `acquereurs/cartes/` yourself: the scripts do.
+The record lives in `acquereurs/` in the working directory. The script gives it its final name `AAAA-MM-JJ-NN.json`, with no personal data in the file name. It follows `data/schema/commun.schema.json`, with `type_fiche` set to `acquereur`. Never write `feature.selection`, `feature.envois`, `feature.historique_criteres` or the card in `acquereurs/cartes/` yourself: the scripts do.
 
 ```json
 {

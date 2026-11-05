@@ -28,7 +28,7 @@ Everything you write is read aloud in French.
 
 1. **Find the property** (see "Finding the property"). With an estimation, copy what it already holds. Without one, start from scratch.
 2. **Parse the agent's speech.** One sentence can fill several fields, in any order. Acknowledge briefly (« C'est noté. ») without repeating everything.
-3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") so the screen shows the updated draft.
+3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") to refresh the draft. The draft is a file, not a card: nothing appears on screen, so never say it is on screen.
 4. **Ask for missing required fields**, in the order of the tables below, one or two at a time. The list of missing fields returned by `apercu` is the reference.
 5. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
 6. **Recap** aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
@@ -149,7 +149,7 @@ The agent can remove an action (« pas de panneau »). Never add one.
 
 The script fills the mandate template (`../../data/mandats/docs/modeles/mandat.html.j2`), writes amounts in words, checks required fields and keeps the register. Run it from the working directory, with the mandate file:
 
-- `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json`: shows the draft on screen. Returns JSON with `ok`, `manquants`, `inconnus`, `honoraires_ttc_eur`, `net_vendeur_eur`, `ecart_estimation_pct` and `alertes`.
+- `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json`: renders the draft as `mandats/<file>-brouillon.html`, next to the record (it is not shown on screen). Returns JSON with `ok`, `manquants`, `inconnus`, `honoraires_ttc_eur`, `net_vendeur_eur`, `ecart_estimation_pct` and `alertes`.
 - `python .claude/skills/mandat/scripts/mandat.py valider mandats/<file>.json`: refuses if a required field is missing (`ok` false, with `manquants`). Otherwise assigns the number, adds the register line and creates the PDF, and returns `ok` and `numero_mandat`. It also refuses a file changed after its validation, and a rendering that still shows a missing field (`class="manque"` in the template: keep that class name). **Irreversible: run it only after an explicit yes to « Je génère le mandat définitif ? ».**
 
 Never read the JSON aloud: turn it into one short sentence.

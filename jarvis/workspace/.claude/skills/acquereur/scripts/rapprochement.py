@@ -95,8 +95,8 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
       des annonces déjà diffusées, donc sous mandat ;
     - les mandats de l'équipe (mandats/, biens/), seulement s'ils sont validés
       (numéro attribué, saisie complète). Un brouillon est ignoré sans bruit.
-    Un mandat déjà présent dans le stock (même numéro de mandat) n'est gardé qu'une
-    fois, dans sa version mandat, la plus récente.
+    Un mandat déjà présent dans le stock n'est gardé qu'une fois, dans sa version
+    mandat, la plus récente : voir dedoublonner().
     Chaque bien reçoit _ref (nom du fichier) et _source (stock ou mandat).
     """
     dossiers = [(workspace.joinpath(*DOSSIER_STOCK), "stock")]
@@ -125,10 +125,90 @@ def charger_biens(workspace: pathlib.Path) -> tuple[list[dict], list[str]]:
             fiche["_ref"] = chemin.stem if source == "stock" else f"mandat-{chemin.stem}"
             fiche["_source"] = source
             biens.append(fiche)
-    mandats = {valeur(f.get("feature"), "numero_mandat") for f in biens if f["_source"] == "mandat"} - {None}
-    biens = [f for f in biens if not (f["_source"] == "stock"
-                                      and valeur(f.get("feature"), "numero_mandat") in mandats)]
-    return biens, avertissements
+    return dedoublonner(biens), avertissements
+
+
+# ------------------------------------------------------------------ doublons stock / mandat
+
+ECART_SURFACE = 0.05    # même bien : surfaces à 5 % près (ou 3 m²)
+ECART_PRIX = 0.10       # et prix à 10 % près (le prix du mandat peut avoir bougé)
+ABREVIATIONS = {"r": "rue", "av": "avenue", "ave": "avenue", "bd": "boulevard", "bld": "boulevard",
+                "pl": "place", "imp": "impasse", "all": "allee", "ch": "chemin", "chem": "chemin",
+                "rte": "route", "fbg": "faubourg", "sq": "square", "crs": "cours", "qu": "quai",
+                "st": "saint", "ste": "sainte"}
+
+
+def adresse_normalisee(fiche: dict) -> str | None:
+    """« 14, Imp. des Lilas » à 69004 -> « 69004 14 impasse des lilas »."""
+    b = fiche.get("bien") or {}
+    voie, cp = valeur(b, "voie"), valeur(b, "code_postal")
+    if not voie or not cp:
+        return None
+    mots = [ABREVIATIONS.get(m, m) for m in normaliser(voie).split()]
+    return f"{str(cp).strip()} {' '.join(mots)}"
+
+
+def references(fiche: dict) -> set[str]:
+    """Les références d'annonce que porte une fiche (stock : son nom de fichier aussi)."""
+    f = fiche.get("feature") or {}
+    refs = {str(valeur(f, cle)).strip().upper() for cle in ("reference_annonce", "reference_bien", "reference")
+            if valeur(f, cle)}
+    if fiche.get("_source") == "stock":
+        refs.add(fiche["_ref"].upper())
+    return refs
+
+
+def _proches(a, b, ecart: float, minimum: float = 0) -> bool:
+    """Vrai si l'un des deux manque (on ne peut pas dire non) ou s'ils sont proches."""
+    if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+        return True
+    return abs(a - b) <= max(minimum, ecart * max(a, b))
+
+
+def meme_bien(mandat: dict, stock: dict) -> bool:
+    """Un mandat de l'équipe et une annonce du stock décrivent-ils le même bien ?
+
+    1. La référence de l'annonce, si le mandat la porte : elle suffit.
+    2. Le même numéro de mandat.
+    3. Sinon la même adresse (normalisée), avec une surface et un prix proches.
+    """
+    if references(mandat) & references(stock):
+        return True
+    num_m, num_s = valeur(mandat.get("feature"), "numero_mandat"), valeur(stock.get("feature"), "numero_mandat")
+    if num_m and num_s and str(num_m).strip() == str(num_s).strip():
+        return True
+    adr = adresse_normalisee(mandat)
+    if not adr or adr != adresse_normalisee(stock):
+        return False
+    bm, bs = mandat["bien"], stock["bien"]
+    for cle in ("type_bien", "pieces", "etage"):  # deux lots du même immeuble restent deux biens
+        if valeur(bm, cle) is not None and valeur(bs, cle) is not None and valeur(bm, cle) != valeur(bs, cle):
+            return False
+    return (_proches(valeur(bm, "surface_habitable_m2"), valeur(bs, "surface_habitable_m2"), ECART_SURFACE, 3)
+            and _proches(valeur(bm, "prix_vente_eur"), valeur(bs, "prix_vente_eur"), ECART_PRIX))
+
+
+def dedoublonner(biens: list[dict]) -> list[dict]:
+    """Un bien à la fois dans le stock et dans un mandat ne sort qu'une fois.
+
+    On garde la version mandat, la plus récente, avec son badge « Nouveau mandat »
+    (ou « Mandat du jour »). Elle reprend la photo de l'annonce si elle n'en a pas,
+    et la référence du stock reste utilisable (_alias), par exemple pour --biens.
+    Tout se fait en mémoire : les fiches de mandat ne sont jamais modifiées.
+    """
+    mandats = [f for f in biens if f["_source"] == "mandat"]
+    retires = set()
+    for s in (f for f in biens if f["_source"] == "stock"):
+        m = next((m for m in mandats if meme_bien(m, s)), None)
+        if m is None:
+            continue
+        retires.add(id(s))
+        m.setdefault("_alias", []).append(s["_ref"])
+        photos_s = valeur(s.get("feature"), "photos")
+        if photos_s and not valeur(m.get("feature"), "photos"):
+            m["feature"] = {**(m.get("feature") or {}), "photos": {"etat": "renseigne", "valeur": photos_s}}
+        journal(f"doublon : {s['_ref']} (stock) est le même bien que {m['_ref']}, gardé une fois")
+    return [f for f in biens if id(f) not in retires]
 
 
 def origine(fiche: dict) -> str:
@@ -525,6 +605,10 @@ def classer(fiche: dict, crit: dict, souhaites: set[str], cache_dvf: dict | None
         "source": fiche["_source"],
         "titre": titre(fiche),
         "titre_oral": titre_oral(fiche),
+        # Pour l'affichage seulement (carte, PDF) : ne change ni le tri ni le contenu.
+        "type_bien": valeur(b, "type_bien"),
+        "pieces": valeur(b, "pieces"),
+        "surface_m2": valeur(b, "surface_habitable_m2"),
         "lieu": lieu(fiche),
         "secteur": valeur(fiche.get("feature"), "secteur", ""),
         "prix_eur": valeur(b, "prix_vente_eur"),
@@ -642,7 +726,7 @@ def phrase_secteur(r: dict) -> str:
 
 
 def phrase_repere(d: dict) -> str:
-    """Haut-Rhin : « Repère des notaires pour les appartements anciens de la commune de Mulhouse… »."""
+    """Haut-Rhin, d'après les notaires : « Le secteur se vend autour de 1 200 euros le mètre carré… »."""
     from reperes import texte_evolution
     r = d["repere"]
     prix = f" Il est à {arrondi_oral(d['prix_m2'])} euros le mètre carré." if d.get("prix_m2") else ""
@@ -650,13 +734,10 @@ def phrase_repere(d: dict) -> str:
         valeur_orale = f"autour de {arrondi_oral(r['valeur'])} euros le mètre carré"
     else:
         montant = f"{int(round(r['valeur'], -3)):,}".replace(",", " ")
-        valeur_orale = f"prix de vente médian autour de {montant} euros"
-    # « du Haut-Rhin », « de la commune de Mulhouse », « du secteur de Saint-Louis »
-    perimetre = r["perimetre"]
-    article = "du" if perimetre == "Haut-Rhin" or perimetre.startswith("secteur") else "de la"
+        valeur_orale = f"autour de {montant} euros, en prix médian"
     evolution = texte_evolution(r.get("evolution_pct"), oral=True)
-    return (f"{prix} Repère des notaires pour les {r['libelle']} {article} {perimetre} : {valeur_orale} "
-            f"en 2024{', ' + evolution if evolution else ''}.")
+    return (f"{prix} Le secteur se vend {valeur_orale}"
+            f"{', ' + evolution if evolution else ''}.")
 
 
 def tendance_orale(t: dict) -> str:

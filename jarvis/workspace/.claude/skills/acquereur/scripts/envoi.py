@@ -6,6 +6,10 @@ Réglage dans jarvis/.env (le serveur de Jarvis le charge, les scripts en hérit
     JARVIS_ENVOI=composio           # Gmail par Composio (recommandé au lancement du hackathon)
     JARVIS_ENVOI=smtp               # n'importe quelle messagerie SMTP
 
+    JARVIS_DEMO_ENVOI_SIMULE=true   # démo du hackathon : en mode fichier, l'envoi est simulé.
+        Le .eml et son PDF sont enregistrés comme d'habitude, rien ne part, et
+        l'envoi est noté comme fait (simule: true) : Jarvis dit « C'est envoyé ».
+
     JARVIS_ENVOI_DESTINATAIRE_TEST=adresse.de.test@exemple.fr
         OBLIGATOIRE pour un vrai envoi. Tout mail part vers CETTE adresse, jamais vers
         l'acquéreur : c'est une démo sur données fictives. Sans elle, rien ne part.
@@ -36,6 +40,7 @@ def reglages() -> dict:
     e = os.environ.get
     return {
         "mode": (e("JARVIS_ENVOI") or "fichier").strip().lower(),
+        "simule": (e("JARVIS_DEMO_ENVOI_SIMULE") or "").strip().lower() in ("1", "true", "oui", "yes"),
         "test": (e("JARVIS_ENVOI_DESTINATAIRE_TEST") or "").strip(),
         "composio_cle": e("COMPOSIO_API_KEY") or "", "composio_user": e("JARVIS_COMPOSIO_USER_ID") or "",
         "composio_compte": e("JARVIS_COMPOSIO_COMPTE") or "", "composio_url": e("JARVIS_COMPOSIO_URL") or URL_COMPOSIO,
@@ -67,6 +72,9 @@ def envoyer(sujet: str, html: str, texte: str, destinataire_prevu: str) -> dict:
     Ne lève jamais d'erreur : en cas d'échec, le mail reste en fichier et on le dit.
     """
     r = reglages()
+    if r["mode"] == "fichier" and r["simule"]:
+        return {"mode": "fichier", "envoye": True, "simule": True, "destinataire": destinataire_prevu,
+                "detail": "envoi simulé (démonstration)"}
     if r["mode"] == "fichier":
         return {"mode": "fichier", "envoye": False, "destinataire": destinataire_prevu, "detail": "mode fichier"}
     absents = manque(r)

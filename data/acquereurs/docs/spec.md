@@ -134,6 +134,7 @@ Un critère est **obligatoire** par défaut. L'agent l'adoucit en disant « si p
 
 - Seulement après un « oui » de l'agent à la question « Je lui envoie la sélection ? ». Le script refuse de tourner sans l'option `--confirme`. Cette règle ne change jamais.
 - **Par défaut** (`JARVIS_ENVOI=fichier`), rien ne part : le mail est enregistré en `.eml` et en `.html` dans `jarvis/workspace/acquereurs/envois/`, et Jarvis le dit honnêtement.
+- **Démo du hackathon** (`JARVIS_DEMO_ENVOI_SIMULE=true`, réglé ainsi dans `.env.example`) : en mode fichier, l'envoi est simulé. Rien ne part, le `.eml` et son PDF sont enregistrés, la fiche note l'envoi comme fait avec `simule: true`, la carte affiche « Envoyé à 20 h 41 » avec un lien « Voir le mail », et Jarvis dit « C'est envoyé à monsieur Dupont ».
 - **Vrai envoi**, désactivé par défaut : `JARVIS_ENVOI=composio` (Gmail par Composio, recommandé au lancement du hackathon) ou `smtp`. Il part **toujours vers `JARVIS_ENVOI_DESTINATAIRE_TEST`**, jamais vers l'acquéreur, avec un sujet « [TEST Jarvis] » et le destinataire prévu rappelé dans le mail. Sans adresse de test, rien ne part. En cas d'échec, le mail reste en fichier et Jarvis le dit.
 - Le mail ne montre que les biens retenus, sans les alertes internes. Les étapes d'activation sont dans [nouvel-acquereur.md](nouvel-acquereur.md).
 
@@ -159,6 +160,7 @@ Jarvis cherche d'abord, dès qu'il a un critère, puis demande ce qui manque : l
 - **Arrivée de l'acquéreur, consentement, durée de conservation :** hors démo. Proposition : noter la source du contact, et archiver un acquéreur sans contact depuis 6 mois (décision 4).
 - **Financement :** recueilli comme texte libre, jamais vérifié par Jarvis.
 - **Suivi (visites, offres, statuts commerciaux) :** hors v1. `statut_saisie` dit seulement si la fiche est remplie. L'historique des envois est dans `feature.envois`.
+- **Un même client, une seule fiche :** avant de créer une fiche, le script cherche une fiche existante par téléphone, puis par mail, puis par nom et prénom (sans casse ni accents). Il la reprend, met à jour ses critères clé par clé et garde les anciens dans `feature.historique_criteres`, sans toucher à `feature.envois`. Un même nom avec un autre numéro est une autre personne. En cas de doute (homonymes, même numéro sous un autre nom), Jarvis pose la question avant d'écrire quoi que ce soit.
 - **Rapprochement :** tolérant, voir la section 4. C'est l'agent qui est prévenu, à l'écran et à la voix, et l'acquéreur seulement après son accord.
 
 ## 9. Décisions à prendre

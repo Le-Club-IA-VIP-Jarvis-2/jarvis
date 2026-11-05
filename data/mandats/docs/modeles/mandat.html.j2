@@ -99,20 +99,38 @@
 <meta charset="utf-8">
 <title>Mandat simple de vente{% if brouillon %} (brouillon){% endif %}</title>
 <style>
-  body { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.45; color: #111; max-width: 46rem; margin: 0 auto; padding: 1.5rem; }
-  h1 { font-size: 15pt; text-align: center; letter-spacing: .04em; margin: 1.2rem 0 .3rem; }
-  h2 { font-size: 11.5pt; text-transform: uppercase; border-bottom: 1px solid #999; padding-bottom: .15rem; margin: 1.4rem 0 .5rem; }
-  h3 { font-size: 10.5pt; margin: 1rem 0 .3rem; }
-  p, li { text-align: justify; margin: .35rem 0; }
+  /* Same layout as the agency's mandate (data/mandats/docs/Mandat simple de vente - exemple anonymise.pdf):
+     sans serif body, blue titles, section titles in a grey band, framed penalty clauses,
+     header line and footer with the agency mark and "Page n sur N" on every page but the cover. */
+  @page { size: a4 portrait; margin: 0; }
+  @page contenu { size: a4 portrait; margin: 1.5cm 1.6cm 2.1cm 1.6cm;
+    @frame entete { -pdf-frame-content: entete; top: .45cm; left: 1.6cm; right: 1.6cm; height: .6cm; }
+    @frame pied { -pdf-frame-content: pied; bottom: .5cm; left: 1.6cm; right: 1.6cm; height: 1.2cm; } }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 8.5pt; line-height: 1.45; color: #222; max-width: 46rem; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 11pt; font-weight: bold; text-transform: uppercase; text-align: center; color: #111; letter-spacing: .02em; border-bottom: 1px solid #3f7fc4; padding-bottom: 4pt; margin: 4pt 0 14pt; }
+  h2 { font-size: 9.5pt; font-weight: normal; color: #2f6fb5; background: #ececec; padding: 4pt 6pt 3pt; margin: 14pt 0 6pt; }
+  h3 { font-size: 8.5pt; margin: 9pt 0 2pt; }
+  p, li { text-align: justify; margin: 2pt 0; }
   .centre { text-align: center; }
   .numero { text-align: center; font-weight: bold; }
+  .intertitre { font-size: 10pt; font-weight: bold; color: #2f6fb5; text-transform: uppercase; border-bottom: 1px solid #3f7fc4; padding-bottom: 2pt; margin: 14pt 0 6pt; }
   .partie { margin: .6rem 0; }
   .lot { margin: .5rem 0 .5rem 1rem; }
   .fort { font-weight: bold; }
+  .encadre { background: #ececec; padding: 6pt 8pt; margin: 8pt 0; }
+  #entete { font-size: 6.5pt; color: #c0392b; text-transform: uppercase; }
+  #pied { font-size: 7pt; color: #222; }
+  .marque { font-size: 9pt; font-weight: bold; line-height: 1; color: #1f2a44; }
+  .couverture-fond { background: #1f2a44; color: #fff; }
+  .couverture-fond td { padding: 0 2.2cm; vertical-align: top; }
+  .couverture-marque { font-size: 30pt; font-weight: bold; line-height: 1.05; color: #fff; }
+  .couverture-titre { font-size: 24pt; font-weight: bold; line-height: 1.15; text-transform: uppercase; color: #fff; }
+  .couverture-sous { font-size: 11pt; color: #c9d6ea; line-height: 1.5; }
+  @media screen { #entete, #pied { display: none; } }
   /* xhtml2pdf ignores flex, gap and break-before (Brian, 2026-11-04): page-break-before and a table instead. */
   .saut { page-break-before: always; }
   .signatures { width: 100%; border-collapse: separate; border-spacing: 18pt 0; margin-top: 14pt; table-layout: fixed; }
-  .signatures td { vertical-align: top; border-top: 1px solid #999; padding-top: 4pt; height: 60pt; font-size: 9.5pt; }
+  .signatures td { vertical-align: top; border: 1px solid #bbb; padding: 5pt 6pt; height: 70pt; font-size: 8pt; text-align: center; }
   /* Draft only: banner, green for filled fields, orange for missing ones. */
   .bandeau { position: sticky; top: 0; background: #b45309; color: #fff; text-align: center; font: bold 13pt system-ui, sans-serif; letter-spacing: .3em; padding: .5rem; margin: -1.5rem -1.5rem 1rem; }
   .ecran { font: 10pt system-ui, sans-serif; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: .4rem; padding: .6rem .8rem; margin-bottom: 1rem; }
@@ -124,6 +142,20 @@
 </style>
 </head>
 <body class="{{ 'brouillon' if brouillon else 'definitif' }}">
+{%- if not brouillon %}
+{#- PDF only: cover page, then header and footer frames on every following page. -#}
+<div id="entete">Document de démonstration · données fictives · sans valeur contractuelle</div>
+<div id="pied"><table style="width:100%"><tr>
+  <td style="width:60%"><span class="marque">{{ agence.nom_commercial|upper }}</span><br><span style="font-size:6.5pt;color:#666">{{ agence.adresse_siege }} · {{ agence.telephone }}</span></td>
+  <td style="text-align:right">Page <pdf:pagenumber> sur <pdf:pagecount></td>
+</tr></table></div>
+<table class="couverture-fond" style="width:21cm;height:29.6cm"><tr><td style="height:9cm;padding-top:2.4cm"><span class="couverture-marque">{{ agence.nom_commercial|upper }}</span></td></tr>
+<tr><td style="height:14cm"></td></tr>
+<tr><td><span class="couverture-titre">Mandat simple<br>de vente</span><br><br>
+<span class="couverture-sous">{%- for p in proprietaires %}{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}{% if not loop.last %} et {% endif %}{% endfor %}<br>{{ v(bien.voie, 'adresse') }}, {{ v(bien.code_postal, 'code postal') }} {{ v(bien.ville, 'ville') }}</span></td></tr></table>
+<pdf:nexttemplate name="contenu">
+<pdf:nextpage>
+{%- endif %}
 {%- if brouillon %}
 <div class="bandeau">BROUILLON</div>
 <div class="ecran">
@@ -192,10 +224,9 @@
 </div>
 
 <div class="saut">
-<h1>Mandat de vente sans exclusivité</h1>
-<p class="numero">N° {% if f.numero_mandat is defined and f.numero_mandat.etat == 'renseigne' %}{{ f.numero_mandat.valeur }}{% else %}<span class="manque">attribué à la validation</span>{% endif %}</p>
+<h1>Mandat de vente sans exclusivité <span style="font-weight:normal">N° {% if f.numero_mandat is defined and f.numero_mandat.etat == 'renseigne' %}{{ f.numero_mandat.valeur }}{% else %}<span class="manque">attribué à la validation</span>{% endif %}</span></h1>
 
-<p class="centre fort">ENTRE LES SOUSSIGNÉS</p>
+<p class="intertitre">Entre les soussignés</p>
 
 <h2>Le mandant</h2>
 {%- for p in proprietaires %}
@@ -229,15 +260,13 @@ demeurant {{ v(p.adresse_personnelle, 'adresse personnelle') }}{{ ',' if not loo
 {%- endif %}
 
 <p>{{ 'Ayant leur' if proprietaires|length > 1 else 'Ayant sa' }} résidence fiscale en {{ v(f.residence_fiscale, 'résidence fiscale') }}, au sens de la réglementation fiscale.</p>
-<p>Ci-après « le MANDANT », D'UNE PART,</p>
-
-<p class="centre fort">ET</p>
+<p class="fort">Ci-après « le MANDANT », D'UNE PART, ET</p>
 
 <h2>Le mandataire</h2>
 <p>{{ agence.nom_commercial }}, située {{ agence.adresse_siege }}, téléphone {{ agence.telephone }}, adresse mail {{ agence.email }}, exploitée par la société {{ agence.societe }}, {{ agence.forme_juridique }} au capital de {{ agence.capital_eur|euros }}, dont le siège social est situé {{ agence.adresse_siege }}, RCS {{ agence.ville_rcs }} n° {{ agence.numero_rcs }}, titulaire de la carte professionnelle Transactions n° {{ agence.carte_professionnelle_numero }} délivrée par {{ agence.carte_professionnelle_delivree_par }}, numéro de TVA {{ agence.numero_tva }}, assurée en responsabilité civile professionnelle par {{ agence.assureur_rcp }}, dont le siège est sis {{ agence.assureur_rcp_adresse }}, sur le territoire national sous le n° {{ agence.assurance_rcp_numero_police }}, adhérente de la caisse de garantie {{ agence.garant_financier }}, dont le siège est sis {{ agence.garant_financier_adresse }}, sous le n° {{ agence.garantie_numero }}, titulaire du compte séquestre n° {{ agence.compte_sequestre_numero }} ouvert auprès de {{ agence.compte_sequestre_banque }}, immatriculée à l'ORIAS sous le n° {{ agence.numero_orias }}, représentée par {{ agence.representant_nom }}, agissant en sa qualité de {{ agence.representant_qualite }}, ayant tous pouvoirs à l'effet des présentes,</p>
-<p>Ci-après « l'Agence » ou « le MANDATAIRE », D'AUTRE PART,</p>
+<p class="fort">Ci-après « l'Agence » ou « le MANDATAIRE », D'AUTRE PART,</p>
 
-<p class="centre fort">IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT</p>
+<p class="intertitre">Il a été convenu et arrêté ce qui suit</p>
 
 <h2>Objet du mandat</h2>
 <p>Par le présent contrat, le MANDANT confère au MANDATAIRE, qui l'accepte, le mandat SIMPLE DE RECHERCHER UN ACQUÉREUR pour les biens immobiliers dont il est propriétaire et désignés ci-après, aux prix, charges et conditions indiqués ci-après.</p>
@@ -346,14 +375,14 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 <p>Si la vente est réalisée par son intermédiaire, le MANDANT autorise également le MANDATAIRE à apposer sur les biens un panonceau mentionnant « Vendu par » ou toute mention équivalente durant une période que le MANDATAIRE jugera suffisante et expirant au plus tard le jour de la réitération du contrat préparatoire à la vente par acte authentique.</p>
 <p>Le MANDANT s'engage à exécuter le présent mandat de bonne foi.</p>
 <p class="fort">Le MANDANT s'interdit de refuser de réaliser l'opération aux conditions convenues dans le présent MANDAT puis de conclure l'opération en privant le MANDATAIRE de la rémunération à laquelle il aurait pu légitimement prétendre.</p>
-<p class="fort">EN CAS DE MANQUEMENT À CET ENGAGEMENT, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
+<p class="fort encadre">EN CAS DE MANQUEMENT À CET ENGAGEMENT, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
 <p class="fort">Le MANDANT s'interdit :</p>
 <ul class="fort">
   <li>pendant la durée du mandat, de négocier directement ou indirectement la vente des biens ci-dessus désignés avec une personne présentée par le MANDATAIRE,</li>
   <li>pendant la durée du présent mandat et durant les douze (12) mois suivant sa révocation ou son expiration, de traiter, directement ou indirectement, avec une personne à qui ce bien aura été présenté par le MANDATAIRE, ou un mandataire que le MANDATAIRE se sera substitué, et dont l'identité aura été communiquée au MANDANT. Cette interdiction vise tant la personne de l'acheteur que son conjoint, concubin ou partenaire de Pacs avec lequel il se porterait acquéreur, ou encore toute société dans laquelle ledit acheteur aurait la qualité d'associé.</li>
 </ul>
 <p class="fort">Le MANDANT s'oblige, s'il vend les biens pendant la durée du présent mandat ou durant le délai de douze (12) mois suivant la révocation ou l'expiration du mandat, à communiquer immédiatement au MANDATAIRE la date et le prix de la vente, les nom et adresse de l'acquéreur et, le cas échéant, de l'intermédiaire qui aura permis sa conclusion, ainsi que les coordonnées du notaire rédacteur de l'acte de vente.</p>
-<p class="fort">EN CAS DE MANQUEMENT À L'UNE OU L'AUTRE DE CES INTERDICTIONS OU OBLIGATIONS, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
+<p class="fort encadre">EN CAS DE MANQUEMENT À L'UNE OU L'AUTRE DE CES INTERDICTIONS OU OBLIGATIONS, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
 <p>Le MANDANT accepte expressément que le MANDATAIRE lui adresse des offres d'achat par lettres recommandées électroniques avec accusé de réception aux adresses mail indiquées ci-avant et ce, conformément aux dispositions de l'article 1126 du Code civil et de l'article L. 100 du Code des postes et des communications électroniques.</p>
 <p>Il reconnaît avoir été informé que ces lettres recommandées électroniques seront envoyées par l'intermédiaire d'un tiers de confiance agréé, et qu'il existe une possibilité qu'elles soient classées par sa messagerie dans un dossier de courriers indésirables et qu'il devra donc vérifier le contenu de ce dossier sur sa messagerie.</p>
 <p>Le MANDANT :</p>
@@ -410,7 +439,7 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 {#- Default place of signature: the agency's city (agence.ville), unless the agent dictated another one. -#}
 <p>Fait à {% if (f.lieu_signature is not defined or f.lieu_signature.etat != 'renseigne') and agence.ville %}<span class="rempli">{{ agence.ville }}</span>{% else %}{{ v(f.lieu_signature, 'lieu de signature') }}{% endif %}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
 
-<h2>Date et signatures</h2>
+<p class="intertitre">Date et signatures</p>
 <table class="signatures"><tr>
 {%- for p in proprietaires %}
   <td>Le MANDANT<br>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}</td>

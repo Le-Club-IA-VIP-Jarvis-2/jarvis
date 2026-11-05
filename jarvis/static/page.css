@@ -1,0 +1,37 @@
+/* Mise en page de la page de Jarvis autour de l'orbe : le journal des actions en
+   tiroir, fermé par défaut, et la vue téléphone. Ne touche ni au dessin de l'orbe
+   ni au thème (variables et couleurs de index.html, travail de Daniel) : seulement
+   la place et la taille des blocs. */
+
+/* Le journal « Activité » : un tiroir latéral, fermé par défaut, ouvert par le bouton du haut. */
+#side { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; width: min(400px, 100vw);
+        transform: translateX(100%); visibility: hidden;
+        transition: transform .28s cubic-bezier(.2,.75,.25,1), visibility 0s linear .28s;
+        box-shadow: -24px 0 48px -24px rgba(0,0,0,.8); }
+body.journal-ouvert #side { transform: none; visibility: visible; transition: transform .28s cubic-bezier(.2,.75,.25,1); }
+#journalFermer { font-size: 12px; }
+/* Aucune barre de défilement grise : le tiroir et la transcription défilent sans barre visible. */
+#side, body { scrollbar-width: none; }
+#side::-webkit-scrollbar, body::-webkit-scrollbar { display: none; }
+#journalBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { #side, body.journal-ouvert #side { transition: none; } }
+
+/* Téléphone : une seule colonne à la hauteur de l'écran, le champ de saisie au-dessus du clavier. */
+@media (max-width: 860px) {
+  body { height: 100dvh; min-height: 0; overflow: hidden; }
+  #stage { height: 100dvh; padding: 12px 12px calc(76px + var(--clavier, 0px)); justify-content: flex-start; }
+  #top { position: static; display: flex; gap: 8px; width: 100%; }
+  #top label { display: none; }
+  #top .spacer { flex: 1; }
+  #voice { max-width: 34vw; }
+  #top button, #top select, #say button, #say input, #journalFermer { min-height: 44px; }
+  #checks { position: static; margin-top: 8px; }
+  #orbWrap { width: min(46vw, 34dvh, 240px); margin-top: auto; }
+  #status { margin-top: 18px; font-size: 11px; }
+  #transcript { max-height: 22dvh; margin-top: 12px; margin-bottom: auto; font-size: 15px; }
+  #say { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom) + var(--clavier, 0px));
+         width: auto; margin: 0; z-index: 30; }
+  #say input { font-size: 16px; }  /* 16 px : iOS ne zoome pas sur le champ */
+  #side { width: 100vw; border-left: 0; }
+}
+@media (max-width: 560px) { #voice { display: none; } }

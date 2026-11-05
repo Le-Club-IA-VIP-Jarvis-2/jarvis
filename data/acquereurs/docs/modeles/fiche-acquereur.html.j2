@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Fiche acquéreur {{ nom }}</title>
+{% include "_style.html.j2" %}
+</head><body>
+<div id="pied">{{ agence.nom_commercial }} · fiche {{ nom_fiche }} · usage interne, données fictives · imprimée le {{ date }}</div>
+<p class="agence">{{ agence.nom_commercial }} · usage interne</p>
+<h1>Fiche acquéreur : {{ nom }}</h1>
+<p class="sous">Statut de la saisie : {{ statut }} · créée le {{ cree_le }}{% if modifie_le %} · modifiée le {{ modifie_le }}{% endif %}</p>
+<h2>Contact</h2>
+<table class="infos">
+{% for l in contact %}<tr><td class="etiquette">{{ l.etiquette }}</td><td>{% if l.valeur %}{{ l.valeur }}{% else %}<span class="manque">{{ l.manque }}</span>{% endif %}</td></tr>{% endfor %}
+</table>
+<h2>Recherche</h2>
+{% if criteres %}<p>{{ criteres|join(' · ') }}</p>{% else %}<p class="manque">Aucun critère</p>{% endif %}
+<table class="infos">
+{% for l in projet %}<tr><td class="etiquette">{{ l.etiquette }}</td><td>{% if l.valeur %}{{ l.valeur }}{% else %}<span class="manque">{{ l.manque }}</span>{% endif %}</td></tr>{% endfor %}
+</table>
+<h2>Sélection du {{ selection_date or 'jour' }}</h2>
+{% if biens %}
+<table class="infos">
+{% for b in biens %}<tr><td class="etiquette">{{ b.rang }}. {{ b.prix }}</td><td><b>{{ b.titre }}</b>, {{ b.lieu }}{% if b.badge %} <span class="badge">{{ b.badge }}</span>{% endif %}{% if b.ecarts %}<br><span class="manque">Écart : {{ b.ecarts|join(', ') }}</span>{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="manque">Pas encore de sélection</p>{% endif %}
+<h2>Envois</h2>
+{% if envois %}
+<table class="infos">
+{% for v in envois %}<tr><td class="etiquette">{{ v.date_lisible or v.date }}</td><td>{{ v.biens|length }} bien{{ 's' if v.biens|length > 1 }}, {{ 'envoyé à l’adresse de test' if v.envoye else 'enregistré sans envoi réel (démonstration)' }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="dim">Aucun envoi pour l'instant.</p>{% endif %}
+</body></html>

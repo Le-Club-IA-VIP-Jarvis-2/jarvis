@@ -3,6 +3,13 @@
 
 Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     python .claude/skills/acquereur/scripts/rapprocher.py acquereurs/nouveau.json
+    python .claude/skills/acquereur/scripts/rapprocher.py --client "Dupont"
+
+- Un même client garde une seule fiche : avant d'en créer une, le script cherche
+  une fiche existante par téléphone, puis par mail, puis par nom et prénom. Il la
+  reprend et met à jour ses critères (historique des envois gardé), ou, en cas de
+  doute, répond « ambigu » avec la question à poser. Ensuite : --reprendre <fiche>
+  pour la fiche choisie, --nouvelle si c'est quelqu'un d'autre.
 
 - Une fiche nommée « nouveau.json » reçoit son nom définitif, AAAA-MM-JJ-NN.json :
   Jarvis n'a pas à chercher le prochain numéro libre.
@@ -25,11 +32,16 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import dvf  # noqa: E402
+import clients  # noqa: E402
 from carte import carte_html, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
-                    renseigne, repondre, sortie_utf8)
-from rapprochement import charger_biens, phrase_repere, rapprocher, resume_oral, tendance_orale  # noqa: E402
+                    renseigne, repondre, sortie_utf8, valeur)
+from rapprochement import (charger_biens, phrase_repere, rapprocher, resume_criteres, resume_oral,  # noqa: E402
+                            tendance_orale)
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "agence" / "scripts"))
+import agence  # noqa: E402  (dossier de l'agence et mémoire de l'AI OS)
 
 NOM_DEFINITIF = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}$")
 
@@ -66,15 +78,23 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
             r["dvf"] = {"en_cours": True}
     dvf.lancer_en_arriere_plan(workspace, manquants_dvf)
 
-    fiche.setdefault("feature", {})["selection"] = renseigne({
+    # Une nouvelle recherche (ou un envoi fait) périme l'aperçu du mail : le
+    # prochain envoi repartira de la nouvelle sélection, après un nouvel aperçu.
+    fiche.setdefault("feature", {}).pop("apercu_envoi", None)
+    fiche["feature"]["selection"] = renseigne({
         "date": aujourd_hui(),
         "correspondants": [r["ref"] for r in res["correspondants"]],
         "proches": [r["ref"] for r in res["proches"]],
     })
     ecrire_json(chemin, fiche)
 
+    fiches_biens = {b.get("_ref"): b for b in biens}
     for r in res["correspondants"] + res["proches"]:
         r["photo_data"] = photo_en_ligne(workspace, r.get("photo"))
+        # Pour la fiche complète du bien dans la carte : sa fiche et toutes ses photos.
+        r["fiche_bien"] = fiches_biens.get(r["ref"])
+        photos = valeur((r["fiche_bien"] or {}).get("feature"), "photos", []) or []
+        r["photos_data"] = [x for x in (photo_en_ligne(workspace, nom) for nom in photos[:6]) if x]
     carte = dossier / "cartes" / f"{chemin.stem}.html"
     carte.parent.mkdir(parents=True, exist_ok=True)
     carte.write_text(carte_html(fiche, res, chemin.name), "utf-8")
@@ -84,13 +104,30 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
 def main() -> None:
     sortie_utf8()
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("fiche", help="fiche acquéreur, par exemple acquereurs/nouveau.json")
+    parser.add_argument("fiche", nargs="?", help="fiche acquéreur, par exemple acquereurs/nouveau.json")
+    parser.add_argument("--client", help="retrouver la fiche d'un client par son nom, son numéro ou son mail")
+    parser.add_argument("--reprendre", help="la fiche existante à mettre à jour avec acquereurs/nouveau.json")
+    parser.add_argument("--nouvelle", action="store_true", help="créer une nouvelle fiche, même si un homonyme existe")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     parser.add_argument("--sans-import", action="store_true", help="ne pas réimporter le flux")
     args = parser.parse_args()
 
     workspace = pathlib.Path(args.workspace).resolve()
     dossier = workspace / "acquereurs"
+    reprise = None  # « monsieur Dupont » quand une fiche existante est reprise
+    if args.client:
+        trouvees = clients.chercher_texte(args.client, clients.fiches_existantes(dossier))
+        if not trouvees:
+            repondre({"success": True, "aucune_fiche": True,
+                      "resume_oral": f"Je ne trouve pas de fiche pour {args.client}. C'est un nouvel acquéreur ?"})
+        if len(trouvees) > 1:
+            repondre({"success": True, "ambigu": True,
+                      "candidats": [clients.decrire(c, f) for c, f in trouvees],
+                      "resume_oral": clients.question(trouvees)})
+        args.fiche = f"acquereurs/{trouvees[0][0].name}"
+        reprise = clients.appellation(trouvees[0][1])
+    if not args.fiche:
+        echec("Donne la fiche acquéreur, ou --client.")
     chemin = (workspace / args.fiche).resolve() if not pathlib.Path(args.fiche).is_absolute() \
         else pathlib.Path(args.fiche).resolve()
     if chemin.parent != dossier:
@@ -106,10 +143,33 @@ def main() -> None:
     if not isinstance(fiche.get("criteres"), dict) and not (fiche.get("feature") or {}).get("criteres_complementaires"):
         echec("La fiche n'a aucun critère de recherche.")
 
-    # Nom définitif pour une nouvelle fiche, sans donnée personnelle dans le nom.
+    # Un même client, une seule fiche : on cherche avant de créer.
     if not NOM_DEFINITIF.match(chemin.stem):
-        ancien, chemin = chemin, nom_libre(dossier)
-        ancien.rename(chemin)
+        existantes = clients.fiches_existantes(dossier)
+        if args.reprendre:
+            cible = (workspace / args.reprendre).resolve()
+            choix = [(c, f) for c, f in existantes if c == cible]
+            if not choix:
+                echec(f"Fiche à reprendre introuvable : {args.reprendre}")
+            statut = "trouvee"
+        elif args.nouvelle:
+            statut, choix = "aucune", []
+        else:
+            statut, choix = clients.chercher(fiche, existantes)
+        if statut == "ambigu":
+            # Rien n'est écrit : Jarvis pose la question, puis relance avec --reprendre ou --nouvelle.
+            repondre({"success": True, "ambigu": True, "fiche": chemin.relative_to(workspace).as_posix(),
+                      "candidats": [clients.decrire(c, f) for c, f in choix],
+                      "resume_oral": clients.question(choix)})
+        if statut == "trouvee":
+            ancien, chemin = chemin, choix[0][0]
+            fiche = clients.fusionner(lire_json(chemin), fiche)
+            ancien.unlink()
+            reprise = clients.appellation(fiche)
+        else:
+            # Nom définitif pour une nouvelle fiche, sans donnée personnelle dans le nom.
+            ancien, chemin = chemin, nom_libre(dossier)
+            ancien.rename(chemin)
 
     fiche.setdefault("version_schema", 1)
     fiche.setdefault("statut_saisie", "brouillon")
@@ -134,9 +194,8 @@ def main() -> None:
         d = r["dvf"] or {}
         if "mediane_m2" in d:
             t = d.get("tendance") or {}
-            c["prix_secteur"] = (f"{d['prix_m2']} euros le m2, secteur {d['mediane_m2']} euros le m2 "
-                                 f"(médiane DVF de {d['ventes']} ventes {d['de_comparables']}, {d['zone']}, {d['periode']})")
-            c["tendance_secteur"] = (f"{tendance_orale(t).lstrip(', ')} ({t['de']}, ventes de {t['periode']})"
+            c["prix_secteur"] = f"{d['prix_m2']} euros le m2, le secteur se vend autour de {d['mediane_m2']} euros le m2"
+            c["tendance_secteur"] = (tendance_orale(t).lstrip(", ")
                                      if "evolution_pct" in t else "pas assez de ventes récentes pour une tendance")
         elif d.get("sans_dvf"):
             # Pas de DVF en Alsace-Moselle : la phrase du repère des notaires, prête à être dite.
@@ -144,18 +203,22 @@ def main() -> None:
                                  "prix du secteur indisponible : pas de ventes publiques en Alsace-Moselle")
         return c
 
+    rel = chemin.relative_to(workspace).as_posix()
+    rangement = agence.apres(workspace, [(rel, clients.fait_memoire(fiche, resume_criteres(fiche)))])
     repondre({
         "success": True,
-        "fiche": chemin.relative_to(workspace).as_posix(),
+        "fiche": rel,
         "carte": carte.relative_to(workspace).as_posix(),
         "secteurs_trouves": sorted({r["secteur_agence"] for r in res["correspondants"]}),
-        "resume_oral": resume_oral(res),
+        "resume_oral": (f"Je retrouve la fiche de {reprise}. " if reprise else "") + resume_oral(res),
+        "fiche_reprise": bool(reprise),
         "correspondants": [compact(r) for r in res["correspondants"]],
         "proches": [compact(r) for r in res["proches"]],
         "nb_biens_parcourus": res["nb_biens_parcourus"],
         "champs_obligatoires_manquants": manquants(fiche),
         "email_connu": champ(fiche.get("contact"), "email")[0] == "renseigne",
         "avertissements": res["avertissements"],
+        "agence": rangement,
     })
 
 

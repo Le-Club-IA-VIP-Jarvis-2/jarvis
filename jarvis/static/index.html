@@ -5,6 +5,7 @@
 <title>JARVIS x Gradium</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/cartes.css?v=2">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -38,6 +39,7 @@
   #status { margin-top: 30px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: var(--dim); text-align: center; }
   #status b { color: var(--accent); font-weight: 600; }
   #status.error b { color: var(--err); }
+  #status .reprendre { display: block; margin: 14px auto 0; padding: 10px 22px; font-size: 14px; letter-spacing: .05em; text-transform: none; border-color: var(--accent); color: var(--accent); }
 
   html, #transcript, #feed { scrollbar-width: none; }
   html::-webkit-scrollbar, #transcript::-webkit-scrollbar, #feed::-webkit-scrollbar { display: none; }
@@ -98,10 +100,9 @@
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
     #stage { padding-top: 110px; }
-    #stage.avec-carte { padding-top: 110px; }
-    #carteWrap { flex: none; height: 72vh; }
   }
 </style>
+<link rel="stylesheet" href="static/page.css?v=1">
 </head>
 <body>
 <main id="stage">
@@ -335,7 +336,6 @@
       for (const t of msg.activity) renderTurn(t);
         showCarte(msg.carte);
       break;
-    case "carte": showCarte(msg); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
     case "audio_phase":
@@ -359,9 +359,10 @@
       activeTurn = msg.turn?.status === "running" && !stopPending ? msg.turn : null;
       renderTurn(msg.turn);
       if (msg.event === "tool_end" && !stopPending) {
-        const tool = msg.tool_name || msg.turn?.steps.find(step => step.id === msg.tool_id)?.tool;
+        const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
+        const tool = msg.tool_name || step?.tool;
         if (tool) {
-          recentToolPhase = toolPhase(tool);
+          recentToolPhase = toolPhase(tool, step?.label || msg.text || "");
           clearTimeout(toolPhaseTimer);
           toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, 700);
         }
