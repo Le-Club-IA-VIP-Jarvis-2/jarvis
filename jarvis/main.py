@@ -79,6 +79,9 @@ FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne 
 # Gradium ferme une session d'écoute à 300 s : on la relaie avant (voir voice.Listener).
 STT_ROTATE_S = float(os.environ.get("JARVIS_STT_ROTATE_S", "270"))
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
+# 127.0.0.1 par défaut. 0.0.0.0 seulement dans un conteneur sans port publié,
+# derrière un proxy qui authentifie (VPS : Traefik + basicAuth).
+HOST = os.environ.get("JARVIS_HOST", "127.0.0.1").strip() or "127.0.0.1"
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 
 # Phrases qui arrêtent la tâche en cours au lieu d'être envoyées à l'agent.
@@ -771,5 +774,5 @@ if __name__ == "__main__":
     print(f"\n  JARVIS x Gradium -> {url}   (Ctrl+C pour arrêter)\n")
     if os.environ.get("JARVIS_OPEN_BROWSER", "true").lower() == "true":
         threading.Timer(1.5, webbrowser.open, [url]).start()
-    # 127.0.0.1 seulement : ne jamais exposer ce serveur sur le réseau.
-    uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
+    # Jamais exposé directement sur le réseau : voir HOST.
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

@@ -182,6 +182,7 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_ALLOWED_ORIGIN_SUFFIX` | (vide) | Démo en ligne : adresse HTTPS autorisée en plus de la page locale (`hackaton.nixavel.ai`, ou `.exemple.fr` pour les sous-domaines) |
 | `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : l'envoi de la sélection est simulé et annoncé comme fait (voir [Nouvel acquéreur](../data/acquereurs/docs/nouvel-acquereur.md)) |
 | `JARVIS_PORT` | `8000` | Port du serveur local |
+| `JARVIS_HOST` | `127.0.0.1` | Adresse d'écoute. `0.0.0.0` seulement dans le conteneur du VPS, derrière Traefik et son mot de passe |
 | `JARVIS_OPEN_BROWSER` | `true` | Ouvrir la page au démarrage |
 | `DEBUG` | `false` | Logs détaillés dans le terminal |
 
@@ -194,6 +195,16 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 - **Si Claude Code s'arrête en pleine demande**, il est relancé tout seul et Jarvis le dit à l'oral. La demande est à répéter.
 - **Sans clé Gradium**, tu peux déjà écrire à Jarvis dans le champ du bas : il répond par écrit et affiche ses cartes.
 - **Ne commite jamais ton `.env`.** Il est déjà dans le `.gitignore`.
+
+## Sur le VPS (jarvis.ipo.ovh)
+
+Jarvis tourne aussi sur le VPS de l'équipe, dans un conteneur, derrière Traefik et un mot de passe. Ce dépôt y est cloné dans `/home/deploy/jarvis`, à côté de la configuration du serveur (`/home/deploy/stack`, dépôt de l'infra). Le `Dockerfile` de ce dossier ne contient que Python, Node et Claude Code : le dépôt entier est monté dans le conteneur, et le VPS récupère les nouveautés par un `git pull` de `main`.
+
+- **Mettre à jour le VPS** après une fusion sur `main` : job manuel `deploy:jarvis` dans le CI du dépôt de l'infra (`vps-ovh-3`).
+- **Les fichiers de travail du VPS** (`workspace/`, `data/agence/`, `memory/`) restent sur le VPS : ils sont ignorés par git.
+- **Une nouvelle bibliothèque** dans `requirements.txt` est installée au déploiement suivant, sans autre action.
+- **Une nouvelle version de Claude Code** : changer `CLAUDE_CODE_VERSION` dans le `Dockerfile`.
+- Mise en place et règles de sécurité : README du dépôt de l'infra, section « Jarvis ».
 
 ## Dépannage
 
