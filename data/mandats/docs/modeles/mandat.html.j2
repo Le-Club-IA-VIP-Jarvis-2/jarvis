@@ -1,0 +1,422 @@
+{#-
+  Mandate template (mandat simple de vente), Jinja2 rendering to HTML.
+  The same HTML serves the on-screen draft and the final PDF.
+
+  Interface with Brian's script: agreed with Brian on 2026-11-03.
+  Variables (passed in both modes, `apercu` and `valider`):
+    proprietaires, bien, feature  the mandate file as is (common format, {etat, valeur} fields);
+                                  a field never discussed is absent, never an error
+    agence                        data/mandats/docs/agence.json as is
+    brouillon                     true for `apercu`, false for `valider`
+    apercu                        figures computed by the script, any of them may be absent or null:
+                                  net_vendeur_eur, ecart_estimation_pct (screen only),
+                                  honoraires_ttc_eur (used when the fees were given as a percentage),
+                                  alertes (screen only, list of strings, or objects with `message`)
+  Filters registered by the script:
+    lettres      integer to French words, without the currency: 345000 -> "trois cent quarante-cinq mille"
+    euros        integer to amount: 345000 -> "345 000 €"
+    date_longue  ISO date to text: "1982-03-14" -> "14 mars 1982"
+  Missing fields: this template tests `etat` itself (macro `v`), no marker needed from the script.
+  Jinja environment: default `Undefined` or `ChainableUndefined`, not `StrictUndefined`.
+  Tested 2026-11-03 (Jinja2 3.1.6) on the 5 example mandates, an empty file and a near-empty one,
+  without `apercu`, with null figures and with full figures, in both modes: no error.
+
+  Fixed legal text: transcribed from the anonymised PDF (data/mandats/docs/), with these adaptations,
+  to be validated with the legal review (spec, section 9):
+    - agency block: fictitious agency from agence.json; no commercial agent mention
+    - removed: online withdrawal link of the original software, the network's commercial action,
+      the electronic signature certificate
+    - personal data clause: references to a network removed (fictitious agency is independent)
+    - marriage clause: notary not collected (not in the spec), sentence written without it
+    - fees paid by the buyer: one neutral sentence, legal wording to confirm
+    - signature: "fait à ... en autant d'exemplaires originaux que de parties" (no e-signature flow)
+    - tantièmes written in figures only; cadastre out of v1 (spec, decision 5)
+-#}
+{%- macro w(val, libelle, kind='texte') -%}
+{%- if val is defined and val is not none and val != '' -%}
+<span class="rempli">
+{%- if kind == 'euros' -%}{{ val|euros }}
+{%- elif kind == 'lettres' -%}{{ val|lettres }}
+{%- elif kind == 'date' -%}{{ val|date_longue }}
+{%- elif kind == 'surface' -%}{{ '%.2f'|format(val)|replace('.', ',') }}
+{%- elif kind == 'majuscules' -%}{{ val|upper }}
+{%- else -%}{{ val }}
+{%- endif -%}
+</span>
+{%- else -%}<span class="manque">{{ libelle }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro v(champ, libelle, kind='texte') -%}
+{%- if champ is defined and champ.etat == 'renseigne' -%}{{ w(champ.valeur, libelle, kind) }}
+{%- elif champ is defined and champ.etat == 'inconnu' -%}<span class="manque">{{ libelle }} (inconnu)</span>
+{%- else -%}<span class="manque">{{ libelle }}</span>
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro tel(champ) -%}
+{%- if champ is defined and champ.etat == 'renseigne' and champ.valeur|length == 10 -%}
+{%- set t = champ.valeur -%}
+<span class="rempli">{{ t[0:2] }} {{ t[2:4] }} {{ t[4:6] }} {{ t[6:8] }} {{ t[8:10] }}</span>
+{%- else -%}{{ v(champ, 'téléphone') }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- macro montant(champ, libelle) -%}
+{%- if champ is defined and champ.etat == 'renseigne' -%}
+{{ w(champ.valeur, libelle, 'lettres') }} euros ( {{ w(champ.valeur, libelle, 'euros') }} )
+{%- else -%}{{ v(champ, libelle) }}
+{%- endif -%}
+{%- endmacro -%}
+
+{%- set f = feature -%}
+{%- set ec = f.etat_civil.valeur if f.etat_civil is defined and f.etat_civil.etat == 'renseigne' else [] -%}
+{%- set sf = f.situation_familiale.valeur if f.situation_familiale is defined and f.situation_familiale.etat == 'renseigne' else [] -%}
+{%- set lots = f.lots.valeur if f.lots is defined and f.lots.etat == 'renseigne' else [] -%}
+{%- set copro = f.copropriete is defined and f.copropriete.etat == 'renseigne' and f.copropriete.valeur -%}
+{%- set charge_acquereur = f.honoraires_charge is defined and f.honoraires_charge.valeur == 'acquereur' -%}
+{%- set ap = apercu if apercu is defined and apercu is mapping else {} -%}
+{#- Fees: the dictated amount first, else the amount the script computed from a percentage. -#}
+{%- set hon = f.honoraires_ttc_eur.valeur if f.honoraires_ttc_eur is defined and f.honoraires_ttc_eur.etat == 'renseigne'
+    else ap.get('honoraires_ttc_eur') -%}
+{%- set actions = f.actions_commerciales.valeur if f.actions_commerciales is defined and f.actions_commerciales.etat == 'renseigne' else [] -%}
+{%- set libelles_actions = {
+  "dossier de présentation": "Réaliser un dossier de présentation des biens",
+  "photos": "Réaliser un reportage photographique pour valoriser la présentation des biens",
+  "vidéo": "Réaliser une vidéo de présentation des biens",
+  "panneau": "Apposer un panonceau sur les biens, sous réserve que la configuration des lieux l'autorise",
+  "site de l'agence": "Diffuser l'annonce concernant les biens sur le site internet de l'Agence accessible au public",
+  "sites immobiliers": "Diffuser l'annonce concernant les biens sur les principaux sites internet immobiliers",
+  "réseaux sociaux": "Diffuser l'annonce concernant les biens sur les réseaux sociaux"
+} -%}
+{%- set types_bien = {
+  "appartement": "Un appartement", "maison": "Une maison", "terrain": "Un terrain",
+  "local_commercial": "Un local commercial", "immeuble": "Un immeuble", "autre": "Un bien immobilier"
+} -%}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Mandat simple de vente{% if brouillon %} (brouillon){% endif %}</title>
+<style>
+  body { font-family: Georgia, "Times New Roman", serif; font-size: 10.5pt; line-height: 1.45; color: #111; max-width: 46rem; margin: 0 auto; padding: 1.5rem; }
+  h1 { font-size: 15pt; text-align: center; letter-spacing: .04em; margin: 1.2rem 0 .3rem; }
+  h2 { font-size: 11.5pt; text-transform: uppercase; border-bottom: 1px solid #999; padding-bottom: .15rem; margin: 1.4rem 0 .5rem; }
+  h3 { font-size: 10.5pt; margin: 1rem 0 .3rem; }
+  p, li { text-align: justify; margin: .35rem 0; }
+  .centre { text-align: center; }
+  .numero { text-align: center; font-weight: bold; }
+  .partie { margin: .6rem 0; }
+  .lot { margin: .5rem 0 .5rem 1rem; }
+  .fort { font-weight: bold; }
+  /* xhtml2pdf ignores flex, gap and break-before (Brian, 2026-11-04): page-break-before and a table instead. */
+  .saut { page-break-before: always; }
+  .signatures { width: 100%; border-collapse: separate; border-spacing: 18pt 0; margin-top: 14pt; table-layout: fixed; }
+  .signatures td { vertical-align: top; border-top: 1px solid #999; padding-top: 4pt; height: 60pt; font-size: 9.5pt; }
+  /* Draft only: banner, green for filled fields, orange for missing ones. */
+  .bandeau { position: sticky; top: 0; background: #b45309; color: #fff; text-align: center; font: bold 13pt system-ui, sans-serif; letter-spacing: .3em; padding: .5rem; margin: -1.5rem -1.5rem 1rem; }
+  .ecran { font: 10pt system-ui, sans-serif; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: .4rem; padding: .6rem .8rem; margin-bottom: 1rem; }
+  .brouillon .rempli { background: #dcfce7; border-radius: .2rem; padding: 0 .15rem; }
+  .alertes { margin: .4rem 0 0; padding-left: 1.2rem; color: #9a3412; font-weight: bold; }
+  .facultatif { background: #e2e8f0; color: #475569; border-radius: .2rem; padding: 0 .2rem; font: italic 9.5pt system-ui, sans-serif; }
+  .manque { background: #fed7aa; color: #7c2d12; border-radius: .2rem; padding: 0 .2rem; font: italic 9.5pt system-ui, sans-serif; }
+  @media print { .bandeau, .ecran { display: none; } body { max-width: none; padding: 0; } }
+</style>
+</head>
+<body class="{{ 'brouillon' if brouillon else 'definitif' }}">
+{%- if brouillon %}
+<div class="bandeau">BROUILLON</div>
+<div class="ecran">
+  Affiché à l'écran seulement, absent du mandat.
+  Net vendeur : {% if ap.get('net_vendeur_eur') is not none %}{{ ap.net_vendeur_eur|euros }}{% else %}<span class="manque">calculé par le script</span>{% endif %}.
+  Écart avec l'estimation : {% if ap.get('ecart_estimation_pct') is not none %}{{ ap.ecart_estimation_pct }} %{% elif f.estimation_agent_eur is defined and f.estimation_agent_eur.etat == 'renseigne' %}<span class="manque">calculé par le script</span>{% else %}pas d'estimation{% endif %}.
+  {%- if ap.get('alertes') %}
+  <ul class="alertes">
+  {%- for a in ap.alertes %}
+    <li>{{ a.message if a is mapping and a.message is defined else a }}</li>
+  {%- endfor %}
+  </ul>
+  {%- endif %}
+</div>
+{%- endif %}
+
+<h1>Information précontractuelle du consommateur</h1>
+
+<h2>Notre agence</h2>
+<p>L'agence immobilière {{ agence.nom_commercial }}, exploitée par la société {{ agence.societe }}, {{ agence.forme_juridique }} au capital de {{ agence.capital_eur|euros }}, dont le siège social est situé {{ agence.adresse_siege }}, est immatriculée au RCS de {{ agence.ville_rcs }} sous le n° {{ agence.numero_rcs }}.</p>
+<p>Elle est titulaire de la carte professionnelle Transactions n° {{ agence.carte_professionnelle_numero }} délivrée par {{ agence.carte_professionnelle_delivree_par }}.</p>
+<p>L'Agence est adhérente de la caisse de garantie {{ agence.garant_financier }}, dont le siège est sis {{ agence.garant_financier_adresse }}, sous le n° {{ agence.garantie_numero }}, pour un montant de {{ agence.garantie_montant_eur|euros }}. Ces garanties sont valables pour le territoire français.</p>
+<p>L'Agence est titulaire du compte séquestre n° {{ agence.compte_sequestre_numero }} ouvert auprès de {{ agence.compte_sequestre_banque }}.</p>
+<p>Elle est assurée en responsabilité civile professionnelle par {{ agence.assureur_rcp }} ({{ agence.assureur_rcp_adresse }}). Ces garanties sont valables pour le territoire français.</p>
+<p>L'agence {{ agence.nom_commercial }} est assujettie à la TVA et identifiée sous le n° {{ agence.numero_tva }}.</p>
+<p>L'Agence est située {{ agence.adresse_siege }}. Vous pouvez la contacter par téléphone au {{ agence.telephone }} et par mail à {{ agence.email }}. Notre site Internet : {{ agence.site_web }}.</p>
+
+<h2>Notre activité</h2>
+<p>L'activité d'agent immobilier est soumise à la loi du 2 janvier 1970 réglementant les conditions d'exercice des activités relatives à certaines opérations portant sur les immeubles et les fonds de commerce et au décret du 20 juillet 1972 fixant ses conditions d'application. Notre activité est également soumise aux dispositions du Code de déontologie des agents immobiliers, des administrateurs de biens, des syndics de copropriété et des marchands de biens annexé au décret du 28 août 2015. Ces textes peuvent être consultés gratuitement sur le site www.legifrance.gouv.fr. La législation applicable est la loi française.</p>
+
+<h2>Nos services</h2>
+<p>En signant un MANDAT DE VENTE, vous allez confier à notre Agence la vente de votre bien immobilier. Notre Agence recherchera un acquéreur aux conditions définies au mandat.</p>
+<p>Dans le cadre d'un MANDAT SIMPLE DE VENTE, vous lui confierez cette mission à titre non exclusif. Vous conserverez le droit de conclure un ou plusieurs autres mandats de vente non exclusifs avec d'autres intermédiaires ou de rechercher par vous-même un acquéreur.</p>
+<p>En revanche, il vous sera interdit pendant la durée du mandat et durant une certaine durée fixée dans le mandat qui suivra son expiration ou sa révocation, de négocier directement ou indirectement la vente des biens avec un acquéreur que l'Agence vous aura présenté ou ayant visité les biens avec elle.</p>
+<p>En cas de violation de l'une ou l'autre de ces interdictions, vous devrez verser à notre Agence une indemnité compensatrice forfaitaire d'un montant égal à celui de la rémunération T.T.C. prévue au mandat.</p>
+<p>La durée de votre engagement sera fixée dans le mandat. Dans tous les cas, trois mois après sa conclusion, vous pourrez le révoquer à tout moment en adressant à l'Agence une lettre recommandée avec demande d'avis de réception moyennant un préavis de quinze jours.</p>
+<p>Dans le cadre de ce mandat, notre Agence entreprendra toutes les démarches utiles et mettra en œuvre tous les moyens requis en vue de la vente de votre bien. Elle vous rendra compte régulièrement de l'avancée de ses actions selon une périodicité convenue au mandat.</p>
+<p>Si la vente se réalise grâce à son intermédiation, notre Agence percevra des honoraires qui seront exigibles au jour de la signature de l'acte authentique de vente. Le montant des honoraires porté au mandat est de {% if hon is not none %}{{ w(hon, 'honoraires', 'euros') }}{% else %}{{ v(f.honoraires_ttc_eur, 'honoraires', 'euros') }}{% endif %} pour un prix de {{ v(bien.prix_vente_eur, 'prix de vente', 'euros') }}. Nos honoraires sont à la charge {{ "de l'acquéreur" if charge_acquereur else "du vendeur" }}.</p>
+
+<h2>Les modalités de paiement</h2>
+<p>Nous acceptons les modes de paiement suivants : par virement.</p>
+
+<h2>La médiation de la consommation</h2>
+<p>En cas de différend, en tant que consommateur, vous pourrez adresser une réclamation écrite au MANDATAIRE. Si la réponse à votre réclamation ne vous satisfait pas ou en l'absence de réponse dans un délai de 30 jours, vous pourrez saisir le médiateur de la consommation compétent inscrit sur la liste des médiateurs agréés par la Commission d'évaluation et de contrôle de la médiation.</p>
+<p>Nom du médiateur : {{ agence.mediateur_nom }}. Adresse postale du médiateur : {{ agence.mediateur_adresse }}. Site internet du médiateur : {{ agence.mediateur_site_web }}.</p>
+<p>Le consommateur est informé que toute sollicitation téléphonique effectuée à des fins commerciales suppose son consentement préalable, sauf si elle intervient dans le cadre autorisé par la réglementation en vigueur et notamment dans le cadre de l'exécution d'un contrat en cours au sens du quatrième alinéa de l'article L223-1 du Code de la consommation.</p>
+
+<h2>Votre droit de rétractation</h2>
+<p>Si votre MANDAT est conclu hors établissement ou à distance, au sens de l'article L 221-1 du Code de la consommation, vous disposerez du droit de vous rétracter sans donner de motif.</p>
+<p>Vous devrez le faire dans un délai de quatorze jours qui commencera à courir le premier jour qui suit la signature du mandat et prendra fin à l'expiration de la dernière heure du dernier jour du délai. Si ce délai expire un samedi, un dimanche ou un jour férié ou chômé, il sera prorogé jusqu'au premier jour ouvrable suivant.</p>
+<p>Vous pourrez utiliser le modèle de formulaire de rétractation annexé aux présentes, mais ce n'est pas obligatoire. Il vous suffira de nous notifier votre décision en adressant à l'Agence une déclaration claire et dénuée d'ambiguïté par lettre, télécopie ou courrier électronique. La charge de la preuve de l'exercice de votre droit de rétractation dans les conditions prévues par la loi vous incombant, nous vous recommandons d'utiliser la forme de la lettre adressée en recommandé avec demande d'avis de réception.</p>
+<p>L'exercice de votre droit de rétractation mettra fin à nos obligations réciproques d'exécuter le contrat.</p>
+<p>Notre Agence ne commencera à exécuter sa mission qu'à l'issue de votre délai de rétractation. Cependant, vous pourrez, si vous le souhaitez, lui demander d'anticiper son intervention sans attendre la fin de ce délai. Dans ce cas, nous vous demanderons d'en faire la demande expresse, soit lors de la signature de votre MANDAT, soit ultérieurement. Vous conserverez néanmoins votre droit de vous rétracter, dans les délais et formes décrits ci-dessus, tant que l'Agence n'aura pas pleinement exécuté sa mission.</p>
+
+<div class="saut">
+<h1>Formulaire de rétractation</h1>
+<p>Veuillez compléter et renvoyer le présent formulaire uniquement si vous souhaitez vous rétracter du contrat.</p>
+<p>À l'attention de : {{ agence.nom_commercial }}, {{ agence.adresse_siege }}. Tél. : {{ agence.telephone }}. {{ agence.email }}</p>
+<p>Je/Nous (*) vous notifie/notifions (*) par la présente ma/notre (*) rétractation du contrat portant sur la vente du bien (*)/pour la prestation de service (*) ci-dessous :</p>
+<p>Commandé le (*)/reçu le (*) :</p>
+<p>Nom du (des) consommateur(s) :</p>
+<p>Adresse du (des) consommateur(s) :</p>
+<p>Signature du (des) consommateur(s) (uniquement en cas de notification du présent formulaire sur papier) :</p>
+<p>Date :</p>
+<p>(*) Rayez la mention inutile.</p>
+</div>
+
+<div class="saut">
+<h1>Mandat de vente sans exclusivité</h1>
+<p class="numero">N° {% if f.numero_mandat is defined and f.numero_mandat.etat == 'renseigne' %}{{ f.numero_mandat.valeur }}{% else %}<span class="manque">attribué à la validation</span>{% endif %}</p>
+
+<p class="centre fort">ENTRE LES SOUSSIGNÉS</p>
+
+<h2>Le mandant</h2>
+{%- for p in proprietaires %}
+{%- set e = ec[loop.index0] if loop.index0 < ec|length else {} %}
+{%- set madame = p.civilite is defined and p.civilite.valeur == 'madame' %}
+<p class="partie">
+{%- if p.civilite is defined and p.civilite.valeur == 'societe' %}La société {{ v(p.nom, 'nom', 'majuscules') }}
+{%- else %}{{ v(p.civilite, 'civilité')|replace('monsieur', 'Monsieur')|replace('madame', 'Madame') }} {{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }},
+{{ 'née' if madame else 'né' }} le {{ w(e.date_naissance, 'date de naissance', 'date') }} à {{ w(e.lieu_naissance, 'lieu de naissance') }},
+de nationalité {{ w(e.nationalite, 'nationalité') }}{% if e.get('profession') %}, {{ w(e.profession, 'profession') }}{% endif %}
+{%- endif %},
+demeurant {{ v(p.adresse_personnelle, 'adresse personnelle') }}{{ ',' if not loop.last else '.' }}
+</p>
+{%- endfor %}
+
+<p>Téléphones : {% for p in proprietaires %}{{ tel(p.telephone) }}{{ ' / ' if not loop.last }}{% endfor %}</p>
+<p>Adresses électroniques : {% for p in proprietaires %}{{ v(p.email, 'e-mail') }}{{ ' / ' if not loop.last }}{% endfor %}</p>
+
+{#- Marriage clause: one sentence for a couple married together, otherwise one per married owner. -#}
+{%- set maries = [] %}
+{%- for p in proprietaires %}{% set s = sf[loop.index0] if loop.index0 < sf|length else {} %}{% if s.situation == 'marie' %}{% set _ = maries.append(s) %}{% endif %}{% endfor %}
+{%- set couple = proprietaires|length == 2 and maries|length == 2 and maries[0].regime_matrimonial == maries[1].regime_matrimonial and maries[0].date_mariage == maries[1].date_mariage %}
+{%- if couple %}
+<p>Déclarant être mariés sous le régime de la {{ w(maries[0].regime_matrimonial, 'régime matrimonial') }}{% if maries[0].mairie_mariage or maries[0].date_mariage %}, à la suite de leur union célébrée{% if maries[0].mairie_mariage %} à la mairie de {{ w(maries[0].mairie_mariage, 'mairie') }}{% endif %}{% if maries[0].date_mariage %} le {{ w(maries[0].date_mariage, 'date du mariage', 'date') }}{% endif %}{% endif %}, ledit régime n'ayant subi aucune modification conventionnelle ou judiciaire depuis.</p>
+{%- else %}
+{%- for p in proprietaires %}{% set s = sf[loop.index0] if loop.index0 < sf|length else {} %}
+{%- if s.situation == 'marie' %}
+<p>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }} déclare être {{ 'mariée' if p.civilite is defined and p.civilite.valeur == 'madame' else 'marié' }} sous le régime de la {{ w(s.regime_matrimonial, 'régime matrimonial') }}{% if s.get('mairie_mariage') %}, à la suite de son union célébrée à la mairie de {{ w(s.mairie_mariage, 'mairie') }}{% endif %}{% if s.get('date_mariage') %} le {{ w(s.date_mariage, 'date du mariage', 'date') }}{% endif %}, ledit régime n'ayant subi aucune modification conventionnelle ou judiciaire depuis.</p>
+{%- endif %}
+{%- endfor %}
+{%- endif %}
+
+<p>{{ 'Ayant leur' if proprietaires|length > 1 else 'Ayant sa' }} résidence fiscale en {{ v(f.residence_fiscale, 'résidence fiscale') }}, au sens de la réglementation fiscale.</p>
+<p>Ci-après « le MANDANT », D'UNE PART,</p>
+
+<p class="centre fort">ET</p>
+
+<h2>Le mandataire</h2>
+<p>{{ agence.nom_commercial }}, située {{ agence.adresse_siege }}, téléphone {{ agence.telephone }}, adresse mail {{ agence.email }}, exploitée par la société {{ agence.societe }}, {{ agence.forme_juridique }} au capital de {{ agence.capital_eur|euros }}, dont le siège social est situé {{ agence.adresse_siege }}, RCS {{ agence.ville_rcs }} n° {{ agence.numero_rcs }}, titulaire de la carte professionnelle Transactions n° {{ agence.carte_professionnelle_numero }} délivrée par {{ agence.carte_professionnelle_delivree_par }}, numéro de TVA {{ agence.numero_tva }}, assurée en responsabilité civile professionnelle par {{ agence.assureur_rcp }}, dont le siège est sis {{ agence.assureur_rcp_adresse }}, sur le territoire national sous le n° {{ agence.assurance_rcp_numero_police }}, adhérente de la caisse de garantie {{ agence.garant_financier }}, dont le siège est sis {{ agence.garant_financier_adresse }}, sous le n° {{ agence.garantie_numero }}, titulaire du compte séquestre n° {{ agence.compte_sequestre_numero }} ouvert auprès de {{ agence.compte_sequestre_banque }}, immatriculée à l'ORIAS sous le n° {{ agence.numero_orias }}, représentée par {{ agence.representant_nom }}, agissant en sa qualité de {{ agence.representant_qualite }}, ayant tous pouvoirs à l'effet des présentes,</p>
+<p>Ci-après « l'Agence » ou « le MANDATAIRE », D'AUTRE PART,</p>
+
+<p class="centre fort">IL A ÉTÉ CONVENU ET ARRÊTÉ CE QUI SUIT</p>
+
+<h2>Objet du mandat</h2>
+<p>Par le présent contrat, le MANDANT confère au MANDATAIRE, qui l'accepte, le mandat SIMPLE DE RECHERCHER UN ACQUÉREUR pour les biens immobiliers dont il est propriétaire et désignés ci-après, aux prix, charges et conditions indiqués ci-après.</p>
+
+<h2>Désignation des biens à vendre</h2>
+<p>Adresse postale des biens : {{ v(bien.voie, 'adresse') }}, {{ v(bien.code_postal, 'code postal') }} {{ v(bien.ville, 'ville') }}
+{%- if bien.type_bien is defined and bien.type_bien.valeur == 'appartement' %}, {{ v(f.complement_adresse, 'bâtiment et porte') }}{% endif %}.</p>
+{%- if copro %}
+<p>Dans un ensemble immobilier soumis au régime de la copropriété tel que défini par la loi du 10 juillet 1965 :</p>
+{%- for lot in lots %}
+<p class="lot">LOT NUMÉRO {% if lot.numero %}<span class="rempli">{{ lot.numero|int|lettres|upper }} ( {{ lot.numero }} )</span>{% else %}<span class="manque">numéro du lot</span>{% endif %}<br>
+{#- Description and tantièmes are optional (§4): printed when known, a grey reminder on the draft only, never class="manque" (valider refuses it). -#}
+{%- if lot.description %}Description : {{ w(lot.description, 'description du lot') }}.{% elif brouillon %}<span class="facultatif">description du lot (facultatif)</span>{% endif %}
+{%- if lot.tantiemes %}{% if lot.description or brouillon %}<br>{% endif %}
+Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générales.{% elif brouillon %}<br>
+<span class="facultatif">tantièmes (facultatif)</span>{% endif %}</p>
+{%- else %}
+<p class="lot"><span class="manque">lots de copropriété</span></p>
+{%- endfor %}
+{%- elif f.copropriete is defined and f.copropriete.etat == 'renseigne' %}
+<p>{{ types_bien.get(bien.type_bien.valeur, 'Un bien immobilier') if bien.type_bien is defined else v(bien.type_bien, 'type de bien') }}
+{%- if bien.surface_terrain_m2 is defined and bien.surface_terrain_m2.etat == 'renseigne' %} {{ 'édifiée' if bien.type_bien is defined and bien.type_bien.valeur == 'maison' else 'édifié' }} sur un terrain d'une superficie d'environ {{ v(bien.surface_terrain_m2, 'surface du terrain') }} mètres carrés{% endif %}.</p>
+{%- else %}
+<p>{{ v(f.copropriete, 'copropriété oui ou non') }}</p>
+{%- endif %}
+
+{%- if copro %}
+<h3>Superficie, mesurage</h3>
+{%- set principal = lots|selectattr('principal')|list %}
+{%- for lot in principal %}
+<p>La superficie privative du lot {{ w(lot.numero, 'numéro du lot') }} est de {{ w(lot.surface_privative_m2, 'surface Carrez', 'surface') }} mètres carrés{% if lot.date_attestation_surface %} (attestation établie le {{ w(lot.date_attestation_surface, 'date', 'date') }}){% endif %}.</p>
+{%- else %}
+<p><span class="manque">surface Carrez du lot principal</span></p>
+{%- endfor %}
+{%- endif %}
+
+<h2>État d'occupation</h2>
+{%- if f.occupation is defined and f.occupation.valeur == 'libre' %}
+<p>Le MANDANT déclare que les biens à vendre seront libres de tout titre locatif ou occupation au jour du transfert de jouissance.</p>
+{%- else %}
+<p>Le MANDANT déclare que les biens à vendre sont : {{ v(f.occupation, 'occupation') }}.</p>
+{%- endif %}
+
+<h2>Prix de vente, honoraires du mandataire</h2>
+<h3>1. Prix de vente des biens</h3>
+<p>Les biens devront être présentés au prix de {{ montant(bien.prix_vente_eur, 'prix de vente') }}{% if f.detail_prix is defined and f.detail_prix.etat == 'renseigne' %}, détail du prix : {{ v(f.detail_prix, 'détail du prix') }}{% endif %}.</p>
+<p>Le prix sera réglé comptant au plus tard le jour de la signature de l'acte définitif de vente.</p>
+{%- if f.estimation_agent_eur is defined and f.estimation_agent_eur.etat == 'renseigne' %}
+<p>Le prix de mise en vente des biens a été fixé par le MANDANT après avoir pris connaissance de l'estimation qui en a été faite par le MANDATAIRE à partir des connaissances que ce dernier a du marché immobilier local et des prix pratiqués pour des biens présentant des caractéristiques similaires. Il est précisé qu'au jour de la conclusion du présent mandat, le MANDATAIRE a estimé que le prix de mise en vente desdits biens devait être de {{ v(f.estimation_agent_eur, 'estimation', 'euros') }}.</p>
+{%- else %}
+<p>Le prix de mise en vente des biens a été fixé par le MANDANT.</p>
+{%- endif %}
+<p>Le prix de vente ci-dessus indiqué s'entend TTC de la TVA immobilière en vigueur à la charge du MANDANT si elle est due. Le MANDANT est informé qu'il pourra être assujetti le cas échéant à l'impôt sur les plus-values immobilières.</p>
+
+<h3>2. Honoraires du MANDATAIRE</h3>
+<p>En cas de réalisation de l'opération, les honoraires du MANDATAIRE, d'un montant de {% if hon is not none %}{{ w(hon, 'honoraires', 'lettres') }} euros TTC ( {{ w(hon, 'honoraires', 'euros') }} TTC ){% else %}{{ v(f.honoraires_ttc_eur, 'honoraires en euros') }}{% endif %}, seront supportés par {{ "l'ACQUÉREUR" if charge_acquereur else "le MANDANT" }}.</p>
+<p>Ces honoraires seront payés le jour de la signature de l'acte authentique de vente et le taux de TVA appliqué aux honoraires sera le taux en vigueur à la date de leur exigibilité.</p>
+<p>En cas d'exercice d'un droit de préemption ou d'une faculté de substitution, son bénéficiaire sera subrogé dans tous les droits et obligations de l'acquéreur. À ce titre, il sera notamment tenu de régler ces honoraires si leur paiement lui incombe.</p>
+
+<h2>Durée du mandat</h2>
+<p>Le présent MANDAT NON EXCLUSIF, qui prendra effet le jour de sa signature, est consenti pour une durée de {{ v(f.duree_initiale_mois, 'durée initiale') }} mois. À l'issue de sa durée initiale, il se renouvellera par tacite reconduction, par périodes de 3 mois, sans que la durée totale du Mandat ne puisse dépasser au total {{ v(f.duree_maximale_mois, 'durée maximale') }} mois à compter de la date de sa signature.</p>
+<p>Passé un délai de trois mois à compter de sa signature, le mandat pourra toutefois être dénoncé à tout moment par chacune des parties, à charge pour celle qui entend y mettre fin d'en aviser l'autre partie quinze jours au moins à l'avance par lettre recommandée avec demande d'avis de réception, conformément aux dispositions du deuxième alinéa de l'article 78 du décret du 20 juillet 1972.</p>
+<p>En application de l'article L. 215-4 du Code de la consommation, les dispositions des articles L. 215-1 à L. 215-3 et L. 241-3 dudit code sont intégralement reproduites ci-après :</p>
+<p>Art. L. 215-1 : Pour les contrats de prestations de services conclus pour une durée déterminée avec une clause de reconduction tacite, le professionnel prestataire de services informe le consommateur par écrit, par lettre nominative ou courrier électronique dédiés, au plus tôt trois mois et au plus tard un mois avant le terme de la période autorisant le rejet de la reconduction, de la possibilité de ne pas reconduire le contrat qu'il a conclu avec une clause de reconduction tacite. Cette information, délivrée dans des termes clairs et compréhensibles, mentionne, dans un encadré apparent, la date limite de non-reconduction.</p>
+<p>Lorsque cette information ne lui a pas été adressée conformément aux dispositions du premier alinéa, le consommateur peut mettre gratuitement un terme au contrat, à tout moment à compter de la date de reconduction.</p>
+<p>Les avances effectuées après la dernière date de reconduction ou, s'agissant des contrats à durée indéterminée, après la date de transformation du contrat initial à durée déterminée, sont dans ce cas remboursées dans un délai de trente jours à compter de la date de résiliation, déduction faite des sommes correspondant, jusqu'à celle-ci, à l'exécution du contrat.</p>
+<p>Les dispositions du présent article s'appliquent sans préjudice de celles qui soumettent légalement certains contrats à des règles particulières en ce qui concerne l'information du consommateur.</p>
+<p>Art. L. 215-2 : Les dispositions du présent chapitre ne sont pas applicables aux exploitants des services d'eau potable et d'assainissement.</p>
+<p>Art. L. 215-3 : Les dispositions du présent chapitre sont également applicables aux contrats conclus entre des professionnels et des non-professionnels.</p>
+<p>Art. L. 241-3 : Lorsque le professionnel n'a pas procédé au remboursement dans les conditions prévues à l'article L. 215-1, les sommes dues sont productives d'intérêts au taux légal.</p>
+<p>Par dérogation aux dispositions de l'article 2003 du Code civil, le décès du MANDANT n'entraînera pas la résiliation du mandat, lequel se poursuivra avec ses ayants droit.</p>
+
+<h2>Conditions générales du mandat</h2>
+<p>Le MANDANT déclare, sous sa propre responsabilité :</p>
+<ul>
+  <li>avoir la capacité juridique de disposer desdits biens et ne faire l'objet d'aucune mesure restreignant sa capacité à agir (tutelle, curatelle, etc.),</li>
+  <li>que les biens objets du présent mandat sont librement cessibles et ne font l'objet d'aucune procédure de saisie immobilière.</li>
+</ul>
+<p>Le MANDANT s'engage :</p>
+<ul>
+  <li>à remettre au MANDATAIRE dans les meilleurs délais, au plus tard dans les huit (8) jours de la signature du présent mandat, tous les documents nécessaires à l'exécution de son mandat, notamment le titre de propriété, les diagnostics, certificats et justificatifs rendus obligatoires,</li>
+  <li>à informer le MANDATAIRE de tous les éléments nouveaux, notamment juridiques et matériels, susceptibles de modifier les conditions de la vente,</li>
+  <li>à répondre à toute offre d'achat transmise par le MANDATAIRE dans un délai maximum de huit (8) jours,</li>
+  <li>s'il accepte une offre d'achat ou s'il signe tout contrat préparatoire à la vente ou s'il vend les biens sans l'intermédiaire du MANDATAIRE, à l'en informer immédiatement et à lui communiquer à première demande les coordonnées de l'Offrant ou de l'Acquéreur, le prix de la vente, les nom et adresse du notaire chargé d'établir l'acte de vente ainsi que, le cas échéant, les coordonnées de l'intermédiaire qui aura concouru à la réalisation de la vente.</li>
+</ul>
+<p>Le MANDANT s'engage, en sa qualité de gardien, à prendre toutes dispositions pour assurer la bonne conservation de ses biens et à souscrire, à cette fin, toutes les assurances requises.</p>
+<p>S'il consent un mandat de vente portant sur les biens à un autre intermédiaire, le MANDANT s'engage en outre à ce que le produit de la vente lui revenant reste identique.</p>
+<p>Le MANDANT déclare qu'un Diagnostic de performance énergétique conforme à la réglementation applicable depuis le 1er juillet 2021 a été établi.</p>
+<p>Le MANDANT est informé que :</p>
+<ul>
+  <li>Lorsque le niveau de performance d'un bien immobilier à usage d'habitation n'est pas compris entre les classes A et E du diagnostic de performance énergétique, l'obligation d'atteindre ce niveau de performance est mentionnée dans les publicités relatives à la vente ou à la location dudit bien, ainsi que dans les actes de vente ou les baux concernant ce bien.</li>
+  <li>À compter du 1er janvier 2028 : le non-respect de cette obligation est mentionné dans les publicités relatives à la vente ou à la location dudit bien, ainsi que dans les actes de vente ou les baux concernant ce bien.</li>
+  <li>Pour être décent, un logement doit remplir un niveau de performance minimal : depuis le 1er janvier 2025, entre la classe A et la classe F ; à compter du 1er janvier 2028, entre la classe A et la classe E ; à compter du 1er janvier 2034, entre la classe A et la classe D.</li>
+  <li>Pour les logements de la classe F, lorsque le bail est soumis à la loi n° 89-462 du 6 juillet 1989 : le loyer du contrat de location conclu depuis le 24 août 2022 ne peut pas excéder le dernier loyer appliqué au précédent locataire ; toute augmentation de loyer (y compris en application d'une clause d'indexation) est interdite pour les contrats conclus, renouvelés ou tacitement reconduits depuis le 24 août 2022. Ces règles sont applicables aux logements de la classe G loués avant le 1er janvier 2025. Un logement de la classe G ne remplit plus les critères de décence.</li>
+  <li>Un audit énergétique doit être réalisé lorsque sont proposés à la vente des bâtiments ou parties de bâtiment à usage d'habitation, qui comprennent un seul logement ou comportent plusieurs logements ne relevant pas de la loi n° 65-557 du 10 juillet 1965 fixant le statut de la copropriété des immeubles bâtis : depuis le 1er avril 2023 pour les logements de la classe F ou G ; depuis le 1er janvier 2025 pour les logements de la classe E ; à compter du 1er janvier 2034 pour les logements de la classe D. Cet audit énergétique formule des propositions de travaux de rénovation énergétique permettant d'atteindre la classe E (pour les logements de la classe F ou G) et/ou la classe B.</li>
+</ul>
+<p>Le MANDANT autorise le MANDATAIRE :</p>
+<ul>
+  <li>à entreprendre toutes les actions de communication qu'il jugera utiles et, dans ce cadre, à diffuser des photographies et/ou vidéos des biens à vendre,</li>
+  <li>à réclamer auprès de toutes personnes publiques ou privées toutes les pièces justificatives concernant les biens à vendre,</li>
+  <li>à présenter et à faire visiter le bien, étant précisé et accepté par le MANDANT que le MANDATAIRE ne pourra, en aucun cas, être considéré comme le gardien juridique des biens à vendre,</li>
+  <li>à faire appel, en tant que de besoin et sous sa responsabilité, à tout concours extérieur en vue de réaliser la vente,</li>
+  <li>à établir, le cas échéant, tout acte sous seing privé aux clauses et conditions nécessaires à l'accomplissement des présentes, la vente pouvant être assortie d'une condition suspensive d'obtention de prêt, et à recueillir la signature de l'acquéreur,</li>
+  <li>en cas d'exercice d'un droit de préemption, à négocier avec le bénéficiaire de ce droit.</li>
+</ul>
+<p>Si la vente est réalisée par son intermédiaire, le MANDANT autorise également le MANDATAIRE à apposer sur les biens un panonceau mentionnant « Vendu par » ou toute mention équivalente durant une période que le MANDATAIRE jugera suffisante et expirant au plus tard le jour de la réitération du contrat préparatoire à la vente par acte authentique.</p>
+<p>Le MANDANT s'engage à exécuter le présent mandat de bonne foi.</p>
+<p class="fort">Le MANDANT s'interdit de refuser de réaliser l'opération aux conditions convenues dans le présent MANDAT puis de conclure l'opération en privant le MANDATAIRE de la rémunération à laquelle il aurait pu légitimement prétendre.</p>
+<p class="fort">EN CAS DE MANQUEMENT À CET ENGAGEMENT, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
+<p class="fort">Le MANDANT s'interdit :</p>
+<ul class="fort">
+  <li>pendant la durée du mandat, de négocier directement ou indirectement la vente des biens ci-dessus désignés avec une personne présentée par le MANDATAIRE,</li>
+  <li>pendant la durée du présent mandat et durant les douze (12) mois suivant sa révocation ou son expiration, de traiter, directement ou indirectement, avec une personne à qui ce bien aura été présenté par le MANDATAIRE, ou un mandataire que le MANDATAIRE se sera substitué, et dont l'identité aura été communiquée au MANDANT. Cette interdiction vise tant la personne de l'acheteur que son conjoint, concubin ou partenaire de Pacs avec lequel il se porterait acquéreur, ou encore toute société dans laquelle ledit acheteur aurait la qualité d'associé.</li>
+</ul>
+<p class="fort">Le MANDANT s'oblige, s'il vend les biens pendant la durée du présent mandat ou durant le délai de douze (12) mois suivant la révocation ou l'expiration du mandat, à communiquer immédiatement au MANDATAIRE la date et le prix de la vente, les nom et adresse de l'acquéreur et, le cas échéant, de l'intermédiaire qui aura permis sa conclusion, ainsi que les coordonnées du notaire rédacteur de l'acte de vente.</p>
+<p class="fort">EN CAS DE MANQUEMENT À L'UNE OU L'AUTRE DE CES INTERDICTIONS OU OBLIGATIONS, LE MANDANT S'OBLIGE EXPRESSÉMENT ET DE MANIÈRE IRRÉVOCABLE À VERSER AU MANDATAIRE UNE SOMME ÉGALE AU MONTANT TOTAL, TVA INCLUSE, DE LA RÉMUNÉRATION PRÉVUE AUX PRÉSENTES ET CE, À TITRE D'INDEMNITÉ FORFAITAIRE ET DÉFINITIVE.</p>
+<p>Le MANDANT accepte expressément que le MANDATAIRE lui adresse des offres d'achat par lettres recommandées électroniques avec accusé de réception aux adresses mail indiquées ci-avant et ce, conformément aux dispositions de l'article 1126 du Code civil et de l'article L. 100 du Code des postes et des communications électroniques.</p>
+<p>Il reconnaît avoir été informé que ces lettres recommandées électroniques seront envoyées par l'intermédiaire d'un tiers de confiance agréé, et qu'il existe une possibilité qu'elles soient classées par sa messagerie dans un dossier de courriers indésirables et qu'il devra donc vérifier le contenu de ce dossier sur sa messagerie.</p>
+<p>Le MANDANT :</p>
+<ul>
+  <li>reconnaît et garantit qu'il dispose de la maîtrise exclusive du compte e-mail qu'il a indiqué, notamment pour son accès régulier, la confidentialité des identifiants qui lui permettent d'y accéder et la gestion des paramètres de réception et de filtrage de courriers rentrants,</li>
+  <li>s'engage à signaler immédiatement toute perte ou usage abusif de son compte e-mail,</li>
+  <li>accepte que toute action effectuée au travers de son compte e-mail soit réputée effectuée par lui et relève de sa responsabilité exclusive pour toutes les conséquences légales et réglementaires des notifications.</li>
+</ul>
+
+<h2>Actions commerciales que le mandataire s'engage à réaliser</h2>
+<p>Le MANDATAIRE s'engage à réaliser à ses frais les actions de communication suivantes :</p>
+<ul>
+{%- for a in actions %}
+{%- if a == 'vitrine' %}
+  <li>Présenter l'annonce et la photo des biens en vitrine pendant une durée minimale de {{ v(f.duree_vitrine_jours, 'durée en vitrine') }} jours, à moins que leur vente intervienne avant</li>
+{%- elif a in libelles_actions %}
+  <li>{{ libelles_actions[a] }}</li>
+{%- else %}
+  <li><span class="manque">action non prévue au modèle : {{ a }}</span></li>
+{%- endif %}
+{%- else %}
+  <li>{{ v(f.actions_commerciales, 'actions commerciales') }}</li>
+{%- endfor %}
+</ul>
+
+<h2>Reddition des comptes</h2>
+<p>Le MANDATAIRE s'engage à tenir informé le MANDANT du suivi de ses actions au moins {{ v(f.frequence_compte_rendu, 'fréquence du compte rendu') }} et, sous réserve que les biens aient été visités, à lui communiquer un compte rendu des visites mentionnant les observations éventuelles des prospects.</p>
+
+<h2>Engagement de non-discrimination</h2>
+<p>Constitue une discrimination toute distinction opérée entre les personnes sur le fondement de leur origine, de leur sexe, de leur situation de famille, de leur grossesse, de leur apparence physique, de la particulière vulnérabilité résultant de leur situation économique, apparente ou connue de son auteur, de leur patronyme, de leur lieu de résidence, de leur état de santé, de leur perte d'autonomie, de leur handicap, de leurs caractéristiques génétiques, de leurs mœurs, de leur orientation sexuelle, de leur identité de genre, de leur âge, de leurs opinions politiques, de leurs activités syndicales, de leur qualité de lanceur d'alerte, de facilitateur ou de personne en lien avec un lanceur d'alerte au sens de la réglementation, de leur capacité à s'exprimer dans une langue autre que le français, de leur appartenance ou de leur non-appartenance, vraie ou supposée, à une ethnie, une Nation, une prétendue race ou une religion déterminée.</p>
+<p>Le MANDATAIRE informe le MANDANT que toute discrimination commise à l'égard d'une personne est punie pénalement.</p>
+<p>En conséquence, les parties prennent l'engagement exprès de n'opposer à un candidat à l'acquisition des présents biens aucun refus fondé sur un motif discriminatoire.</p>
+<p>Par ailleurs, le MANDANT s'interdit expressément de donner au MANDATAIRE des directives et consignes, verbales ou écrites, tendant à refuser la vente pour des motifs discriminatoires.</p>
+
+<h2>Collecte et exploitation des données personnelles</h2>
+<p>L'Agence est responsable des traitements des données à caractère personnel collectées à l'occasion des présentes. Ces traitements se fondent soit sur le présent contrat, soit sur le respect d'obligations légales, soit sur la poursuite d'intérêts légitimes.</p>
+<p>Ces données sont collectées et traitées aux fins de la conclusion, de l'exécution et du suivi du présent mandat, de la gestion de la relation contractuelle, de la réalisation des opérations confiées, du suivi de la relation commerciale et de communication, de la gestion des fichiers clients-prospects, du respect des obligations légales et réglementaires applicables à l'activité de l'Agence, notamment en matière de lutte contre le blanchiment de capitaux et le financement du terrorisme.</p>
+<p>Les données à caractère personnel sont destinées aux services et personnels habilités de l'Agence ainsi qu'aux intervenants participant à la réalisation de l'opération ou à l'exécution d'obligations légales ou réglementaires, notamment les notaires, diagnostiqueurs, syndics, établissements bancaires, assureurs, avocats, commissaires de justice, prestataires de signature électronique, prestataires de lettre recommandée électronique, plateformes de diffusion d'annonces et, le cas échéant, aux professionnels de l'immobilier intervenant dans le cadre d'une délégation de mandat ou d'un partenariat nécessaire à l'exécution de la mission confiée.</p>
+<p>Ces données à caractère personnel pourront également être destinées aux opérations de prospection de l'Agence ou à votre inscription à notre newsletter dans le respect de la réglementation en vigueur.</p>
+<p>Les données à caractère personnel sont conservées pendant la durée nécessaire à l'exécution des présentes, augmentée des délais légaux de prescription applicables.</p>
+<p>Le MANDANT dispose des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et, dans les conditions prévues par la réglementation applicable, du droit à la portabilité de ses données en adressant un courriel en ce sens à {{ agence.email }} ou un courrier postal à l'adresse suivante : {{ agence.nom_commercial }}, {{ agence.adresse_siege }}. Toute réclamation pourra être introduite auprès de la Commission Nationale de l'Informatique et des Libertés (www.cnil.fr).</p>
+
+<h2>Réglementation du démarchage téléphonique</h2>
+<p>Le consommateur est informé qu'il est interdit de le démarcher par téléphone sans son consentement préalable, sauf lorsque cette sollicitation téléphonique effectuée à des fins commerciales intervient dans le cadre de l'exécution d'un contrat en cours au sens du quatrième alinéa de l'article L223-1 du Code de la consommation.</p>
+<p>Le MANDANT déclare ne pas avoir fait l'objet d'un démarchage non autorisé avant la signature du présent mandat.</p>
+
+<h2>Élection de domicile</h2>
+<p>Les parties soussignées font élection de domicile chacune à leur adresse respective stipulée en tête du présent mandat.</p>
+
+<h2>Information du mandant</h2>
+<p>En sa qualité de consommateur, le MANDANT reconnaît avoir reçu du MANDATAIRE, avant la signature du présent mandat, toutes les informations utiles au titre de l'obligation d'information précontractuelle.</p>
+<p>En cas de différend, le MANDANT est enfin informé qu'il devra adresser une réclamation écrite au MANDATAIRE. Si la réponse à sa réclamation ne le satisfait pas ou en l'absence de réponse dans un délai de 30 jours, le MANDANT pourra saisir le médiateur de la consommation compétent inscrit sur la liste des médiateurs agréés par la Commission d'évaluation et de contrôle de la médiation. Nom du médiateur : {{ agence.mediateur_nom }}. Adresse postale du médiateur : {{ agence.mediateur_adresse }}. Site internet du médiateur : {{ agence.mediateur_site_web }}.</p>
+
+{#- Default place of signature: the agency's city (agence.ville), unless the agent dictated another one. -#}
+<p>Fait à {% if (f.lieu_signature is not defined or f.lieu_signature.etat != 'renseigne') and agence.ville %}<span class="rempli">{{ agence.ville }}</span>{% else %}{{ v(f.lieu_signature, 'lieu de signature') }}{% endif %}, le ____________________, en autant d'exemplaires originaux que de parties.</p>
+
+<h2>Date et signatures</h2>
+<table class="signatures"><tr>
+{%- for p in proprietaires %}
+  <td>Le MANDANT<br>{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}</td>
+{%- endfor %}
+  <td>Le MANDATAIRE<br>{{ agence.representant_nom }}, {{ agence.representant_qualite }}</td>
+</tr></table>
+</div>
+</body>
+</html>

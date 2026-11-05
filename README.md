@@ -1,29 +1,23 @@
-# Jarvis : l'assistant vocal de l'agence
+# Jarvis — branche Daniel
 
-> Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.
+Cette branche présente le travail de Daniel sur l’orbe et l’interface de Jarvis, ainsi que l’adaptation locale à Codex et Gradium. Elle est basée sur une version antérieure du dépôt commun. Les fonctionnalités immobilières sont développées par l’équipe et leur intégration reste à vérifier.
 
-Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct, tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.
+## Retrouver le travail graphique
 
-> [!NOTE]
-> Ce projet part de deux kits conçus par **Thomas Berton** (agence **Azuro AI**) : le kit **Jarvis x Gradium** du hackathon Projet Jarvis, et l'**AI OS, Édition Locale**, qui sert de socle. Ses liens sont en bas de ce guide, section [Crédits](#crédits).
+- [Moteur et animations de l’orbe](jarvis/static/vendor/ai-orb/living-orb.mjs)
+- [Interface Jarvis](jarvis/static/index.html)
+- [Guide d’intégration graphique](jarvis/docs/graphisme-orbe.md)
+- [Instructions de travail pour Codex](AGENTS.md)
 
----
+L’orbe présente six états : repos, voix, réflexion, recherche, travail et erreur. L’état voix sert à l’écoute active et à la réponse.
 
-> [!IMPORTANT]
-> Tu travailles sur le projet ? Lis d'abord [CONTRIBUTING.md](CONTRIBUTING.md) : il fait référence pour les branches, le rangement et les règles de conception.
+## Lancer Jarvis avec Codex et Gradium
 
-## Sommaire
+Le [guide de démarrage](jarvis/README.md) explique les prérequis et les étapes. Pour le fonctionnement vocal, Gradium transcrit la voix, Codex traite la demande et Gradium lit la réponse. La saisie écrite est aussi disponible.
 
-- [Ce que contient ce dépôt](#ce-que-contient-ce-dépôt)
-- [Lancer Jarvis](#lancer-jarvis)
-- [Les 3 features métier](#les-3-features-métier)
-- [Où en sont nos choix techniques](#où-en-sont-nos-choix-techniques)
-- [Le socle : AI OS](#le-socle--ai-os)
-- [Structure du projet](#structure-du-projet)
-- [Crédits](#crédits)
-- [Licence](#licence)
+Le dossier `jarvis/` contient l’application. Les dossiers `data/`, `context/` et `memory/` appartiennent au socle commun. Les modifications graphiques devront être adaptées à la version actuelle de l’équipe avant intégration.
 
----
+Ne pas publier de clé API, de fichier `.env` ni de données personnelles. Chaque personne renseigne ses propres accès localement.
 
 ## Ce que contient ce dépôt
 
@@ -337,3 +331,4 @@ L'orbe de Jarvis vient d'[AI-Orb](https://github.com/weeeha/AI-Orb), de Nick Vyh
 ## Licence
 
 Licence MIT : libre d'utilisation, de modification et de distribution. Voir [LICENSE](LICENSE) (socle AI OS), [jarvis/LICENSE](jarvis/LICENSE) (kit Jarvis x Gradium) et [jarvis/static/vendor/ai-orb/LICENSE](jarvis/static/vendor/ai-orb/LICENSE) (orbe).
+Les licences sont disponibles dans [LICENSE](LICENSE), [jarvis/LICENSE](jarvis/LICENSE) et [jarvis/static/vendor/ai-orb/LICENSE](jarvis/static/vendor/ai-orb/LICENSE).

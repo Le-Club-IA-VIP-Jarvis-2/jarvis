@@ -1,0 +1,60 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-10-30",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Garnier" },
+      "prenom": { "etat": "renseigne", "valeur": "Thomas" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000301" },
+      "email": { "etat": "renseigne", "valeur": "thomas.garnier@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "8 allée des Exemples, 69100 Villeurbanne" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "8 allée des Exemples" },
+    "code_postal": { "etat": "renseigne", "valeur": "69100" },
+    "ville": { "etat": "renseigne", "valeur": "Villeurbanne" },
+    "type_bien": { "etat": "renseigne", "valeur": "maison" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 112 },
+    "surface_terrain_m2": { "etat": "renseigne", "valeur": 400 },
+    "etage": { "etat": "sans_objet" },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 420000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "lieu_signature": { "etat": "renseigne", "valeur": "Lyon" },
+    "complement_adresse": { "etat": "sans_objet" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "1968-01-23", "lieu_naissance": "Saint-Étienne", "nationalite": "française" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "divorce" }
+      ]
+    },
+    "residence_fiscale": { "etat": "renseigne", "valeur": "France" },
+    "copropriete": { "etat": "renseigne", "valeur": false },
+    "lots": { "etat": "sans_objet" },
+    "occupation": { "etat": "renseigne", "valeur": "libre" },
+    "estimation_agent_eur": { "etat": "sans_objet" },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 18000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "acquereur" },
+    "detail_prix": { "etat": "renseigne", "valeur": "Maison avec garage et jardin" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 },
+    "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": ["dossier de présentation", "photos", "vidéo", "vitrine", "site de l'agence", "sites immobiliers", "réseaux sociaux"]
+    },
+    "duree_vitrine_jours": { "etat": "renseigne", "valeur": 45 },
+    "frequence_compte_rendu": { "etat": "renseigne", "valeur": "une fois par semaine" }
+  }
+}

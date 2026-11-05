@@ -1,0 +1,8 @@
+{
+  "_note": "bien.prix_vente_eur est le prix affiché, honoraires inclus. Net vendeur = prix moins honoraires TTC, quelle que soit la charge.",
+  "modele": "data/mandats/docs/modeles/mandat.html.j2",
+  "agence": "data/mandats/docs/agence.json",
+  "base_pourcentage_honoraires": "prix_affiche",
+  "seuil_alerte_estimation_pct": 15,
+  "marqueur_manquant": "class=\"manque\""
+}

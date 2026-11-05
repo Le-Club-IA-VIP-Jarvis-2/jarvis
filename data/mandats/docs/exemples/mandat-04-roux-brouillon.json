@@ -1,0 +1,27 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "brouillon",
+  "cree_le": "2026-11-02",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Roux" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000401" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "3 place de la Démo" },
+    "code_postal": { "etat": "renseigne", "valeur": "69006" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 260000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "copropriete": { "etat": "inconnu" },
+    "honoraires_pourcentage": { "etat": "renseigne", "valeur": 5 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" }
+  }
+}
