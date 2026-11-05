@@ -524,9 +524,16 @@ class VoiceSession:
             if self.speaking or self.text_open or HUB.oldest_permission():
                 self.last_activity = now
             elif now - self.last_activity >= (FILLER_REPEAT if said else FILLER_DELAY):
-                last = fillers.pick(self.activity_now, last_key, last)
-                last_key = self.activity_now.key
-                self.speaker.say_waiting(last, self.phase_now)
+                spoken_activity = self.activity_now
+                last = fillers.pick(spoken_activity, last_key, last)
+                last_key = spoken_activity.key
+                # Ne pas lire une phrase encore en attente si l'activité a changé.
+                self.speaker.say_waiting(
+                    last, self.phase_now,
+                    lambda activity=spoken_activity: (
+                        self.activity_now is activity and HUB.agent.busy and not self.muted
+                    ),
+                )
                 self.last_activity = now
                 said += 1
 

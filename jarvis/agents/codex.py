@@ -30,6 +30,9 @@ _SITES = {"wikipédia": "https://fr.wikipedia.org/", "wikipedia": "https://fr.wi
 
 
 def _open_window(target: str) -> str:
+    # La politesse transcrite à la fin ne fait pas partie du nom demandé.
+    target = re.sub(r"[\s,;.!?]*(?:s['’]il te pla[iî]t|s['’]il vous pla[iî]t|stp|svp|merci)[\s,;.!?]*$",
+                    "", target, flags=re.I).strip(" ,;.!?")
     target = re.sub(r"^(?:(?:le )?site |la |le |un |une )", "", target, flags=re.I)
     name = target.lower()
     if name == "calculatrice":
@@ -62,6 +65,11 @@ class CodexAgent(OneShotAgent):
         request = _OPEN_REQUEST.fullmatch(text.strip())
         if not request:
             await super().run_turn(text)
+            # Codex peut émettre des annonces avant d'utiliser un outil. Ne les
+            # lis pas après coup : seule la dernière réponse clôt le tour.
+            if self._final and not self._error and not self._interrupted:
+                self.emit(AgentEvent("text_delta", text=self._final))
+                self.emit(AgentEvent("text_break"))
             return
         self.emit(AgentEvent("tool_start", tool_id="open_window", tool_name="open_window",
                              text="Ouvrir une fenêtre"))
@@ -107,11 +115,8 @@ class CodexAgent(OneShotAgent):
         if kind == "thread.started":
             self.set_session(msg.get("thread_id"))
         elif kind == "item.completed" and itype == "agent_message":
-            # Codex ne streame pas mot à mot : on reçoit le message entier.
-            text = item.get("text", "")
-            self._final = text
-            self.emit(AgentEvent("text_delta", text=text))
-            self.emit(AgentEvent("text_break"))
+            # Plusieurs messages peuvent précéder la réponse finale.
+            self._final = item.get("text", "")
         elif kind in ("turn.failed", "error"):
             self._error = True
             error = msg.get("error") or {}

@@ -5,6 +5,7 @@
 <title>JARVIS x Gradium</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="static/pulse-inner.css">
 <link rel="stylesheet" href="static/cartes.css?v=2">
 <style>
   :root {
@@ -33,7 +34,9 @@
   #top .spacer { flex: 1; }
   #checks { position: absolute; top: 58px; left: 16px; font-size: 12px; line-height: 1.7; color: var(--warn); }
 
-  #orbWrap { position: relative; isolation: isolate; width: min(35vh, 320px, 70vw); aspect-ratio: 1; cursor: pointer; }
+  #orbHome { width: min(35vh, 320px, 70vw); aspect-ratio: 1; flex-shrink: 0; }
+  #orbWrap { position: fixed; top: 0; left: 0; z-index: 10; isolation: isolate; aspect-ratio: 1; transform-origin: 0 0; cursor: pointer; }
+  #orbWrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
   #orb { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
   #orbWrap.nowebgl { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #dff4ff, var(--accent) 40%, #142a5a 75%); }
   #status { margin-top: 30px; letter-spacing: .3em; text-transform: uppercase; font-size: 12px; color: var(--dim); text-align: center; }
@@ -49,8 +52,14 @@
   .line.user::before { content: "Toi  "; color: var(--dim); font-size: 11px; letter-spacing: .15em; }
   .line.jarvis::before { content: "JARVIS  "; color: var(--accent); font-size: 11px; letter-spacing: .15em; }
 
-  #say { width: min(520px, 100%); margin-top: 14px; display: flex; gap: 8px; }
-  #say input { flex: 1; }
+  #say { width: min(520px, 100%); margin-top: 14px; display: flex; align-items: center; gap: 10px; min-height: 78px; padding: 10px 12px 10px 20px; background: linear-gradient(130deg, #121626ed, #0c101ae6); border: 1px solid #29334c; border-radius: 25px; box-shadow: 0 14px 50px #0004; }
+  #say input { position: relative; z-index: 4; flex: 1; width: 100%; min-width: 0; padding: 14px 0; border: 0; outline: 0; background: transparent; font-size: 14px; transition: padding-left .55s cubic-bezier(.22,1,.36,1); }
+  #say input::placeholder { color: #6f7c9b; }
+  #say.editing input { padding-left: 66px; }
+  #sayBtn { position: relative; z-index: 4; flex-shrink: 0; width: 46px; height: 46px; display: grid; place-items: center; border: 1px solid #514367; border-radius: 16px; background: #21192f; color: #e0cafa; }
+  #sayBtn svg { width: 19px; height: 19px; }
+  #orbDock { position: absolute; left: 7px; top: 50%; width: 76px; height: 76px; transform: translateY(-50%); pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { #say input { transition: none; } }
 
   /* ---------------------------------------------------------------- panneau */
   #side { width: 380px; border-left: 1px solid var(--line); background: rgba(11,16,28,.85); backdrop-filter: blur(8px); display: flex; flex-direction: column; min-height: 0; }
@@ -126,7 +135,8 @@
     #fiche { display: none; }  /* le téléphone n'a de place que pour l'orbe (page.css) */
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
-    #stage { padding-top: 110px; }
+    #stage { height: 100svh; min-height: 100svh; padding-top: 110px; }
+    #transcript { max-height: min(20vh, 160px); }
   }
 </style>
 <link rel="stylesheet" href="static/page.css?v=1">
@@ -146,13 +156,14 @@
       <select id="voice" title="Voix de Jarvis"></select>
       <label title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho</label>
       <span class="spacer"></span>
-      <button id="stopBtn" disabled title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
+      <button id="stopBtn" disabled title="Arrête la discussion et le microphone">Stop</button>
       <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
       <button id="journalBtn" aria-controls="side" aria-expanded="false" title="Ce que fait Jarvis, action par action">Activité</button>
     </div>
     <div id="checks"></div>
 
-    <div id="orbWrap" data-state="idle" title="Clique pour démarrer / arrêter">
+    <div id="orbHome" aria-hidden="true"></div>
+    <div id="orbWrap" data-state="idle" role="button" tabindex="0" aria-label="Activer la voix" title="Activer la voix">
       <canvas id="orb"></canvas>
     </div>
     <div id="status">clique l'orbe pour <b>parler</b> ou écris ci-dessous</div>
@@ -161,9 +172,11 @@
       <iframe id="carte" sandbox="allow-scripts" title="Carte affichée par Jarvis"></iframe>
     </section>
     <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
-    <form id="say" autocomplete="off">
+    <form id="say" autocomplete="off" data-beam="jarvis-pulse" data-active style="--beam-strength:1">
+      <span data-beam-bloom aria-hidden="true"></span>
+      <div id="orbDock" aria-hidden="true"></div>
       <input id="sayText" aria-label="Message à Jarvis" placeholder="Écris à Jarvis…">
-      <button id="sayBtn" type="submit">Envoyer</button>
+      <button id="sayBtn" type="submit" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
     </form>
   </main>
 
@@ -178,6 +191,7 @@
 <script type="module">
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
 import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
+import "./static/pulse-inner.mjs";
 import { installerCartes } from "./static/cartes.js?v=2";
 import { installerPage } from "./static/page.js?v=1";
 
@@ -192,6 +206,9 @@ let inLevel = 0, outLevel = 0;
 let micActive = false, lastMicSound = 0, errorTimer;
 let activeTurn = null;
 let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
+let thinkingAfterSearch = false;
+let orbDocked = false, orbMovement;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 /* Branchement des états sur notre socle : une lecture (Read, Grep, Glob, ls, cat...)
    ou un script de recherche des skills (rapprochement, lecture des mandats, DVF) est
@@ -230,14 +247,19 @@ function refreshOrb(restartError = false) {
   const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
   const searching = activeTools.some(step => toolPhase(step.tool, step.label) === "searching");
   const state = !running ? "idle"
-    : playing && playbackPhase && playbackPhase !== "voice" ? playbackPhase
-    : micActive ? "voice"
     : searching ? "searching"
     : activeTools.length ? "working"
-    : recentToolPhase || (playing ? "voice" : busy ? "thinking" : "idle");
-  const visualState = statusEl.classList.contains("error") ? "error" : state;
+    : thinkingAfterSearch && busy ? "thinking"
+    : playing && playbackPhase === "voice" ? "voice"
+    : playing && playbackPhase ? (playbackPhase === "searching" ? "thinking" : playbackPhase)
+    : micActive ? "voice"
+    : recentToolPhase || (busy ? "thinking" : playing || micActive ? "voice" : "idle");
+  const visualState = statusEl.classList.contains("error") ? "error" : orbDocked ? "idle" : state;
   orb.update({ state: visualState, restartError });
   $("orbWrap").dataset.state = visualState;
+  const orbAction = orbDocked ? "Revenir à la voix" : voiceMode && running ? "Arrêter la voix" : "Activer la voix";
+  $("orbWrap").setAttribute("aria-label", orbAction);
+  $("orbWrap").title = orbAction;
   if (running && !statusEl.classList.contains("error")) {
     setStatus({
       idle: voiceMode ? "je t'<b>écoute</b>" : "prêt à te <b>lire</b>",
@@ -248,6 +270,49 @@ function refreshOrb(restartError = false) {
     }[state]);
   }
 }
+
+function placeOrb(docked, animate = true) {
+  const mover = $("orbWrap");
+  const previous = getComputedStyle(mover);
+  const before = previous.transform;
+  const beforeFilter = previous.filter;
+  const beforeOpacity = previous.opacity;
+  orbMovement?.cancel();
+  orbDocked = docked;
+  mover.classList.toggle("docked", docked);
+  $("say").classList.toggle("editing", docked);
+  const origin = $("orbHome").getBoundingClientRect();
+  const target = $(docked ? "orbDock" : "orbHome").getBoundingClientRect();
+  if (!origin.width) return;
+  mover.style.width = `${origin.width}px`;
+  mover.style.height = `${origin.height}px`;
+  const scale = target.width / origin.width;
+  const destination = `translate(${target.left}px, ${target.top}px) scale(${scale})`;
+  mover.style.transform = destination;
+  refreshOrb();
+  if (!animate || reducedMotion.matches || before === "none") return;
+  const start = new DOMMatrixReadOnly(before);
+  const halfway = `translate(${start.e + (target.left - start.e) * .68}px, ${start.f + (target.top - start.f) * .68}px) scale(${start.a + (scale - start.a) * .68})`;
+  orbMovement = mover.animate([
+    { transform: before, filter: beforeFilter, opacity: beforeOpacity },
+    { transform: halfway, filter: "blur(1.2px)", opacity: .76, offset: .5 },
+    { transform: destination, filter: "blur(0px)", opacity: 1 },
+  ], { duration: 620, easing: "cubic-bezier(.22, 1, .36, 1)" });
+}
+
+$("sayText").addEventListener("focus", () => placeOrb(true));
+$("sayText").addEventListener("input", () => { if (!orbDocked) placeOrb(true); });
+$("sayText").addEventListener("blur", event => {
+  if (orbDocked && !event.target.value.trim() && !$("say").contains(event.relatedTarget)) placeOrb(false);
+});
+$("sayText").addEventListener("keydown", event => {
+  if (event.key === "Escape") { event.target.blur(); placeOrb(false); }
+});
+const orbLayoutObserver = new ResizeObserver(() => placeOrb(orbDocked, false));
+for (const id of ["orbHome", "status", "transcript", "say"]) orbLayoutObserver.observe($(id));
+window.addEventListener("resize", () => placeOrb(orbDocked, false));
+window.addEventListener("scroll", () => placeOrb(orbDocked, false), { passive: true });
+placeOrb(false, false);
 
 /* ------------------------------------------------------------ config */
 async function loadInfo() {
@@ -481,10 +546,14 @@ function onServerMessage(msg) {
     case "clear_audio": player?.port.postMessage("clear"); playing = false; playbackPhase = null; break;
     case "voice_changed": $("voice").value = msg.voice_id; break;
     case "interrupted":
-      stopPending = false;
+      if (stopPending) {
+        stop();
+        break;
+      }
       busy = msg.busy;
       activeTurn = null;
       recentToolPhase = null;
+      thinkingAfterSearch = false;
       clearTimeout(toolPhaseTimer);
       $("stopBtn").disabled = !running;
       $("stopBtn").textContent = "Arrêté";
@@ -495,13 +564,21 @@ function onServerMessage(msg) {
       busy = msg.busy;
       activeTurn = msg.turn?.status === "running" && !stopPending ? msg.turn : null;
       renderTurn(msg.turn);
+      if (msg.event === "turn_start" || msg.event === "turn_done" || msg.event === "text_delta") {
+        thinkingAfterSearch = false;
+      }
       if (msg.event === "tool_end" && !stopPending) {
         const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
         const tool = msg.tool_name || step?.tool;
         if (tool) {
-          recentToolPhase = toolPhase(tool, step?.label || msg.text || "");
           clearTimeout(toolPhaseTimer);
-          toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, 700);
+          if (toolPhase(tool, step?.label || msg.text || "") === "searching") {
+            recentToolPhase = null;
+            thinkingAfterSearch = busy;
+          } else {
+            recentToolPhase = "working";
+            toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, 700);
+          }
         }
       }
       if (msg.event === "text_delta") jarvisText(msg.text);
@@ -516,6 +593,7 @@ function onServerMessage(msg) {
       activeTurn = null;
       busy = false;
       recentToolPhase = null;
+      thinkingAfterSearch = false;
       clearTimeout(toolPhaseTimer);
       turnsEl.replaceChildren(Object.assign(el("div", "", "Nouvelle conversation. Parle à Jarvis."), { id: "empty" }));
       permsEl.replaceChildren();
@@ -662,6 +740,7 @@ function cleanup() {
   connectionReady = null; voiceMode = false;
   incomingAudioPhase = "voice"; playbackPhase = null;
   busy = false; activeTurn = null; recentToolPhase = null; stopPending = false;
+  thinkingAfterSearch = false;
   clearTimeout(toolPhaseTimer);
   clearTimeout(stopFeedbackTimer);
   $("stopBtn").textContent = "Stop";
@@ -674,7 +753,24 @@ function cleanup() {
   refreshOrb();
 }
 
-$("orbWrap").onclick = () => (voiceMode && running ? stop() : start());
+$("orbWrap").addEventListener("pointerdown", event => {
+  if (orbDocked && event.isPrimary && event.button === 0) event.preventDefault();
+});
+$("orbWrap").onclick = () => {
+  if (orbDocked) {
+    placeOrb(false);
+    $("sayText").blur();
+    if (!voiceMode || !running) start();
+    return;
+  }
+  if (voiceMode && running) stop(); else start();
+};
+$("orbWrap").addEventListener("keydown", event => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    $("orbWrap").click();
+  }
+});
 $("voice").onchange = () => send({ type: "voice", voice_id: $("voice").value });
 $("stopBtn").onclick = () => {
   if (!running || stopPending) return;
@@ -684,14 +780,28 @@ $("stopBtn").onclick = () => {
   playing = false;
   busy = false;
   activeTurn = recentToolPhase = null;
+  thinkingAfterSearch = false;
   clearTimeout(toolPhaseTimer);
   clearTimeout(stopFeedbackTimer);
   player?.port.postMessage("clear");
+  micStream?.getTracks().forEach(track => track.stop());
+  // Le message est placé dans la connexion avant sa fermeture ; l'interface
+  // et le microphone reviennent immédiatement au repos, sans attendre l'agent.
   send({ type: "interrupt" });
-  refreshOrb();
+  stop();
 };
-$("resetBtn").onclick = () => {
-  if (confirm("Jarvis va oublier toute la conversation. Continuer ?")) send({ type: "reset" });
+$("resetBtn").onclick = async () => {
+  if (!confirm("Jarvis va oublier toute la conversation. Continuer ?")) return;
+  $("resetBtn").disabled = true;
+  try {
+    if (!(await connect()) || !send({ type: "reset" })) {
+      showOrbError("Impossible de démarrer une nouvelle conversation.");
+    }
+  } catch {
+    showOrbError("Impossible de démarrer une nouvelle conversation.");
+  } finally {
+    $("resetBtn").disabled = false;
+  }
 };
 $("say").onsubmit = async (e) => {
   e.preventDefault();
@@ -699,6 +809,8 @@ $("say").onsubmit = async (e) => {
   const draft = input.value;
   const text = draft.trim();
   if (!text || submitting) return;
+  input.blur();
+  placeOrb(false);
   submitting = true;
   $("sayBtn").disabled = true;
   try {
