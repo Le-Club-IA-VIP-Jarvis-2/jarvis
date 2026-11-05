@@ -366,3 +366,7 @@ L'orbe de Jarvis vient d'[AI-Orb](https://github.com/weeeha/AI-Orb), de Nick Vyh
 ## Licence
 
 Licence MIT : libre d'utilisation, de modification et de distribution. Voir [LICENSE](LICENSE) (socle AI OS), [jarvis/LICENSE](jarvis/LICENSE) (kit Jarvis x Gradium) et [jarvis/static/vendor/ai-orb/LICENSE](jarvis/static/vendor/ai-orb/LICENSE) (orbe).
+<<<<<<< HEAD
+=======
+Les licences sont disponibles dans [LICENSE](LICENSE), [jarvis/LICENSE](jarvis/LICENSE) et [jarvis/static/vendor/ai-orb/LICENSE](jarvis/static/vendor/ai-orb/LICENSE).
+>>>>>>> origin/main
