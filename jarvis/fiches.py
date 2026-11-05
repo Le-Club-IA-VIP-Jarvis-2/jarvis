@@ -170,6 +170,8 @@ class FicheStore:
             self._set(fiche, key, value)
         if statut:
             fiche["statut_saisie"] = statut
+        elif order.get("reprendre") is not None:
+            fiche["statut_saisie"] = "brouillon"  # la saisie est rouverte : les cartes reviennent
         today = datetime.date.today().isoformat()
         fiche["modifie_le"] = today
 
@@ -180,19 +182,23 @@ class FicheStore:
         return self.current
 
     def view(self, data_dir: pathlib.Path) -> dict | None:
-        """Ce que la page affiche : la fiche en cours, ou une estimation vierge.
+        """Les cartes de la fiche en cours de saisie, ou None s'il n'y en a pas.
 
+        Elles apparaissent au premier bloc de la fiche et disparaissent une fois le
+        statut final envoyé : la saisie est alors terminée.
         Une feature sans liste d'obligatoires (obligatoires.json) n'a pas de cartes.
         Celle des mandats sert à leur contrôle et n'a pas ce format : pas de cartes non plus.
         """
-        fiche: dict = {"type_fiche": "estimation"}
-        if self.current:
-            try:
-                fiche = self._read(self.workdir / self.current)
-            except FicheError:
-                self.current = None
-            else:
-                fiche = {**fiche, "_id": self.current}
+        if not self.current:
+            return None
+        try:
+            fiche = self._read(self.workdir / self.current)
+        except FicheError:
+            self.current = None
+            return None
+        if fiche.get("statut_saisie", "brouillon") != "brouillon":
+            return None
+        fiche = {**fiche, "_id": self.current}
         folder = FOLDERS.get(fiche.get("type_fiche"))
         try:
             spec = json.loads((data_dir / str(folder) / "docs" / "obligatoires.json").read_text("utf-8"))
