@@ -31,7 +31,7 @@ Everything you write is read aloud in French.
 3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") to refresh the draft. The draft is a file, not a card: nothing appears on screen, so never say it is on screen.
 4. **Ask for missing required fields**, in the order of the tables below, one or two at a time. The list of missing fields returned by `apercu` is the reference.
 5. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
-6. **Recap** aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
+6. **Save the defaults, then recap.** Before the recap, write into the file every key of "Defaults" that is still absent (except `feature.lieu_signature`), then run `apercu`: `valider` refuses a mandate whose defaults are not saved. Then recap aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
 7. **Ask for the final document**: « Je génère le mandat définitif ? ». Run `valider` only on an explicit yes. A no, a hesitation or a correction sends you back to step 2.
 8. **After `valider`**, say the mandate number in a few words. If `valider` refuses because a field is missing, name the field and ask for it.
 9. **A validated mandate is never modified.** If the agent wants to change it after `valider`, do not edit its file (`valider` would refuse it): say that a new mandate must be made, and start one from the same property.
@@ -122,6 +122,8 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 
 `feature.detail_prix` (for example « appartement et garage »).
 
+`bien.dpe` (`A` to `G`, or `non_realise`): the energy class, printed in the property description when it is a letter.
+
 `feature.honoraires_pourcentage`: if the agent gives the fees as a percentage, save it and run `apercu`. Never compute the amount yourself: `apercu` returns it in `honoraires_ttc_eur` (percentage of the net to seller, spec decision 3). Read it back to the agent to confirm.
 
 ## Defaults, announced in the recap and changeable by voice
@@ -140,6 +142,8 @@ Mark conditional fields that do not apply as `sans_objet` (for example `feature.
 | `feature.frequence_compte_rendu` | « une fois par semaine » |
 
 The agent can remove an action (« pas de panneau »). Never add one.
+
+These values are not filled in by the script: they must be in the file before `valider` (step 6).
 
 ## Set by the system, never dictated
 

@@ -166,3 +166,33 @@ def test_modele_amine_emet_le_marqueur_manquant_de_reglages(tmp_path):
     assert resultat.returncode == 0
     brouillon = tmp_path / "mandats" / f"{fiche.stem}-brouillon.html"
     assert marqueur in brouillon.read_text(encoding="utf-8")
+
+
+# --- classe du DPE dans la désignation du bien -------------------------------
+
+
+def _brouillon_avec_dpe(tmp_path, dpe):
+    """Rend le mandat d'exemple 01 avec `bien.dpe` remplacé (ou retiré si None)."""
+    fiche = copier_dans_mandats(tmp_path, _trouver_exemple("mandat-01"))
+    donnees = json.loads(fiche.read_text(encoding="utf-8"))
+    donnees["bien"].pop("dpe", None)
+    if dpe is not None:
+        donnees["bien"]["dpe"] = {"etat": "renseigne", "valeur": dpe}
+    fiche.write_text(json.dumps(donnees, ensure_ascii=False), encoding="utf-8")
+
+    resultat = lancer_subprocess(tmp_path, "apercu", f"mandats/{fiche.name}")
+
+    assert resultat.returncode == 0
+    return (tmp_path / "mandats" / f"{fiche.stem}-brouillon.html").read_text(encoding="utf-8")
+
+
+def test_classe_dpe_connue_apparait_dans_le_mandat(tmp_path):
+    contenu = _brouillon_avec_dpe(tmp_path, "D")
+    assert "Diagnostic de performance énergétique : classe" in contenu
+    assert '<span class="rempli">D</span>' in contenu
+
+
+@pytest.mark.parametrize("dpe", [None, "non_realise"])
+def test_classe_dpe_absente_ou_non_realisee_napparait_pas(tmp_path, dpe):
+    contenu = _brouillon_avec_dpe(tmp_path, dpe)
+    assert "Diagnostic de performance énergétique : classe" not in contenu

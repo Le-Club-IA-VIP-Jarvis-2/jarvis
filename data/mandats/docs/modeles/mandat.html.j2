@@ -292,6 +292,10 @@ Et les {{ w(lot.tantiemes, 'tantièmes') }}èmes des parties communes générale
 {%- else %}
 <p>{{ v(f.copropriete, 'copropriété oui ou non') }}</p>
 {%- endif %}
+{#- DPE class: optional, printed only when known (A to G). The fixed legal DPE paragraph below is left untouched (spec §legal text). -#}
+{%- if bien.dpe is defined and bien.dpe.etat == 'renseigne' and bien.dpe.valeur in ['A', 'B', 'C', 'D', 'E', 'F', 'G'] %}
+<p>Diagnostic de performance énergétique : classe {{ w(bien.dpe.valeur, 'classe énergétique') }}.</p>
+{%- endif %}
 
 {%- if copro %}
 <h3>Superficie, mesurage</h3>
