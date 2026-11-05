@@ -1,0 +1,52 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "a_completer",
+  "cree_le": "2026-11-03",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "monsieur" },
+      "nom": { "etat": "renseigne", "valeur": "Lambert" },
+      "prenom": { "etat": "renseigne", "valeur": "Hugo" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000501" },
+      "email": { "etat": "renseigne", "valeur": "hugo.lambert@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "21 rue du Test, 69007 Lyon" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "21 rue du Test" },
+    "code_postal": { "etat": "renseigne", "valeur": "69007" },
+    "ville": { "etat": "renseigne", "valeur": "Lyon" },
+    "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "surface_habitable_m2": { "etat": "renseigne", "valeur": 58 },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 300000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "lieu_signature": { "etat": "renseigne", "valeur": "Lyon" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "1er étage, porte face" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "2010-05-12", "lieu_naissance": "Lyon", "nationalite": "française" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "pacse" }
+      ]
+    },
+    "copropriete": { "etat": "renseigne", "valeur": true },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        { "description": "Appartement de 2 pièces", "principal": true, "surface_privative_m2": 57.1 }
+      ]
+    },
+    "estimation_agent_eur": { "etat": "renseigne", "valeur": 245000 },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 36000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-02",
+  "proprietaires": [
+    {
+      "civilite": { "etat": "renseigne", "valeur": "madame" },
+      "nom": { "etat": "renseigne", "valeur": "Prevost" },
+      "prenom": { "etat": "renseigne", "valeur": "Nathalie" },
+      "telephone": { "etat": "renseigne", "valeur": "0600000903" },
+      "email": { "etat": "renseigne", "valeur": "nathalie.prevost@example.com" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "14 chemin des Peupliers, 69200 Vénissieux" }
+    }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "14 chemin des Peupliers" },
+    "code_postal": { "etat": "renseigne", "valeur": "69200" },
+    "ville": { "etat": "renseigne", "valeur": "Vénissieux" },
+    "type_bien": { "etat": "renseigne", "valeur": "maison" },
+    "prix_vente_eur": { "etat": "renseigne", "valeur": 298000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" },
+    "numero_mandat": { "etat": "sans_objet" },
+    "complement_adresse": { "etat": "sans_objet" },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        { "date_naissance": "1975-02-28", "lieu_naissance": "Valence", "nationalite": "française" }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        { "situation": "divorce" }
+      ]
+    },
+    "copropriete": { "etat": "renseigne", "valeur": false },
+    "lots": { "etat": "sans_objet" },
+    "estimation_agent_eur": { "etat": "sans_objet" },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 17000 },
+    "honoraires_charge": { "etat": "renseigne", "valeur": "acquereur" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 },
+    "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 }
+  }
+}

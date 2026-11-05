@@ -1,8 +1,10 @@
 # Jarvis : l'assistant vocal de l'agence
 
+> **Nouveau :** les écrans des trois fonctions, les documents PDF au format de l'agence, l'orbe de Daniel et le dossier de l'agence sont présentés dans [PROPOSITION.md](PROPOSITION.md). L'orbe et ses états sont décrits dans [graphisme de l'orbe](jarvis/docs/graphisme-orbe.md).
+
 > Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.
 
-Tu cliques sur l'orbe et tu parles. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. Tu vois chaque action de Claude Code en direct, tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.
+Tu cliques sur l'orbe et tu parles, ou tu écris. **Gradium** transcrit ce que tu dis, **Claude Code** s'en occupe sur ta machine (recherches, fichiers, analyses), puis Gradium te lit sa réponse avec une voix naturelle. L'orbe montre ce que fait Jarvis (écoute, réflexion, recherche, travail), les cartes affichent le résultat, et le bouton « Activité » ouvre le journal de chaque action. Tu peux lui couper la parole, et tu valides à l'écran tout ce qui est sensible.
 
 > [!NOTE]
 > Ce projet part de deux kits conçus par **Thomas Berton** (agence **Azuro AI**) : le kit **Jarvis x Gradium** du hackathon Projet Jarvis, et l'**AI OS, Édition Locale**, qui sert de socle. Ses liens sont en bas de ce guide, section [Crédits](#crédits).
@@ -31,10 +33,11 @@ Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
 
 | Élément | Où | État |
 |---------|----|------|
-| **Jarvis**, l'assistant vocal | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer |
-| Feature **Estimations** | `data/estimations/` | Dossier créé, à spécifier |
-| Feature **Mandats** | `data/mandats/` | Dossier créé, à spécifier |
-| Feature **Acquéreurs** | `data/acquereurs/` | Dossier créé, à spécifier |
+| **Jarvis**, l'assistant vocal, avec l'orbe de Daniel | `jarvis/` | Fonctionne (Gradium + Claude Code), à configurer. Voir [PROPOSITION.md](PROPOSITION.md) |
+| Feature **Estimations** : skill `estimation`, carte et avis de valeur en PDF (`estimation-carte`) | `data/estimations/`, `jarvis/workspace/.claude/skills/` | Carte et PDF proposés à Nicolas et Muriel |
+| Feature **Mandats** : skill `mandat` (PDF au format de l'agence), lecture à l'écran (`lecture-mandats`) | `data/mandats/`, `jarvis/workspace/.claude/skills/` | Fonctionne, à relire par Amine |
+| Feature **Acquéreurs** : skill `acquereur` | `data/acquereurs/`, `jarvis/workspace/.claude/skills/acquereur/` | Fonctionne, voir [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md) |
+| Dossier de l'agence : skill `agence` | `data/agence/`, `memory/clients.md` | Fonctionne, rien n'y est versionné |
 | Socle AI OS : réglages (langue, fuseau, modèles) | `config/preferences.yaml` | Prêt |
 | Socle AI OS : profil du business et ton de voix | `context/` | À remplir |
 | Socle AI OS : mémoire (faits importants, journaux) | `memory/` | Prêt |
@@ -67,7 +70,9 @@ cd jarvis/jarvis       # le dépôt s'appelle jarvis, et l'assistant est dans so
 ./start.sh             # Windows : start.bat
 ```
 
-La première fois, le script installe tout et crée le fichier `jarvis/.env` : mets-y ta clé (`GRADIUM_API_KEY=...`), puis relance. La page http://127.0.0.1:8000 s'ouvre toute seule : clique sur l'orbe, autorise le micro et parle.
+La première fois, le script installe tout et crée le fichier `jarvis/.env` : mets-y ta clé (`GRADIUM_API_KEY=...`), puis relance. La page http://127.0.0.1:8000 s'ouvre toute seule : clique sur l'orbe, autorise le micro et parle. Sans clé Gradium, tu peux déjà écrire à Jarvis dans le champ du bas : il répond par écrit et affiche ses cartes.
+
+Pour essayer les trois fonctions avec des données fictives : « Nouvel acheteur, madame Exemple, elle cherche un T3 avec balcon à 250 000 euros », puis « Envoie-lui la sélection », « Quels mandats aujourd'hui ? ». Le détail est dans [PROPOSITION.md](PROPOSITION.md).
 
 ### Les clés
 
@@ -79,14 +84,31 @@ La première fois, le script installe tout et crée le fichier `jarvis/.env` : m
 
 Ces clés vont dans **`jarvis/.env`** (modèle : `jarvis/.env.example`), **pas** dans le `.env` de la racine : celui-là ne sert qu'aux skills de l'AI OS et Jarvis ne le lit pas.
 
-Tous les autres réglages (voix, modèle, seuil de fin de phrase…) sont décrits dans [jarvis/README.md](jarvis/README.md).
+Les réglages utiles pour la démo, tous dans `jarvis/.env` :
+
+| Variable | Défaut | Rôle |
+|----------|--------|------|
+| `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : l'envoi de la sélection est simulé. Le mail et son PDF sont enregistrés, rien ne part, et Jarvis dit « C'est envoyé à monsieur Dupont ». `false` : il dit que le mail est enregistré |
+| `JARVIS_STT_ROTATE_S` | `270` | Gradium coupe une session d'écoute à 300 s : Jarvis ouvre la suivante un peu avant, sans perdre de mot |
+| `JARVIS_ALLOWED_ORIGIN_SUFFIX` | vide | Démo en ligne : autorise une adresse HTTPS précise (`hackaton.nixavel.ai`) ou les sous-domaines d'un nom (`.exemple.fr`). Vide, seule la page de la machine parle à Jarvis |
+
+Tous les autres réglages (voix, modèle, seuil de fin de phrase, envoi réel…) sont décrits dans [jarvis/README.md](jarvis/README.md) et [Nouvel acquéreur](data/acquereurs/docs/nouvel-acquereur.md).
+
+Ce que Jarvis gère tout seul :
+
+- **« Reprendre ici »** : une 2e page ouverte ne coupe pas celle qui parle. Elle propose un bouton « Reprendre ici », et c'est seulement après ce clic que l'ancienne page est fermée.
+- **La relance de l'agent** : si Claude Code s'arrête en pleine demande, il est relancé tout seul et Jarvis le dit (« j'ai eu un souci technique, peux-tu répéter ? »).
+- **Un même client, une seule fiche** : un acquéreur déjà connu (même téléphone, mail ou nom) est repris au lieu d'être recréé.
+- **Un bien ne sort qu'une fois** : un bien du stock devenu mandat n'apparaît qu'une fois, sous le mandat.
+
+Le détail et les captures sont dans [PROPOSITION.md](PROPOSITION.md).
 
 > [!WARNING]
 > Ne commite jamais un `.env`. Il est déjà ignoré par git.
 
 ### Ce que Claude Code a le droit de faire
 
-La personne qui parle à Jarvis ne valide jamais d'action technique. Jarvis lit le dossier du projet et n'écrit que dans `jarvis/workspace/`. Tout le reste est refusé sans question, et il ne sort jamais du dossier du projet. Il ne peut lire ni les fichiers `.env` ni modifier son code. Le détail est dans [jarvis/README.md](jarvis/README.md).
+La personne qui parle à Jarvis ne valide jamais d'action technique. Jarvis lit le dossier du projet et n'écrit que dans `jarvis/workspace/` (son dossier de travail) et `data/agence/` (le dossier de l'agence, sans aucun `.env`). Tout le reste est refusé sans question, et il ne sort jamais du dossier du projet. Il ne peut lire ni les fichiers `.env` ni modifier son code. Le détail est dans [jarvis/README.md](jarvis/README.md).
 
 > [!WARNING]
 > Claude Code garde tes conversations **en clair** sur le disque (`~/.claude/projects/`). Tout ce que tu dis à Jarvis, y compris des données clients, y reste.
@@ -100,6 +122,18 @@ Chaque feature a son dossier dans `data/`, avec un `README.md` qui explique **qu
 Elles sont liées : une **estimation** peut déboucher sur un **mandat**, et les mandats sont rapprochés des **acquéreurs** dont les critères correspondent.
 
 **Une branche par développeur** : chacun crée sa branche `<prenom>/<feature>` depuis la branche de sa feature, et n'y fait ni merge ni pull request. Les règles complètes sont dans [CONTRIBUTING.md](CONTRIBUTING.md), qui fait référence.
+
+### Nouvel acquéreur
+
+« Nouvel acheteur, il cherche un T3 avec balcon à 250 000 euros » : Jarvis crée la fiche, cherche dans le stock de l'agence (flux Poliris) et dans les mandats de l'équipe, affiche les biens en carrousel avec le prix du secteur (DVF à Lyon, notaires dans le Haut-Rhin), montre le mail avant l'envoi, puis l'envoie après le « oui » ou le bouton « Envoyer ». Documentation complète : [data/acquereurs/docs/nouvel-acquereur.md](data/acquereurs/docs/nouvel-acquereur.md).
+
+### Estimation et mandat
+
+La carte d'estimation montre la valeur dite par l'agent et les champs manquants, et produit l'avis de valeur au format de la fiche de l'agence. Le bouton « Préparer le mandat » lance le skill mandat, dont le PDF suit la mise en page du mandat de l'agence. « Quels mandats aujourd'hui ? » affiche les mandats validés.
+
+### Le dossier de l'agence
+
+Chaque document produit (fiches, PDF, mails) est aussi rangé dans `data/agence/<année>/<type>/`, avec un index lisible, et un fait par client est noté dans `memory/clients.md`. Rien de ce dossier n'est versionné. Voir [data/agence/README.md](data/agence/README.md).
 
 ---
 
@@ -238,7 +272,7 @@ La clé Gradium et les clés EUrouter de Jarvis ne vont pas ici, mais dans `jarv
 Le socle se souvient des choses d'une session à l'autre, le tout en local, sans cloud :
 
 1. **Mémoire native** : la mémoire de projet de Claude Code, chargée automatiquement à chaque session.
-2. **Journaux quotidiens** : `memory/logs/` et l'index `memory/MEMORY.md` (les faits importants, toujours sous les yeux de l'IA).
+2. **Journaux quotidiens** : `memory/logs/` et l'index `memory/MEMORY.md` (les faits importants, toujours sous les yeux de l'IA). Jarvis y ajoute `memory/clients.md`, un fait par client de l'agence (non versionné).
 3. **Mémoire vectorielle** (optionnelle, pour utilisateurs avancés) : recherche sémantique via le skill `memory`. Désactivée par défaut.
 
 ### En cas de souci

@@ -30,6 +30,40 @@ git switch -c <prenom>/<feature> origin/feature/<feature>
 
 **Les fusions et la mise à jour de ta branche sont faites par le responsable des fusions.** Avant de commiter, vérifie ta branche avec `git status`, et ajoute tes fichiers un par un, sans `git add .`.
 
+## Les pull requests (responsable des fusions)
+
+Les développeurs n'ouvrent pas de pull request : ils poussent leur branche et préviennent le responsable des fusions. Cette section s'adresse à lui.
+
+### Quand ouvrir une pull request
+
+| De | Vers | Quand |
+|---|---|---|
+| `<prenom>/<feature>` | `feature/<feature>` | Un développeur dit que son travail est prêt |
+| `feature/<feature>` | `main` | La feature est testée et prête à être assemblée avec les autres |
+| `<prenom>/socle` | `main` | Un changement des fichiers communs est prêt |
+
+Jamais de pull request d'une branche de développeur directement vers `main`.
+
+### L'ouvrir sur GitHub
+
+1. Onglet **Pull requests**, puis **New pull request**.
+2. Choisis **base** (la branche qui reçoit) et **compare** (la branche qui apporte le travail). GitHub propose `main` par défaut : vérifie toujours la base.
+3. Le titre suit la forme `<Zone> : <ce que ça apporte, en une phrase>`, par exemple `Mandat : saisie vocale du mandat simple de vente`.
+4. La description se préremplit avec le modèle `.github/pull_request_template.md` : remplis chaque section, et écris « Rien » si une section est vide.
+5. Clique sur **Create pull request**.
+
+Ignore les bandeaux jaunes « Compare & pull request » qui apparaissent après un push : ils proposent toujours `main` comme base, ce qui est souvent faux.
+
+### Fusionner
+
+- Coche d'abord toutes les cases « Avant de fusionner » du modèle.
+- Choisis **Create a merge commit**. N'utilise pas « Squash and merge » : il effacerait l'historique de chaque développeur.
+- Ne supprime pas la branche du développeur après la fusion, il continue souvent dessus. Le réglage GitHub « Automatically delete head branches » (Settings > General > Pull Requests) reste décoché.
+
+### Après la fusion
+
+Préviens sur Discord, dans le salon de la feature : ce qui est fusionné, dans quelle branche, et ce que chacun doit faire (par exemple relancer `start.sh` ou `start.bat` pour installer de nouvelles bibliothèques).
+
 ## Où ranger les fichiers
 
 ```

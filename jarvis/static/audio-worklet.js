@@ -41,17 +41,23 @@ class MicProcessor extends AudioWorkletProcessor {
 class PlayerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.queue = [];      // Float32Array à 24 kHz
+    this.queue = [];      // Morceaux à 24 kHz et état visuel associé
     this.cur = null;
+    this.phase = "voice";
+    this.reportedPhase = null;
     this.pos = 0;         // position (fractionnaire) dans this.cur
     this.step = RATE / sampleRate;
     this.sum = 0; this.count = 0; this.playing = false;
     this.port.onmessage = (e) => {
-      if (e.data === "clear") { this.queue = []; this.cur = null; this.pos = 0; return; }
-      const pcm = new Int16Array(e.data);
+      if (e.data === "clear") {
+        this.queue = []; this.cur = null; this.pos = 0;
+        this.sum = this.count = 0;
+        return;
+      }
+      const pcm = new Int16Array(e.data.pcm);
       const f = new Float32Array(pcm.length);
       for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 0x8000;
-      this.queue.push(f);
+      this.queue.push({ samples: f, phase: e.data.phase });
     };
   }
   next() {
@@ -62,7 +68,9 @@ class PlayerProcessor extends AudioWorkletProcessor {
     } else {
       this.pos = 0;
     }
-    this.cur = this.queue.shift() || null;
+    const chunk = this.queue.shift();
+    this.cur = chunk?.samples ?? null;
+    if (chunk) this.phase = chunk.phase;
     return !!this.cur;
   }
   process(_inputs, outputs) {
@@ -77,10 +85,12 @@ class PlayerProcessor extends AudioWorkletProcessor {
       this.pos += this.step;
     }
     for (let c = 1; c < outputs[0].length; c++) outputs[0][c].set(out);
-    if (this.count >= 1200 || (!active && this.playing)) {
+    const phase = active ? this.phase : null;
+    if (this.count >= 1200 || active !== this.playing || phase !== this.reportedPhase) {
       const level = this.count ? Math.sqrt(this.sum / this.count) : 0;
-      this.port.postMessage({ level, playing: active });
+      this.port.postMessage({ level, playing: active, phase });
       this.sum = 0; this.count = 0;
+      this.reportedPhase = phase;
     }
     this.playing = active;
     return true;

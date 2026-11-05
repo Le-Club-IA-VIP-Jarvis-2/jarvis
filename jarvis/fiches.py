@@ -183,6 +183,7 @@ class FicheStore:
         """Ce que la page affiche : la fiche en cours, ou une estimation vierge.
 
         Une feature sans liste d'obligatoires (obligatoires.json) n'a pas de cartes.
+        Celle des mandats sert à leur contrôle et n'a pas ce format : pas de cartes non plus.
         """
         fiche: dict = {"type_fiche": "estimation"}
         if self.current:
@@ -196,6 +197,8 @@ class FicheStore:
         try:
             spec = json.loads((data_dir / str(folder) / "docs" / "obligatoires.json").read_text("utf-8"))
         except (OSError, ValueError):
+            return None
+        if "cartes" not in spec:
             return None
         return checklist(fiche, spec)
 

@@ -1,0 +1,197 @@
+{#- Avis de valeur, version Jinja2 rendue en PDF par xhtml2pdf (moteur du mandat d'Amine).
+    Proposition pour Nicolas et Muriel. Même mise en page que la fiche de l'agence,
+    « Fiche d'estimation v2.pdf » (dans ce dossier) : en-tête « Avis de valeur » avec l'adresse
+    encadrée, bandeaux marine centrés, Propriétaire sur toute la largeur, puis deux colonnes
+    (Le bien, Aspect financier, Qualité et état à gauche, Annexes, Environnement, Surfaces à
+    droite), Commentaires + et - en bas, et une page 2 de notes lignées.
+    Sur la fiche papier, l'agent entoure le bon choix : ici, le choix retenu est en marine gras,
+    les autres en gris clair. La valeur est celle dite par l'agent, jamais calculée.
+    xhtml2pdf ignore flex et gap : tableaux seulement.
+    Variables : proprietaires, bien, feature (la fiche telle quelle), agence, faits, prix (texte
+    ou vide), manquants, statut, date. -#}
+{%- set p = proprietaires[0] if proprietaires else {} -%}
+{%- macro v(champ, defaut='') -%}{%- if champ is defined and champ.etat == 'renseigne' and champ.valeur is not none -%}{{ champ.valeur }}{%- else -%}{{ defaut }}{%- endif -%}{%- endmacro -%}
+{%- macro brut(champ) -%}{%- if champ is defined and champ.etat == 'renseigne' -%}{{ champ.valeur }}{%- endif -%}{%- endmacro -%}
+{#- Choix entouré : options = [(code, libellé)], valeur = le code retenu (ou une liste de codes). -#}
+{%- macro choix(champ, options) -%}
+{%- set val = champ.valeur if champ is defined and champ.etat == 'renseigne' else none -%}
+{%- for code, libelle in options -%}
+{%- set pris = (val == code) or (val is iterable and val is not string and code in val) -%}
+<span class="{{ 'pris' if pris else 'option' }}">{{ libelle }}</span>{% if not loop.last %}&nbsp;&nbsp;&nbsp;{% endif %}
+{%- endfor -%}
+{%- endmacro -%}
+{#- Oui / Non pour une annexe : valeur booléenne ou {present, detail}. -#}
+{%- macro ouinon(champ) -%}
+{%- set val = champ.valeur if champ is defined and champ.etat == 'renseigne' else none -%}
+{%- set oui = (val is mapping and val.present) or (val is sameas true) -%}
+{%- set non = (val is mapping and not val.present) or (val is sameas false) -%}
+<span class="{{ 'pris' if oui else 'option' }}">Oui</span>&nbsp;&nbsp;<span class="{{ 'pris' if non else 'option' }}">Non</span>
+{%- endmacro -%}
+{%- macro detail(champ) -%}{%- if champ is defined and champ.etat == 'renseigne' and champ.valeur is mapping and champ.valeur.detail -%}{{ champ.valeur.detail }}{%- endif -%}{%- endmacro -%}
+{%- macro montant(champ) -%}{%- if champ is defined and champ.etat == 'renseigne' and champ.valeur is number -%}{{ champ.valeur|euros }}{%- endif -%}{%- endmacro -%}
+{%- set f = feature -%}
+{%- set pieces_m2 = f.surfaces_pieces.valeur if f.surfaces_pieces is defined and f.surfaces_pieces.etat == 'renseigne' and f.surfaces_pieces.valeur is iterable and f.surfaces_pieces.valeur is not string else [] -%}
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Avis de valeur</title>
+<style>
+  /* À reprendre par Daniel : couleurs et tailles du PDF (marine de la fiche de l'agence) */
+  @page { size: a4 portrait; margin: 1.1cm 1.2cm 1.5cm 1.2cm;
+          @frame pied { -pdf-frame-content: pied; bottom: .5cm; height: .8cm; left: 1.2cm; right: 1.2cm; } }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; line-height: 1.3; color: #1c1c28; }
+  table { width: 100%; }
+  td { vertical-align: top; }
+  .marque { font-size: 17pt; font-weight: bold; color: #0f0b30; line-height: 1; }
+  .titre { font-size: 20pt; color: #0f0b30; line-height: 1; }
+  .etiq { font-size: 8.5pt; color: #1c1c28; }
+  .boite { border: .8pt solid #0f0b30; padding: 3pt 5pt; font-size: 9pt; color: #0f0b30; font-weight: bold; }
+  .bandeau { background-color: #0f0b30; color: #ffffff; font-weight: bold; text-align: center; font-size: 9.5pt; padding: 3pt 4pt 2pt; }
+  .ligne td { padding: 4.5pt 4pt 3pt 4pt; }
+  .val { color: #0f0b30; font-weight: bold; }
+  .pris { color: #0f0b30; font-weight: bold; text-decoration: underline; }
+  .option { color: #a3a3b0; }
+  .petit { font-size: 7.5pt; }
+  .souligne { text-decoration: underline; }
+  .grille td { border-bottom: .5pt solid #5a5a6e; padding: 5pt 4pt 2pt; }
+  .cadre { border: .8pt solid #0f0b30; }
+  .notes td { border-bottom: .5pt solid #8a8a99; height: 17pt; }
+  .valeur { background-color: #0f0b30; color: #ffffff; padding: 6pt 10pt; }
+  .prix { font-size: 18pt; font-weight: bold; color: #ffffff; }
+  .manque { color: #b3261e; font-style: italic; }
+  #pied { font-size: 7pt; color: #777; text-align: center; }
+</style></head><body>
+<div id="pied">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · avis de valeur, document de démonstration, données fictives · {{ date }} · page <pdf:pagenumber> sur <pdf:pagecount></div>
+
+{#- En-tête : marque de l'agence, « Avis de valeur », adresse encadrée. -#}
+<table><tr>
+  <td style="width:22%"><span class="marque">{{ agence.nom_commercial|upper }}</span></td>
+  <td style="width:28%"><span class="titre">Avis de valeur</span></td>
+  <td style="width:8%;padding-top:8pt" class="etiq">Adresse :</td>
+  <td style="width:42%" class="boite">{{ v(bien.voie, '') }}{% if bien.code_postal is defined %}, {{ v(bien.code_postal) }} {{ v(bien.ville) }}{% endif %}</td>
+</tr></table>
+
+{#- Propriétaire, sur toute la largeur. -#}
+<table style="margin-top:7pt"><tr><td style="width:6%"></td><td class="bandeau">Propriétaire</td><td style="width:6%"></td></tr></table>
+<table class="ligne" style="margin-top:3pt"><tr>
+  <td style="width:8%" class="etiq">Nom :</td>
+  <td style="width:40%" class="boite">{% for q in proprietaires %}{{ v(q.civilite)|capitalize }} {{ v(q.prenom) }} {{ v(q.nom) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+  <td style="width:4%"></td>
+  <td style="width:7%" class="etiq">Tél. :</td>
+  <td style="width:41%" class="boite">{% set t = brut(p.telephone) %}{% if t|length == 10 %}{{ t[0:2] }} {{ t[2:4] }} {{ t[4:6] }} {{ t[6:8] }} {{ t[8:10] }}{% else %}{{ t }}{% endif %}</td>
+</tr><tr>
+  <td class="etiq">E-mail :</td>
+  <td class="boite">{{ v(p.email) }}</td>
+  <td></td>
+  <td colspan="2" class="etiq">Rendu d'estimation : &nbsp;{{ choix(f.mode_rendu, [('mail', 'Mail'), ('rdv', 'RDV')]) }}&nbsp;&nbsp;&nbsp;&nbsp;<span class="val">{% if f.date_rendu is defined and f.date_rendu.etat == 'renseigne' %}{{ f.date_rendu.valeur|date_longue }}{% endif %}</span></td>
+</tr><tr>
+  <td class="etiq">Projet :</td>
+  <td colspan="4" class="boite" style="height:26pt">{{ v(f.projet) }}</td>
+</tr></table>
+<table class="ligne"><tr>
+  <td style="width:8%"></td>
+  <td style="width:40%" class="etiq">Sources : <span class="val">{{ v(f.source_contact) }}</span><br>Qualification : {{ choix(f.qualification, [('A+', 'A+'), ('A', 'A'), ('B', 'B'), ('C', 'C')]) }}</td>
+  <td style="width:52%" class="etiq">Historique : <span class="val">{{ v(f.historique) }}</span></td>
+</tr></table>
+
+{#- Deux colonnes. -#}
+<table style="margin-top:4pt"><tr>
+<td style="width:49%">
+  <table><tr><td style="width:4%"></td><td class="bandeau">Le bien</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td class="etiq" style="width:45%">Type :</td><td class="val">{% for k, x in faits if k == 'Type' %}{{ x }}{% endfor %}</td></tr>
+    <tr><td class="etiq">Surface en m² :</td><td class="val">{% if bien.surface_habitable_m2 is defined and bien.surface_habitable_m2.etat == 'renseigne' %}{{ '%g'|format(bien.surface_habitable_m2.valeur) }} m²{% endif %}</td></tr>
+    <tr><td class="etiq">Nombre de pièces :</td><td class="val">{{ v(bien.pieces) }}</td></tr>
+    <tr><td class="etiq">Chambres :</td><td><span class="val">{{ v(bien.chambres) }}</span> &nbsp;&nbsp;&nbsp;<span class="etiq">Bureaux :</span> <span class="val">{{ v(f.bureaux) }}</span></td></tr>
+    <tr><td class="etiq">Étage :</td><td class="val">{% if bien.etage is defined and bien.etage.etat == 'renseigne' %}{{ 'RDC' if bien.etage.valeur == 0 else bien.etage.valeur }}{% endif %} / {{ v(bien.etages_total) }}</td></tr>
+    <tr><td class="etiq">Exposition :</td><td class="val">{{ v(bien.exposition) }}</td></tr>
+    <tr><td class="etiq">Année de construction :</td><td class="val">{{ v(bien.annee_construction) }}</td></tr>
+    {%- if bien.type_bien is defined and bien.type_bien.valeur == 'maison' %}
+    <tr><td class="etiq">Terrain :</td><td class="val">{% if bien.surface_terrain_m2 is defined and bien.surface_terrain_m2.etat == 'renseigne' %}{{ '%g'|format(bien.surface_terrain_m2.valeur) }} m²{% endif %}</td></tr>
+    {%- endif %}
+    <tr><td class="etiq" colspan="2">Travaux récents : <span class="val">{{ v(f.travaux_recents) }}</span></td></tr>
+  </table>
+
+  <table style="margin-top:6pt"><tr><td style="width:4%"></td><td class="bandeau">Aspect financier</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td class="etiq" style="width:45%">Charges ALUR :</td><td class="val">{{ montant(bien.charges_annuelles_eur) }}{% if bien.charges_annuelles_eur is defined and bien.charges_annuelles_eur.etat == 'renseigne' %} par an{% endif %}</td></tr>
+    <tr><td class="etiq">Taxe foncière :</td><td class="val">{{ montant(bien.taxe_fonciere_annuelle_eur) }}{% if bien.taxe_fonciere_annuelle_eur is defined and bien.taxe_fonciere_annuelle_eur.etat == 'renseigne' %} par an{% endif %}</td></tr>
+  </table>
+
+  <table style="margin-top:6pt"><tr><td style="width:4%"></td><td class="bandeau">Qualité &amp; état</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td class="etiq" style="width:45%">État général du bien :</td><td>{{ choix(bien.etat_general, [('neuf', 'Neuf'), ('renove', 'Rénové'), ('a_renover', 'À rénover')]) }}</td></tr>
+    <tr><td class="etiq">État de la copropriété :</td><td>{{ choix(bien.etat_copropriete, [('tres_bon', 'Très bon'), ('bon', 'Bon'), ('mauvais', 'Mauvais')]) }}</td></tr>
+    <tr><td class="etiq">Matériaux / finitions :</td><td>{{ choix(f.materiaux_finitions, [('TB', 'TB'), ('B', 'B'), ('M', 'M')]) }}</td></tr>
+    <tr><td class="etiq">Isolation thermique et acoustique :</td><td>{{ choix(f.isolation, [('TB', 'TB'), ('B', 'B'), ('M', 'M')]) }}</td></tr>
+    <tr><td class="etiq">Fenêtres et volets :</td><td class="val">{{ v(f.fenetres_volets) }}</td></tr>
+    <tr><td class="etiq">Système de chauffage :</td><td class="val">{{ v(bien.chauffage_mode)|capitalize }} {{ v(bien.chauffage_energie) }}</td></tr>
+    <tr><td class="etiq">DPE :</td><td class="val">{% if bien.dpe is defined and bien.dpe.valeur == 'non_realise' %}Non réalisé{% else %}{{ v(bien.dpe) }}{% endif %}</td></tr>
+  </table>
+</td>
+<td style="width:2%"></td>
+<td style="width:49%">
+  <table><tr><td style="width:4%"></td><td class="bandeau">Annexes</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td class="etiq" style="width:32%;text-align:right">Ascenseur :</td><td style="width:20%">{{ ouinon(bien.ascenseur) }}</td><td class="val petit">{{ detail(bien.ascenseur) }}</td></tr>
+    <tr><td class="etiq" style="text-align:right">Parking / garage :</td><td>{{ ouinon(bien.parking) }}</td><td class="val petit">{{ detail(bien.parking) }}</td></tr>
+    <tr><td class="etiq" style="text-align:right">Extérieur :</td><td>{{ ouinon(bien.exterieur) }}</td><td class="val petit">{{ detail(bien.exterieur) }}</td></tr>
+    <tr><td class="etiq" style="text-align:right">Cave :</td><td>{{ ouinon(bien.cave) }}</td><td class="val petit">{{ detail(bien.cave) }}</td></tr>
+    <tr><td class="etiq" style="text-align:right">Grenier :</td><td>{{ ouinon(bien.grenier) }}</td><td class="val petit">{{ detail(bien.grenier) }}</td></tr>
+  </table>
+
+  <table style="margin-top:6pt"><tr><td style="width:4%"></td><td class="bandeau">Environnement</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td class="etiq" style="width:50%"><span class="souligne">Quartier :</span><br>{{ choix(f.quartier, [('residentiel', 'Résidentiel'), ('commercial', 'Commercial'), ('mixte', 'Mixte')]) }}</td>
+        <td class="etiq"><span class="souligne">Calme :</span> {{ ouinon(f.calme) }}<br><span class="souligne">Clair :</span> {{ ouinon(f.clair) }}</td></tr>
+    <tr><td class="etiq" colspan="2"><span class="souligne">Proximité des services :</span><br>{{ choix(f.services_proximite, [('commerces', 'Commerces'), ('ecoles', 'Écoles'), ('transports', 'Transports')]) }}</td></tr>
+  </table>
+
+  <table style="margin-top:6pt"><tr><td style="width:4%"></td><td class="bandeau">Surfaces</td><td style="width:4%"></td></tr></table>
+  <table class="ligne"><tr><td class="etiq" style="width:70%">Hauteur sous plafond</td><td class="val" style="width:30%;text-align:right">{% if f.hauteur_sous_plafond is defined and f.hauteur_sous_plafond.etat == 'renseigne' %}{{ '%g'|format(f.hauteur_sous_plafond.valeur)|replace('.', ',') }} m{% endif %}</td></tr></table>
+  <table class="cadre"><tr><td>
+  <table class="grille">
+    {%- for r in pieces_m2 %}
+    <tr><td style="width:70%" class="val">{{ r.piece if r is mapping else r }}</td><td class="val" style="text-align:right">{% if r is mapping and r.m2 is defined %}{{ '%g'|format(r.m2)|replace('.', ',') }} m²{% endif %}</td></tr>
+    {%- endfor %}
+    {%- for i in range(9 - pieces_m2|length if pieces_m2|length < 9 else 0) %}
+    <tr><td style="width:70%">&nbsp;</td><td>&nbsp;</td></tr>
+    {%- endfor %}
+  </table>
+  </td></tr></table>
+  <p class="etiq" style="text-align:center;font-style:italic;margin:2pt 0 0"><span class="souligne">Commentaire</span></p>
+  <p class="val" style="text-align:center;margin:1pt 0 0">{{ v(f.commentaire) }}</p>
+</td>
+</tr></table>
+
+{#- Commentaires + et -, sur la gauche, comme la fiche. -#}
+<table style="margin-top:6pt"><tr>
+<td style="width:49%">
+  <table><tr><td style="width:4%"></td><td class="bandeau">Commentaires</td><td style="width:4%"></td></tr></table>
+  <table class="ligne">
+    <tr><td style="width:50%;text-align:center" class="val">+</td><td style="text-align:center" class="val">-</td></tr>
+    <tr><td style="border-bottom:.5pt solid #5a5a6e" class="val">{{ v(f.points_positifs) }}</td><td style="border-bottom:.5pt solid #5a5a6e" class="val">{{ v(f.points_negatifs) }}</td></tr>
+  </table>
+</td>
+<td style="width:2%"></td>
+<td style="width:49%">
+  {#- La valeur dite par l'agent : seul ajout à la fiche, pour que l'avis de valeur porte un montant. -#}
+  <table class="valeur"><tr><td>
+    <span style="font-size:8pt;color:#c9c9e0">VALEUR DITE PAR L'AGENT</span><br>
+    {% if prix %}<span class="prix">{{ prix }}</span>{% if bien.surface_habitable_m2 is defined and bien.surface_habitable_m2.etat == 'renseigne' and f.prix is defined and f.prix.valeur is number %}<span style="font-size:9pt;color:#c9c9e0"> &nbsp;soit {{ (f.prix.valeur / bien.surface_habitable_m2.valeur)|round|int|euros }}/m²</span>{% endif %}
+    {% else %}<span style="font-size:11pt;color:#ffd2cc;font-style:italic">valeur à donner par l'agent</span>{% endif %}
+    <br><span style="font-size:7pt;color:#c9c9e0">Statut de la fiche : {{ statut }} · {{ date }}</span>
+  </td></tr></table>
+</td>
+</tr></table>
+
+{%- if manquants %}
+<p class="manque" style="margin-top:5pt">À récupérer : {{ manquants|join(' · ') }}</p>
+{%- endif %}
+
+{#- Page 2 : notes lignées, comme le verso de la fiche. -#}
+<pdf:nextpage>
+<table><tr><td style="width:50%"></td><td>
+  <table class="notes">
+  {%- for i in range(24) %}<tr><td>&nbsp;</td></tr>{%- endfor %}
+  </table>
+</td></tr></table>
+</body></html>

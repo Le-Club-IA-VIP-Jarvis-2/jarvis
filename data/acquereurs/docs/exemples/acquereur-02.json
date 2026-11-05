@@ -1,0 +1,17 @@
+{
+  "version_schema": 1,
+  "type_fiche": "acquereur",
+  "statut_saisie": "brouillon",
+  "cree_le": "2026-11-03",
+  "contact": {
+    "civilite": { "etat": "renseigne", "valeur": "madame" },
+    "nom": { "etat": "renseigne", "valeur": "Fictive" }
+  },
+  "criteres": {
+    "types_bien": { "etat": "renseigne", "valeur": ["maison"] },
+    "budget_eur": { "etat": "renseigne", "valeur": { "maximum": 400000 } }
+  },
+  "feature": {
+    "criteres_complementaires": { "etat": "renseigne", "valeur": { "exterieur": ["jardin"] } }
+  }
+}

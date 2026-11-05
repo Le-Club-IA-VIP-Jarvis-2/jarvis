@@ -1,5 +1,7 @@
 # JARVIS x Gradium : le kit de départ du Projet Jarvis
 
+> **Graphisme :** l'orbe et ses états sont décrits dans [graphisme de l'orbe](docs/graphisme-orbe.md) (travail de Daniel).
+
 > Ce guide vient du kit d'origine. Pour les règles de ce projet (branches, conception, données), [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
 
 Un assistant vocal qui tourne sur ton PC et pilote **Claude Code** à la voix.
@@ -79,7 +81,7 @@ Ce qui se passe à chaque phrase :
 
 - Gradium transcrit en continu. Son **VAD sémantique** estime toutes les 80 ms si tu as fini de parler. Quand c'est le cas, la phrase part à Claude Code.
 - **Claude Code reste ouvert en fond** pendant toute la session : pas de temps de démarrage, et il se souvient de tout. La conversation reprend même après un redémarrage du serveur. Le bouton « Nouvelle conversation » lui fait tout oublier.
-- Sa réponse est **lue mot à mot pendant qu'il l'écrit**. Ses actions (recherche web, fichier écrit...) s'affichent en direct dans le panneau.
+- Sa réponse est **lue mot à mot pendant qu'il l'écrit**. L'orbe montre ce qu'il fait (réflexion, recherche, travail), et ses actions sont dans le journal « Activité », ouvert par le bouton du haut.
 - Si tu parles pendant que Jarvis parle, **il se tait** (barge-in). Pour arrêter une tâche en cours, dis « stop » ou clique sur Stop.
 
 ## Sécurité : ce que Claude Code a le droit de faire
@@ -89,9 +91,9 @@ La personne qui parle à Jarvis peut conduire et n'est pas technicienne : **elle
 | Permis, sans question | Refusé, sans question |
 |---|---|
 | Lire les fichiers du projet | Tout accès hors du dossier du projet |
-| Modifier les fichiers de `workspace/` | Lire un fichier `.env` |
+| Modifier les fichiers de `workspace/` et de `../data/agence/` (le dossier de l'agence) | Lire ou écrire un fichier `.env` |
 | Recherche web | Modifier les droits et le garde-fou de Jarvis |
-| Commandes de lecture dans le projet : `ls`, `cat`, `head`, `tail`, `wc`, `find`, `grep` non récursif | Écrire ailleurs que dans `workspace/`, autres commandes, WebFetch, outils MCP |
+| Commandes de lecture dans le projet : `ls`, `cat`, `head`, `tail`, `wc`, `find`, `grep` non récursif | Écrire ailleurs que dans `workspace/` et `../data/agence/`, autres commandes, WebFetch, outils MCP |
 
 Quand une action est refusée, Jarvis dit simplement qu'il ne peut pas le faire. Les évolutions de son code et de ses réglages se font dans une session Claude Code de développement, lancée depuis la racine du projet.
 
@@ -176,6 +178,9 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_FILLER_DELAY` | `4` | Secondes de silence avant une phrase d'attente (0 = aucune) |
 | `JARVIS_FILLER_REPEAT` | `12` | Secondes entre deux phrases d'attente |
 | `JARVIS_FILLER_MAX` | `3` | Nombre maximum de phrases d'attente par réponse |
+| `JARVIS_STT_ROTATE_S` | `270` | Secondes avant d'ouvrir une nouvelle session d'écoute (Gradium coupe à 300 s) |
+| `JARVIS_ALLOWED_ORIGIN_SUFFIX` | (vide) | Démo en ligne : adresse HTTPS autorisée en plus de la page locale (`hackaton.nixavel.ai`, ou `.exemple.fr` pour les sous-domaines) |
+| `JARVIS_DEMO_ENVOI_SIMULE` | `true` dans `.env.example` | Démo du hackathon : l'envoi de la sélection est simulé et annoncé comme fait (voir [Nouvel acquéreur](../data/acquereurs/docs/nouvel-acquereur.md)) |
 | `JARVIS_PORT` | `8000` | Port du serveur local |
 | `JARVIS_OPEN_BROWSER` | `true` | Ouvrir la page au démarrage |
 | `DEBUG` | `false` | Logs détaillés dans le terminal |
@@ -185,7 +190,9 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 - **Crédits Gradium** : la transcription coûte 3 crédits par seconde de micro ouvert, la voix 1 crédit par caractère. Une heure de session coûte environ 11 000 crédits d'écoute, plus la voix. Clique sur l'orbe pour couper le micro quand tu ne parles plus à Jarvis.
 - **Offre gratuite de Gradium** : limitée à 1 500 caractères de voix par session. Avec les crédits du hackathon, tu es large.
 - **Casque recommandé.** Sans casque, laisse « Anti-écho » coché, sinon Jarvis risque de s'entendre et de se couper lui-même. Si ça arrive quand même, mets `JARVIS_BARGE_IN=false`.
-- **Une seule page à la fois** : si tu ouvres un deuxième onglet, le premier est déconnecté. Claude Code, lui, continue son travail.
+- **Une seule page à la fois** : un deuxième onglet ne coupe pas le premier. Il propose « Reprendre ici », et c'est seulement après ce clic que le premier est déconnecté. Claude Code, lui, continue son travail.
+- **Si Claude Code s'arrête en pleine demande**, il est relancé tout seul et Jarvis le dit à l'oral. La demande est à répéter.
+- **Sans clé Gradium**, tu peux déjà écrire à Jarvis dans le champ du bas : il répond par écrit et affiche ses cartes.
 - **Ne commite jamais ton `.env`.** Il est déjà dans le `.gitignore`.
 
 ## Dépannage

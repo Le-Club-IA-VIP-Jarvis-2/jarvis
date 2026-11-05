@@ -1,0 +1,41 @@
+{#-
+  Modèle de test du moteur du mandat (tâche 4).
+  Reprend le contrat du vrai modèle d'Amine (data/mandats/docs/modeles/mandat.html.j2) :
+  mêmes variables (proprietaires, bien, feature, agence, brouillon, apercu),
+  mêmes filtres (lettres, euros, date_longue), champs au format {etat, valeur}.
+  xhtml2pdf ne gère qu'une partie du CSS (ni flex, ni grid) : ce modèle s'en passe.
+-#}
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Mandat de test</title></head>
+<body class="{{ 'brouillon' if brouillon else 'definitif' }}">
+{%- if brouillon %}
+<div class="bandeau">BROUILLON</div>
+{%- endif %}
+<p class="agence">{{ agence.nom_commercial }}</p>
+{%- for p in proprietaires %}
+<p class="proprietaire">{{ p.civilite.valeur }} {{ p.prenom.valeur }} {{ p.nom.valeur }}</p>
+{%- endfor %}
+<p class="adresse">{% if bien.voie is defined and bien.voie.etat == 'renseigne' %}{{ bien.voie.valeur }}{% else %}<span class="manque">adresse</span>{% endif %}</p>
+<p class="prix">{{ bien.prix_vente_eur.valeur|lettres }} euros ({{ bien.prix_vente_eur.valeur|euros }})</p>
+{%- if feature.numero_mandat is defined and feature.numero_mandat.etat == 'renseigne' %}
+<p class="numero">N° {{ feature.numero_mandat.valeur }}</p>
+{%- endif %}
+{%- if feature.estimation_agent_eur is defined and feature.estimation_agent_eur.etat == 'renseigne' %}
+<p class="estimation">Estimée par l'agent à {{ feature.estimation_agent_eur.valeur|euros }}.</p>
+{%- endif %}
+{%- if brouillon %}
+<div class="ecran">
+{%- if apercu.net_vendeur_eur is defined %}<span class="net">{{ apercu.net_vendeur_eur|euros }}</span>{%- endif %}
+{%- if apercu.ecart_estimation_pct is defined %}<span class="ecart">{{ apercu.ecart_estimation_pct }} %</span>{%- endif %}
+</div>
+{%- endif %}
+{%- if feature.lots is defined and feature.lots.etat == 'renseigne' %}
+<ul class="lots">
+{%- for lot in feature.lots.valeur %}
+<li>{{ lot.numero }}</li>
+{%- endfor %}
+</ul>
+{%- endif %}
+</body>
+</html>

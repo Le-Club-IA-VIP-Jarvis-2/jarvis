@@ -1,0 +1,14 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "en_cours",
+  "cree_le": "2026-11-02",
+  "proprietaires": [
+    {
+      "nom": { "etat": "renseigne", "valeur": "Delattre" }
+    }
+  ],
+  "feature": {
+    "numero_mandat": { "etat": "sans_objet" }
+  }
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><title>Sélection pour {{ nom }}</title>
+{% include "_style.html.j2" %}
+</head><body>
+<div id="pied">{{ agence.nom_commercial }} · document de démonstration, données fictives · {{ date }}</div>
+<p class="agence">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · {{ agence.email }}</p>
+<h1>Votre sélection de {{ biens|length }} bien{{ 's' if biens|length > 1 }}</h1>
+<p class="sous">Préparée pour {{ nom }} le {{ date }}</p>
+{% if criteres %}<p class="pastille">Votre recherche : {{ criteres|join(' · ') }}</p>{% endif %}
+<h2>Les biens</h2>
+{% for b in biens %}
+<table class="bien"><tr>
+  <td class="photo">{% if b.photo_data %}<img src="{{ b.photo_data }}" width="115" height="80">{% else %}<span class="dim">Photo à venir</span>{% endif %}</td>
+  <td>
+    <span class="prix">{{ b.prix }}</span>{% if b.badge %} &nbsp; <span class="badge">{{ b.badge }}</span>{% endif %}<br>
+    <b>{{ b.titre }}</b><br>
+    {{ b.lieu }}{% if b.secteur %}, {{ b.secteur }}{% endif %}<br>
+    {% if b.atouts %}<span class="dim">{{ b.atouts|join(' · ') }}</span><br>{% endif %}
+    <span class="dim">Bien n° {{ loop.index }}, référence {{ b.ref }}</span>
+  </td>
+</tr></table>
+{% endfor %}
+<p>Dites-nous lesquels vous souhaitez visiter, nous vous proposons des créneaux.</p>
+<p class="dim">Prix honoraires inclus, selon les annonces de l'agence. Document de démonstration, données fictives.</p>
+</body></html>
