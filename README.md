@@ -1,5 +1,7 @@
 # Jarvis : l'assistant vocal de l'agence
 
+> **Branche Daniel :** version complète de la base de l'équipe, avec les corrections de compatibilité Codex et d'interface. Le [guide d'intégration pour l'équipe et Claude](jarvis/docs/integration-daniel.md) indique les fichiers concernés, les tests et la configuration de chaque moteur. Claude reste disponible avec ses réglages d'origine. Aucune clé ni donnée de session n'est fournie.
+
 > **Nouveau :** les écrans des trois fonctions, les documents PDF au format de l'agence, l'orbe de Daniel et le dossier de l'agence sont présentés dans [PROPOSITION.md](PROPOSITION.md). L'orbe et ses états sont décrits dans [graphisme de l'orbe](jarvis/docs/graphisme-orbe.md).
 
 > Un assistant vocal qui tourne sur ton PC. Tu lui parles, il agit avec Claude Code et te répond à voix haute. Il est en cours d'adaptation pour notre agence immobilière : estimations, mandats et acquéreurs.

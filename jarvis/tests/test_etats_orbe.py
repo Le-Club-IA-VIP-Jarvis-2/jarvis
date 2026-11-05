@@ -13,6 +13,7 @@ def phase(tool, args=None):
 
 
 def test_lecture_et_web_sont_des_recherches():
+    assert phase("file_search") == "searching"
     assert phase("Read", {"file_path": "acquereurs/x.json"}) == "searching"
     assert phase("Grep", {"pattern": "Dupont"}) == "searching"
     assert phase("WebSearch", {"query": "prix m2 Lyon"}) == "searching"

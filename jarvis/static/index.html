@@ -35,7 +35,8 @@
   #checks { position: absolute; top: 58px; left: 16px; font-size: 12px; line-height: 1.7; color: var(--warn); }
 
   #orbHome { width: min(35vh, 320px, 70vw); aspect-ratio: 1; flex-shrink: 0; }
-  #orbWrap { position: fixed; top: 0; left: 0; z-index: 10; isolation: isolate; aspect-ratio: 1; transform-origin: 0 0; cursor: pointer; }
+  /* Au-dessus de la saisie mobile (30), sous le tiroir Activité (60). */
+  #orbWrap { position: fixed; top: 0; left: 0; z-index: 40; isolation: isolate; aspect-ratio: 1; transform-origin: 0 0; cursor: pointer; }
   #orbWrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
   #orb { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
   #orbWrap.nowebgl { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #dff4ff, var(--accent) 40%, #142a5a 75%); }
@@ -206,6 +207,7 @@ let inLevel = 0, outLevel = 0;
 let micActive = false, lastMicSound = 0, errorTimer;
 let activeTurn = null;
 let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
+let searchStartedAt = null;
 let thinkingAfterSearch = false;
 let orbDocked = false, orbMovement;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -220,6 +222,27 @@ function toolPhase(tool, label = "") {
   if (/(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)) return "searching";
   if (tool === "Bash" && SCRIPTS_RECHERCHE.test(label)) return "searching";
   return "working";
+}
+
+// Les lectures locales peuvent finir avant une image de l'animation. Garder
+// leur signal visible, sans retarder les outils ni la réponse vocale.
+const SEARCH_VISIBLE_MS = 1200;
+function trackToolPhase(event, tool, label = "") {
+  const phase = toolPhase(tool, label);
+  clearTimeout(toolPhaseTimer);
+  recentToolPhase = null;
+  if (event === "tool_start") {
+    if (phase === "searching") searchStartedAt = performance.now();
+    return;
+  }
+  if (phase === "searching") thinkingAfterSearch = busy;
+  const remaining = phase === "searching"
+    ? Math.max(0, SEARCH_VISIBLE_MS - (performance.now() - (searchStartedAt ?? performance.now())))
+    : 700;
+  if (remaining > 0) {
+    recentToolPhase = phase;
+    toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, remaining);
+  }
 }
 
 function setStatus(html) {
@@ -249,6 +272,7 @@ function refreshOrb(restartError = false) {
   const state = !running ? "idle"
     : searching ? "searching"
     : activeTools.length ? "working"
+    : recentToolPhase === "searching" ? "searching"
     : thinkingAfterSearch && busy ? "thinking"
     : playing && playbackPhase === "voice" ? "voice"
     : playing && playbackPhase ? (playbackPhase === "searching" ? "thinking" : playbackPhase)
@@ -553,6 +577,7 @@ function onServerMessage(msg) {
       busy = msg.busy;
       activeTurn = null;
       recentToolPhase = null;
+      searchStartedAt = null;
       thinkingAfterSearch = false;
       clearTimeout(toolPhaseTimer);
       $("stopBtn").disabled = !running;
@@ -567,19 +592,15 @@ function onServerMessage(msg) {
       if (msg.event === "turn_start" || msg.event === "turn_done" || msg.event === "text_delta") {
         thinkingAfterSearch = false;
       }
-      if (msg.event === "tool_end" && !stopPending) {
+      if (msg.event === "turn_start") {
+        recentToolPhase = null;
+        searchStartedAt = null;
+        clearTimeout(toolPhaseTimer);
+      }
+      if ((msg.event === "tool_start" || msg.event === "tool_end") && !stopPending) {
         const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
         const tool = msg.tool_name || step?.tool;
-        if (tool) {
-          clearTimeout(toolPhaseTimer);
-          if (toolPhase(tool, step?.label || msg.text || "") === "searching") {
-            recentToolPhase = null;
-            thinkingAfterSearch = busy;
-          } else {
-            recentToolPhase = "working";
-            toolPhaseTimer = setTimeout(() => { recentToolPhase = null; refreshOrb(); }, 700);
-          }
-        }
+        if (tool) trackToolPhase(msg.event, tool, step?.label || msg.text || "");
       }
       if (msg.event === "text_delta") jarvisText(msg.text);
       if (msg.event === "text_break" || msg.event === "turn_done") jarvisLine = null;
@@ -593,6 +614,7 @@ function onServerMessage(msg) {
       activeTurn = null;
       busy = false;
       recentToolPhase = null;
+      searchStartedAt = null;
       thinkingAfterSearch = false;
       clearTimeout(toolPhaseTimer);
       turnsEl.replaceChildren(Object.assign(el("div", "", "Nouvelle conversation. Parle à Jarvis."), { id: "empty" }));
@@ -741,6 +763,7 @@ function cleanup() {
   incomingAudioPhase = "voice"; playbackPhase = null;
   busy = false; activeTurn = null; recentToolPhase = null; stopPending = false;
   thinkingAfterSearch = false;
+  searchStartedAt = null;
   clearTimeout(toolPhaseTimer);
   clearTimeout(stopFeedbackTimer);
   $("stopBtn").textContent = "Stop";
@@ -781,6 +804,7 @@ $("stopBtn").onclick = () => {
   busy = false;
   activeTurn = recentToolPhase = null;
   thinkingAfterSearch = false;
+  searchStartedAt = null;
   clearTimeout(toolPhaseTimer);
   clearTimeout(stopFeedbackTimer);
   player?.port.postMessage("clear");

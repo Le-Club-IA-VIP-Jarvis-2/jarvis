@@ -12,3 +12,14 @@ data/agence/*
 !data/agence/README.md
 !data/agence/.gitkeep
 memory/clients.md
+# Journaux locaux de la recette Codex
+jarvis/dev-serveur.log
+jarvis/dev-sortie.log
+
+# Comptes rendus personnels et pages de comparaison : conservés localement
+jarvis/docs/controle-interface-orbe.md
+jarvis/docs/recette-locale-codex.md
+jarvis/static/orb-history.html
+jarvis/static/orb-*-essai*.html
+jarvis/static/demo-equipe/
+.netlify/
