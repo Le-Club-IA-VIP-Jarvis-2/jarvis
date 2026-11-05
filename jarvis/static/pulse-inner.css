@@ -1,0 +1,270 @@
+/*
+BorderBeam styles and pulse driver adapted from Libraries.dev.
+Source https://github.com/Jakubantalik/Libraries.dev/tree/main/packages/border-beam
+Modifications: Jarvis violet/cyan/green palette, standalone HTML integration, animation durations.
+MIT License
+Copyright (c) 2026 Jakub Antalik
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+@property --bw1-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bh1-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bw2-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bh2-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bw3-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bh3-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bgh-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bop-tl-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bop-tr-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bop-bl-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bop-br-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 1;
+  inherits: true;
+}
+
+@property --bx1-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --by1-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --bx2-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --by2-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --bx3-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --by3-jarvis-pulse {
+  syntax: "<length>";
+  initial-value: 0px;
+  inherits: true;
+}
+
+@property --beam-opacity-jarvis-pulse {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: true;
+}
+
+@property --beam-hue-jarvis-pulse {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: true;
+}
+
+[data-beam="jarvis-pulse"] {
+  position: relative;
+  border-radius: 25px;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+[data-beam="jarvis-pulse"][data-active] {
+  animation: beam-fade-in-jarvis-pulse 0.6s ease forwards;
+}
+
+[data-beam="jarvis-pulse"][data-fading] {
+  animation: beam-fade-out-jarvis-pulse 0.5s ease forwards;
+}
+
+[data-beam="jarvis-pulse"][data-active]::after,
+[data-beam="jarvis-pulse"][data-fading]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 25px;
+  padding: 1px;
+  clip-path: inset(0 round 25px);
+  background: radial-gradient(ellipse calc(70px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(40px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(33% + var(--bx1-jarvis-pulse)) calc(-7.4% + var(--by1-jarvis-pulse)), rgba(124, 58, 237, var(--bop-tl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(60px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(35px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(12% + var(--bx2-jarvis-pulse)) calc(-5% + var(--by2-jarvis-pulse)), rgba(34, 211, 238, var(--bop-tl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(40px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(70px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(2.1% + var(--bx3-jarvis-pulse)) calc(68.3% + var(--by3-jarvis-pulse)), rgba(52, 211, 153, var(--bop-bl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(20px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(35px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(2.1% + var(--bx1-jarvis-pulse)) calc(68.3% + var(--by1-jarvis-pulse)), rgba(34, 211, 238, var(--bop-bl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(180px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(32px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(74.4% + var(--bx2-jarvis-pulse)) calc(100% + var(--by2-jarvis-pulse)), rgba(124, 58, 237, var(--bop-br-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(85px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(26px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(55% + var(--bx3-jarvis-pulse)) calc(100% + var(--by3-jarvis-pulse)), rgba(34, 211, 238, var(--bop-br-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(74px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(32px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(93.9% + var(--bx1-jarvis-pulse)) calc(0% + var(--by1-jarvis-pulse)), rgba(124, 58, 237, var(--bop-tr-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(26px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(42px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(100% + var(--bx2-jarvis-pulse)) calc(27.1% + var(--by2-jarvis-pulse)), rgba(52, 211, 153, var(--bop-tr-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(52px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(48px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(100% + var(--bx3-jarvis-pulse)) calc(27.1% + var(--by3-jarvis-pulse)), rgba(34, 211, 238, var(--bop-tr-jarvis-pulse)), transparent);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+  will-change: opacity, filter;
+  opacity: calc(var(--beam-opacity-jarvis-pulse) * 1.54 * var(--beam-stroke-opacity, 1) * var(--beam-strength, 1));
+  filter: brightness(0.75) saturate(1.20);
+}
+
+[data-beam="jarvis-pulse"][data-active]::before,
+[data-beam="jarvis-pulse"][data-fading]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 25px;
+  clip-path: inset(0 round 25px);
+  background: radial-gradient(ellipse calc(65px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(35px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(33% + var(--bx1-jarvis-pulse)) calc(-7.4% + var(--by1-jarvis-pulse)), rgba(124, 58, 237, var(--bop-tl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(55px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(30px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(12% + var(--bx2-jarvis-pulse)) calc(-5% + var(--by2-jarvis-pulse)), rgba(34, 211, 238, var(--bop-tl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(35px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(65px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(2.1% + var(--bx3-jarvis-pulse)) calc(68.3% + var(--by3-jarvis-pulse)), rgba(52, 211, 153, var(--bop-bl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(15px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(30px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(2.1% + var(--bx1-jarvis-pulse)) calc(68.3% + var(--by1-jarvis-pulse)), rgba(34, 211, 238, var(--bop-bl-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(173px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(28px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(74.4% + var(--bx2-jarvis-pulse)) calc(100% + var(--by2-jarvis-pulse)), rgba(124, 58, 237, var(--bop-br-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(80px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(22px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(55% + var(--bx3-jarvis-pulse)) calc(100% + var(--by3-jarvis-pulse)), rgba(34, 211, 238, var(--bop-br-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(69px * var(--bw1-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(28px * var(--bh1-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(93.9% + var(--bx1-jarvis-pulse)) calc(0% + var(--by1-jarvis-pulse)), rgba(124, 58, 237, var(--bop-tr-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(22px * var(--bw2-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(38px * var(--bh2-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(100% + var(--bx2-jarvis-pulse)) calc(27.1% + var(--by2-jarvis-pulse)), rgba(52, 211, 153, var(--bop-tr-jarvis-pulse)), transparent),
+    radial-gradient(ellipse calc(47px * var(--bw3-jarvis-pulse) * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(44px * var(--bh3-jarvis-pulse) * var(--bgh-jarvis-pulse) * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at calc(100% + var(--bx3-jarvis-pulse)) calc(27.1% + var(--by3-jarvis-pulse)), rgba(34, 211, 238, var(--bop-tr-jarvis-pulse)), transparent),
+    radial-gradient(ellipse 60px 60px at 0% 0%, rgba(255, 255, 255, calc(0.18 * var(--bop-tl-jarvis-pulse))), transparent 70%),
+    radial-gradient(ellipse 60px 60px at 100% 0%, rgba(255, 255, 255, calc(0.18 * var(--bop-tr-jarvis-pulse))), transparent 70%),
+    radial-gradient(ellipse 60px 60px at 0% 100%, rgba(255, 255, 255, calc(0.18 * var(--bop-bl-jarvis-pulse))), transparent 70%),
+    radial-gradient(ellipse 60px 60px at 100% 100%, rgba(255, 255, 255, calc(0.18 * var(--bop-br-jarvis-pulse))), transparent 70%);
+  -webkit-mask-image:
+    linear-gradient(white, transparent 28px, transparent calc(100% - 28px), white),
+    linear-gradient(to right, white, transparent 28px, transparent calc(100% - 28px), white);
+  -webkit-mask-composite: source-over;
+  mask-image:
+    linear-gradient(white, transparent 28px, transparent calc(100% - 28px), white),
+    linear-gradient(to right, white, transparent 28px, transparent calc(100% - 28px), white);
+  mask-composite: add;
+  pointer-events: none;
+  z-index: 1;
+  will-change: opacity, filter;
+  opacity: calc(var(--beam-opacity-jarvis-pulse) * 0.44 * var(--beam-inner-opacity, 1) * var(--beam-strength, 1));
+  filter: brightness(0.75) saturate(1.20);
+}
+
+[data-beam="jarvis-pulse"] [data-beam-bloom] {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 25px;
+  clip-path: inset(0 round 25px);
+  background: radial-gradient(ellipse calc(84px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(48px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 33% -7.4%, rgba(124, 58, 237, 0.76), transparent),
+    radial-gradient(ellipse calc(72px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(42px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 12% -5%, rgba(34, 211, 238, 0.76), transparent),
+    radial-gradient(ellipse calc(48px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(84px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 2.1% 68.3%, rgba(52, 211, 153, 0.76), transparent),
+    radial-gradient(ellipse calc(216px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(38px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 74.4% 100%, rgba(124, 58, 237, 0.76), transparent),
+    radial-gradient(ellipse calc(102px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(31px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 55% 100%, rgba(34, 211, 238, 0.76), transparent),
+    radial-gradient(ellipse calc(89px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(38px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 93.9% 0%, rgba(124, 58, 237, 0.76), transparent),
+    radial-gradient(ellipse calc(62px * var(--pulse-glow-sx, 1) * var(--pulse-glow-boost, 1)) calc(58px * var(--pulse-glow-sy, 1) * var(--pulse-glow-boost, 1)) at 100% 27.1%, rgba(34, 211, 238, 0.76), transparent);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  padding: 1px;
+  pointer-events: none;
+  z-index: 3;
+  will-change: opacity;
+  opacity: 0;
+}
+
+[data-beam="jarvis-pulse"][data-active] [data-beam-bloom],
+[data-beam="jarvis-pulse"][data-fading] [data-beam-bloom] {
+  display: block;
+  opacity: calc(var(--beam-opacity-jarvis-pulse) * 0.66 * var(--beam-bloom-opacity, 1) * var(--beam-strength, 1));
+  filter: blur(8px) brightness(0.75) saturate(1.20);
+}
+
+@keyframes beam-fade-in-jarvis-pulse { to { --beam-opacity-jarvis-pulse: 1; } }
+@keyframes beam-fade-out-jarvis-pulse { from { --beam-opacity-jarvis-pulse: 1; } to { --beam-opacity-jarvis-pulse: 0; } }
+
+[data-beam="jarvis-pulse"][data-paused],
+[data-beam="jarvis-pulse"][data-paused]::after,
+[data-beam="jarvis-pulse"][data-paused]::before,
+[data-beam="jarvis-pulse"][data-paused] [data-beam-bloom] {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-beam="jarvis-pulse"][data-active],
+  [data-beam="jarvis-pulse"][data-fading],
+  [data-beam="jarvis-pulse"][data-active]::after,
+  [data-beam="jarvis-pulse"][data-fading]::after,
+  [data-beam="jarvis-pulse"][data-active]::before,
+  [data-beam="jarvis-pulse"][data-fading]::before,
+  [data-beam="jarvis-pulse"][data-active] [data-beam-bloom],
+  [data-beam="jarvis-pulse"][data-fading] [data-beam-bloom] {
+    animation: none !important;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) { [data-beam="jarvis-pulse"][data-active] { animation: none; --beam-opacity-jarvis-pulse: 1; } }

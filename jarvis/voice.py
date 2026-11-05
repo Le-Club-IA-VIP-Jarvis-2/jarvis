@@ -148,7 +148,7 @@ class Speaker:
         self.client = client
         self.voice_id = voice_id
         self.on_audio, self.on_error = on_audio, on_error
-        self._queue: asyncio.Queue[str | tuple[str, str] | None] = asyncio.Queue()
+        self._queue: asyncio.Queue[str | tuple[str, str, Callable[[], bool] | None] | None] = asyncio.Queue()
         self._buffer = ""
         self._in_code = False
         self._worker: asyncio.Task | None = None
@@ -175,9 +175,9 @@ class Speaker:
         self._buffer = ""
         self._queue.put_nowait(None)
 
-    def say_waiting(self, text: str, phase: str) -> None:
+    def say_waiting(self, text: str, phase: str, is_current: Callable[[], bool] | None = None) -> None:
         """Ajoute une phrase d’attente distincte, avec son état visuel."""
-        self._queue.put_nowait((text, phase))
+        self._queue.put_nowait((text, phase, is_current))
         self._queue.put_nowait(None)
 
     async def cancel(self) -> None:
@@ -208,7 +208,12 @@ class Speaker:
             if first is None:
                 continue
             try:
-                text, phase = first if isinstance(first, tuple) else (first, "voice")
+                if isinstance(first, tuple):
+                    text, phase, is_current = first
+                    if is_current is not None and not is_current():
+                        continue
+                else:
+                    text, phase = first, "voice"
                 await self._speak(text, phase)
             except asyncio.CancelledError:
                 raise

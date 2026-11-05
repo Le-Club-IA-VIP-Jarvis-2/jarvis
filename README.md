@@ -6,6 +6,7 @@ Cette branche présente le travail de Daniel sur l’orbe et l’interface de Ja
 
 - [Moteur et animations de l’orbe](jarvis/static/vendor/ai-orb/living-orb.mjs)
 - [Interface Jarvis](jarvis/static/index.html)
+- [Effet lumineux de la saisie : styles](jarvis/static/pulse-inner.css) et [animation](jarvis/static/pulse-inner.mjs)
 - [Guide d’intégration graphique](jarvis/docs/graphisme-orbe.md)
 - [Instructions de travail pour Codex](AGENTS.md)
 
