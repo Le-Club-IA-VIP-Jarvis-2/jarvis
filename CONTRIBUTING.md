@@ -71,7 +71,7 @@ jarvis/                                      # Socle : voir « Les fichiers comm
 └── workspace/.claude/skills/<skill>/        # Le skill de ta feature
 data/
 ├── schema/                                  # Le format commun
-└── <feature>/docs/                          # Spec, modèles, exemples/
+└── <feature>/docs/                          # Spec, obligatoires.json, modèles, exemples/
 ```
 
 - **Noms des features :** `estimations`, `mandats`, `acquereurs`.
@@ -83,9 +83,10 @@ data/
 
 1. Écrire `data/<feature>/docs/spec.md`, sur le modèle de `data/estimations/docs/spec.md`.
 2. La faire valider par la direction de l'agence, avant de coder.
-3. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
-4. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
-5. Tester à la voix avec les exemples fictifs.
+3. Lister les champs obligatoires dans `data/<feature>/docs/obligatoires.json`, sur le modèle de celui des estimations. La page de Jarvis en fait des cartes, cochées au fil de la dictée.
+4. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
+5. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
+6. Tester à la voix avec les exemples fictifs.
 
 La forme technique est décidée : chaque feature est un skill de Jarvis.
 
@@ -93,11 +94,12 @@ La forme technique est décidée : chaque feature est un skill de Jarvis.
 
 Ne les modifie pas sans l'accord du responsable du socle :
 
-- `jarvis/main.py`, `voice.py`, `agents/`, `static/`
+- `jarvis/main.py`, `voice.py`, `fiches.py`, `agents/`, `static/`
 - `jarvis/jarvis.md` : personnalité et ton
 - `jarvis/fillers.py` : phrases d'attente. Une feature ne crée pas les siennes, elle demande à y ajouter son sujet si besoin
 - `jarvis/workspace/.claude/settings.json` et `hooks/` : droits et garde-fou
-- `data/schema/` : format commun
+- `data/schema/` : format commun et glossaire
+- `jarvis/vocabulaire.txt` : mots que l'écoute doit bien reconnaître, un par ligne, sans espace. Une feature demande à y ajouter les siens
 - Les dossiers des autres features
 
 ## Le format commun des données
@@ -121,6 +123,7 @@ Lis `data/schema/README.md` avant toute conception.
 **Dans la saisie**
 - Les informations peuvent arriver en vrac : Jarvis les range et ne redemande pas ce qui a été dit.
 - Il demande les champs obligatoires manquants, et propose le reste une seule fois.
+- Il répond d'abord, sans outil : le bloc `<fiche>` de son message enregistre aussitôt la fiche (`jarvis/fiches.py`, voir `docs/modele-skill.md`).
 - Il n'invente jamais de valeur : ce qui n'a pas été dit reste vide.
 - La dernière information donnée remplace la précédente.
 - Il relit le téléphone, l'e-mail et l'adresse, signale les incohérences sans les corriger, et récapitule avant d'enregistrer.

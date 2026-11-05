@@ -109,7 +109,9 @@ abandonné.
   intermédiaire : Claude Code est à la fois le cerveau et l'exécutant.
 - **Commandes** (depuis `jarvis/`) : `./start.sh` ou `start.bat` (crée
   `.venv`, installe, copie `.env.example`), ou `pip install -r requirements.txt`
-  puis `python main.py` → http://127.0.0.1:8000. Pas de tests ni de linter.
+  puis `python main.py` → http://127.0.0.1:8000. Tests : `python -m unittest
+  test_fiches`. Pas de linter. Les fiches s'enregistrent par le bloc `<fiche>`
+  des réponses de l'agent (`fiches.py`), sans outil, pour répondre vite.
   Les skills des features sont dans `workspace/.claude/skills/` (modèle :
   `docs/modele-skill.md`).
   Fonctionne sous Windows, Mac et Linux.
