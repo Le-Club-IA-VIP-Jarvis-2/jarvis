@@ -103,14 +103,13 @@
   #ficheHead h2 { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
   #ficheCount { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
   #ficheBar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--line2); overflow: hidden; }
-  #ficheBar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .35s ease; }
-  #ficheBar.full i { background: var(--ok); }
+  #ficheBar i { display: block; height: 100%; width: 0; background: var(--accent2); transition: width .35s ease; }
   #ficheStatut { margin-top: 8px; font-size: 11px; color: var(--dim); }
   /* Une pile en désordre : la carte qui vient de changer passe devant. */
   #ficheCards { flex: 1; position: relative; overflow: hidden; min-height: 0; }
   .fcard {
     position: absolute; left: 16px; right: 16px; padding: 10px 12px; cursor: pointer;
-    background: #0f1728; border: 1px solid var(--line2); border-radius: 10px;
+    background: #0f1728; border: 1px solid rgba(158,107,250,.4); border-radius: 10px;
     box-shadow: 0 6px 16px rgba(0,0,0,.45);
     transform: translateX(var(--x, 0)) rotate(var(--r, 0));
     transition: top .35s ease, transform .35s ease, border-color .3s;
@@ -119,10 +118,9 @@
   .fcard.front { transform: none; box-shadow: 0 12px 30px rgba(0,0,0,.7); }
   .fcard.pop { animation: cardPop .5s ease; }
   @keyframes cardPop { 0% { transform: translateY(18px) scale(.96); } 45% { transform: translateY(-8px) scale(1.04); } }
-  .fcard.full { border-color: var(--ok); }
+  .fcard.full { border-color: var(--accent2); }  /* le violet de l'orbe */
   .fcard h3 { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
-  .fcard h3 span { color: var(--dim); font-weight: 400; font-variant-numeric: tabular-nums; }
-  .fcard.full h3 span { color: var(--ok); }
+  .fcard h3 span { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
   .fcard ul { list-style: none; display: grid; gap: 5px; }
   .fitem { display: grid; grid-template-columns: 16px 1fr; gap: 8px; font-size: 12px; line-height: 1.35; color: var(--dim); }
   .fitem .box { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-size: 10px; line-height: 1; font-weight: 700; color: var(--bg); margin-top: 1px; }
@@ -434,7 +432,6 @@ function renderFiche(fiche) {
   $("ficheTitre").textContent = fiche.titre;
   $("ficheCount").textContent = `${fiche.faits} / ${fiche.total}`;
   $("ficheBar").querySelector("i").style.width = `${fiche.total ? (100 * fiche.faits) / fiche.total : 0}%`;
-  $("ficheBar").classList.toggle("full", fiche.total > 0 && fiche.faits === fiche.total);
   $("ficheStatut").textContent = [STATUTS[fiche.statut] || fiche.statut, fiche.nom].filter(Boolean).join(" · ");
   const list = $("ficheCards");
   const titles = fiche.cartes.map((c) => c.titre);
