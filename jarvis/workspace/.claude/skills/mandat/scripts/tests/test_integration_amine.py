@@ -196,3 +196,44 @@ def test_classe_dpe_connue_apparait_dans_le_mandat(tmp_path):
 def test_classe_dpe_absente_ou_non_realisee_napparait_pas(tmp_path, dpe):
     contenu = _brouillon_avec_dpe(tmp_path, dpe)
     assert "Diagnostic de performance énergétique : classe" not in contenu
+
+
+# --- photo de couverture du PDF ----------------------------------------------
+
+PHOTO_COUVERTURE = MODELE_AMINE.parent / "couverture-photo.b64"
+
+
+def test_photo_de_couverture_est_un_jpeg_valide():
+    import base64
+
+    octets = base64.b64decode(PHOTO_COUVERTURE.read_text(encoding="ascii"), validate=True)
+    assert octets.startswith(b"\xff\xd8\xff")
+
+
+def test_photo_de_couverture_est_dans_le_pdf_seulement(tmp_path):
+    fiche = copier_dans_mandats(tmp_path, _trouver_exemple("mandat-01"))
+
+    resultat = lancer_subprocess(tmp_path, "apercu", f"mandats/{fiche.name}")
+    assert resultat.returncode == 0
+    brouillon = (tmp_path / "mandats" / f"{fiche.stem}-brouillon.html").read_text(encoding="utf-8")
+    assert "data:image/jpeg;base64," not in brouillon
+
+    resultat = lancer_subprocess(tmp_path, "valider", f"mandats/{fiche.name}")
+    assert resultat.returncode == 0
+    assert b"/Subtype /Image" in (tmp_path / "mandats" / "mandat-0001.pdf").read_bytes()
+
+
+# --- gras du PDF : données dictées et coordonnées de l'agence ----------------
+
+
+def test_donnees_dictees_et_coordonnees_agence_en_gras_dans_le_pdf(tmp_path):
+    agence = json.loads(AGENCE_AMINE.read_text(encoding="utf-8"))
+    fiche = copier_dans_mandats(tmp_path, _trouver_exemple("mandat-01"))
+
+    resultat = lancer_subprocess(tmp_path, "apercu", f"mandats/{fiche.name}")
+
+    assert resultat.returncode == 0
+    contenu = (tmp_path / "mandats" / f"{fiche.stem}-brouillon.html").read_text(encoding="utf-8")
+    assert ".definitif .rempli, .definitif .agence { font-weight: bold; }" in contenu
+    assert f'<span class="agence">{agence["adresse_siege"]}</span>' in contenu
+    assert f'<span class="agence">{agence["mediateur_nom"]}</span>' not in contenu
