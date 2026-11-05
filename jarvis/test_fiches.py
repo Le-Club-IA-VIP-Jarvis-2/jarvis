@@ -147,13 +147,26 @@ class ChecklistTest(unittest.TestCase):
     def test_store_view(self):
         with tempfile.TemporaryDirectory() as tmp:
             store = FicheStore(pathlib.Path(tmp))
-            self.assertEqual(store.view(DATA)["faits"], 0)  # vierge avant la première phrase
+            self.assertIsNone(store.view(DATA))  # pas de cartes avant de demander une estimation
+            store.apply('{"type": "estimation", "nouvelle": true}')
+            self.assertEqual(store.view(DATA)["faits"], 0)  # elles apparaissent à la demande
             store.apply('{"type": "estimation", "champs": {"bien.pieces": 3}}')
             view = store.view(DATA)
             self.assertEqual(view["faits"], 1)
             self.assertTrue(view["nom"])
             store.apply('{"type": "mandat", "nouvelle": true}')
             self.assertIsNone(store.view(DATA))  # pas encore de liste pour les mandats
+
+    def test_cards_leave_when_capture_ends(self):
+        for statut in ("complete", "a_completer"):
+            with tempfile.TemporaryDirectory() as tmp:
+                store = FicheStore(pathlib.Path(tmp))
+                path = store.apply('{"type": "estimation", "nouvelle": true}')
+                store.apply(json.dumps({"type": "estimation", "statut": statut}))
+                self.assertIsNone(store.view(DATA))
+                fiche_id = pathlib.Path(path).stem
+                store.apply(json.dumps({"type": "estimation", "reprendre": fiche_id}))
+                self.assertIsNotNone(store.view(DATA))  # une fiche reprise les fait revenir
 
 
 if __name__ == "__main__":
