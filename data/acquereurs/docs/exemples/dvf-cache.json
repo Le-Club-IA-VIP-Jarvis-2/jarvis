@@ -1,0 +1,788 @@
+{
+ "codes": {
+  "69004|lyon": "69384",
+  "69006|lyon": "69386",
+  "69140|rillieux la pape": "69286",
+  "69270|fontaines sur saone": "69088",
+  "69300|caluire et cuire": "69034",
+  "69580|sathonay camp": "69292",
+  "69580|sathonay village": "69293"
+ },
+ "communes": {
+  "69034": {
+   "agregats": {
+    "appartement": {
+     "1": {
+      "mediane": 4370,
+      "q1": 3580,
+      "q3": 4820,
+      "tendance": {
+       "evolution_pct": 2.9,
+       "mediane_precedente": 4400,
+       "mediane_recente": 4530,
+       "ventes_precedentes": 52,
+       "ventes_recentes": 37
+      },
+      "ventes": 132
+     },
+     "2": {
+      "mediane": 4070,
+      "q1": 3470,
+      "q3": 4720,
+      "tendance": {
+       "evolution_pct": 1.2,
+       "mediane_precedente": 4030,
+       "mediane_recente": 4080,
+       "ventes_precedentes": 97,
+       "ventes_recentes": 83
+      },
+      "ventes": 254
+     },
+     "3": {
+      "mediane": 3800,
+      "q1": 3220,
+      "q3": 4480,
+      "tendance": {
+       "evolution_pct": 4.1,
+       "mediane_precedente": 3660,
+       "mediane_recente": 3810,
+       "ventes_precedentes": 168,
+       "ventes_recentes": 186
+      },
+      "ventes": 488
+     },
+     "4": {
+      "mediane": 3640,
+      "q1": 3120,
+      "q3": 4160,
+      "tendance": {
+       "evolution_pct": 2.0,
+       "mediane_precedente": 3570,
+       "mediane_recente": 3640,
+       "ventes_precedentes": 158,
+       "ventes_recentes": 144
+      },
+      "ventes": 412
+     },
+     "5": {
+      "mediane": 3660,
+      "q1": 3040,
+      "q3": 4480,
+      "tendance": {
+       "evolution_pct": -1.4,
+       "mediane_precedente": 3530,
+       "mediane_recente": 3480,
+       "ventes_precedentes": 62,
+       "ventes_recentes": 63
+      },
+      "ventes": 170
+     },
+     "tous": {
+      "mediane": 3810,
+      "q1": 3250,
+      "q3": 4500,
+      "tendance": {
+       "evolution_pct": 2.5,
+       "mediane_precedente": 3720,
+       "mediane_recente": 3810,
+       "ventes_precedentes": 537,
+       "ventes_recentes": 514
+      },
+      "ventes": 1457
+     }
+    },
+    "maison": {
+     "3": {
+      "mediane": 6700,
+      "q1": 5130,
+      "q3": 8760,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 12,
+       "ventes_recentes": 4
+      },
+      "ventes": 25
+     },
+     "4": {
+      "mediane": 6330,
+      "q1": 5220,
+      "q3": 7730,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 23,
+       "ventes_recentes": 23
+      },
+      "ventes": 57
+     },
+     "5": {
+      "mediane": 5600,
+      "q1": 4760,
+      "q3": 7030,
+      "tendance": {
+       "evolution_pct": -0.6,
+       "mediane_precedente": 5480,
+       "mediane_recente": 5450,
+       "ventes_precedentes": 49,
+       "ventes_recentes": 42
+      },
+      "ventes": 126
+     },
+     "tous": {
+      "mediane": 6030,
+      "q1": 4900,
+      "q3": 7320,
+      "tendance": {
+       "evolution_pct": 1.1,
+       "mediane_precedente": 5690,
+       "mediane_recente": 5750,
+       "ventes_precedentes": 87,
+       "ventes_recentes": 71
+      },
+      "ventes": 213
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69088": {
+   "agregats": {
+    "appartement": {
+     "2": {
+      "mediane": 3410,
+      "q1": 2720,
+      "q3": 3930,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 17,
+       "ventes_recentes": 22
+      },
+      "ventes": 46
+     },
+     "3": {
+      "mediane": 3170,
+      "q1": 2840,
+      "q3": 4010,
+      "tendance": {
+       "evolution_pct": 8.7,
+       "mediane_precedente": 3120,
+       "mediane_recente": 3400,
+       "ventes_precedentes": 35,
+       "ventes_recentes": 34
+      },
+      "ventes": 99
+     },
+     "4": {
+      "mediane": 3110,
+      "q1": 2620,
+      "q3": 3620,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 31,
+       "ventes_recentes": 26
+      },
+      "ventes": 79
+     },
+     "5": {
+      "mediane": 2940,
+      "q1": 2500,
+      "q3": 3680,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 5,
+       "ventes_recentes": 10
+      },
+      "ventes": 21
+     },
+     "tous": {
+      "mediane": 3190,
+      "q1": 2710,
+      "q3": 3840,
+      "tendance": {
+       "evolution_pct": 6.0,
+       "mediane_precedente": 3090,
+       "mediane_recente": 3280,
+       "ventes_precedentes": 89,
+       "ventes_recentes": 93
+      },
+      "ventes": 249
+     }
+    },
+    "maison": {
+     "4": {
+      "mediane": 4550,
+      "q1": 3660,
+      "q3": 6540,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 4,
+       "ventes_recentes": 4
+      },
+      "ventes": 15
+     },
+     "5": {
+      "mediane": 4850,
+      "q1": 4180,
+      "q3": 5600,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 4,
+       "ventes_recentes": 8
+      },
+      "ventes": 18
+     },
+     "tous": {
+      "mediane": 4930,
+      "q1": 4240,
+      "q3": 6060,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 9,
+       "ventes_recentes": 16
+      },
+      "ventes": 40
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69286": {
+   "agregats": {
+    "appartement": {
+     "1": {
+      "mediane": 2140,
+      "q1": 1960,
+      "q3": 2770,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 7,
+       "ventes_recentes": 4
+      },
+      "ventes": 16
+     },
+     "2": {
+      "mediane": 3520,
+      "q1": 2990,
+      "q3": 4000,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 22,
+       "ventes_recentes": 27
+      },
+      "ventes": 66
+     },
+     "3": {
+      "mediane": 2840,
+      "q1": 2080,
+      "q3": 3490,
+      "tendance": {
+       "evolution_pct": 11.1,
+       "mediane_precedente": 2650,
+       "mediane_recente": 2940,
+       "ventes_precedentes": 34,
+       "ventes_recentes": 54
+      },
+      "ventes": 124
+     },
+     "4": {
+      "mediane": 2180,
+      "q1": 1710,
+      "q3": 3060,
+      "tendance": {
+       "evolution_pct": 11.4,
+       "mediane_precedente": 2040,
+       "mediane_recente": 2270,
+       "ventes_precedentes": 51,
+       "ventes_recentes": 45
+      },
+      "ventes": 129
+     },
+     "5": {
+      "mediane": 1650,
+      "q1": 1450,
+      "q3": 2710,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 17,
+       "ventes_recentes": 23
+      },
+      "ventes": 61
+     },
+     "tous": {
+      "mediane": 2620,
+      "q1": 1750,
+      "q3": 3430,
+      "tendance": {
+       "evolution_pct": 8.7,
+       "mediane_precedente": 2430,
+       "mediane_recente": 2650,
+       "ventes_precedentes": 131,
+       "ventes_recentes": 153
+      },
+      "ventes": 396
+     }
+    },
+    "maison": {
+     "3": {
+      "mediane": 3900,
+      "q1": 2620,
+      "q3": 5330,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 9,
+       "ventes_recentes": 9
+      },
+      "ventes": 25
+     },
+     "4": {
+      "mediane": 4230,
+      "q1": 3640,
+      "q3": 5000,
+      "tendance": {
+       "evolution_pct": -2.6,
+       "mediane_precedente": 4210,
+       "mediane_recente": 4100,
+       "ventes_precedentes": 34,
+       "ventes_recentes": 32
+      },
+      "ventes": 81
+     },
+     "5": {
+      "mediane": 3770,
+      "q1": 3260,
+      "q3": 4390,
+      "tendance": {
+       "evolution_pct": 1.2,
+       "mediane_precedente": 3650,
+       "mediane_recente": 3700,
+       "ventes_precedentes": 38,
+       "ventes_recentes": 34
+      },
+      "ventes": 102
+     },
+     "tous": {
+      "mediane": 3960,
+      "q1": 3370,
+      "q3": 4730,
+      "tendance": {
+       "evolution_pct": -4.2,
+       "mediane_precedente": 3930,
+       "mediane_recente": 3770,
+       "ventes_precedentes": 83,
+       "ventes_recentes": 76
+      },
+      "ventes": 214
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69292": {
+   "agregats": {
+    "appartement": {
+     "1": {
+      "mediane": 3870,
+      "q1": 3080,
+      "q3": 4450,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 3,
+       "ventes_recentes": 6
+      },
+      "ventes": 10
+     },
+     "2": {
+      "mediane": 4000,
+      "q1": 3370,
+      "q3": 4450,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 11,
+       "ventes_recentes": 11
+      },
+      "ventes": 34
+     },
+     "3": {
+      "mediane": 3820,
+      "q1": 3030,
+      "q3": 4200,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 25,
+       "ventes_recentes": 25
+      },
+      "ventes": 70
+     },
+     "4": {
+      "mediane": 3590,
+      "q1": 3070,
+      "q3": 4040,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 18,
+       "ventes_recentes": 17
+      },
+      "ventes": 46
+     },
+     "5": {
+      "mediane": 3340,
+      "q1": 2840,
+      "q3": 3690,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 6,
+       "ventes_recentes": 5
+      },
+      "ventes": 12
+     },
+     "tous": {
+      "mediane": 3770,
+      "q1": 3040,
+      "q3": 4140,
+      "tendance": {
+       "evolution_pct": 0.2,
+       "mediane_precedente": 3730,
+       "mediane_recente": 3740,
+       "ventes_precedentes": 63,
+       "ventes_recentes": 64
+      },
+      "ventes": 172
+     }
+    },
+    "maison": {
+     "5": {
+      "mediane": 3770,
+      "q1": 2440,
+      "q3": 4690,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 3,
+       "ventes_recentes": 4
+      },
+      "ventes": 12
+     },
+     "tous": {
+      "mediane": 3920,
+      "q1": 3330,
+      "q3": 4740,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 9,
+       "ventes_recentes": 12
+      },
+      "ventes": 29
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69293": {
+   "agregats": {
+    "appartement": {
+     "tous": {
+      "mediane": 3780,
+      "q1": 3120,
+      "q3": 4490,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 4,
+       "ventes_recentes": 5
+      },
+      "ventes": 17
+     }
+    },
+    "maison": {
+     "3": {
+      "mediane": 4690,
+      "q1": 3880,
+      "q3": 7580,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 3,
+       "ventes_recentes": 6
+      },
+      "ventes": 10
+     },
+     "4": {
+      "mediane": 5120,
+      "q1": 4540,
+      "q3": 5390,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 2,
+       "ventes_recentes": 6
+      },
+      "ventes": 11
+     },
+     "5": {
+      "mediane": 4340,
+      "q1": 3900,
+      "q3": 5010,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 7,
+       "ventes_recentes": 9
+      },
+      "ventes": 23
+     },
+     "tous": {
+      "mediane": 4630,
+      "q1": 4080,
+      "q3": 5410,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 13,
+       "ventes_recentes": 22
+      },
+      "ventes": 47
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69384": {
+   "agregats": {
+    "appartement": {
+     "1": {
+      "mediane": 5280,
+      "q1": 4340,
+      "q3": 6130,
+      "tendance": {
+       "evolution_pct": -3.0,
+       "mediane_precedente": 5250,
+       "mediane_recente": 5100,
+       "ventes_precedentes": 80,
+       "ventes_recentes": 74
+      },
+      "ventes": 229
+     },
+     "2": {
+      "mediane": 4850,
+      "q1": 4120,
+      "q3": 5640,
+      "tendance": {
+       "evolution_pct": 7.0,
+       "mediane_precedente": 4680,
+       "mediane_recente": 5000,
+       "ventes_precedentes": 114,
+       "ventes_recentes": 144
+      },
+      "ventes": 370
+     },
+     "3": {
+      "mediane": 4820,
+      "q1": 4150,
+      "q3": 5660,
+      "tendance": {
+       "evolution_pct": 2.6,
+       "mediane_precedente": 4690,
+       "mediane_recente": 4810,
+       "ventes_precedentes": 147,
+       "ventes_recentes": 126
+      },
+      "ventes": 390
+     },
+     "4": {
+      "mediane": 4740,
+      "q1": 4050,
+      "q3": 5590,
+      "tendance": {
+       "evolution_pct": 5.8,
+       "mediane_precedente": 4570,
+       "mediane_recente": 4840,
+       "ventes_precedentes": 84,
+       "ventes_recentes": 100
+      },
+      "ventes": 263
+     },
+     "5": {
+      "mediane": 4840,
+      "q1": 3990,
+      "q3": 5690,
+      "tendance": {
+       "evolution_pct": -4.5,
+       "mediane_precedente": 4970,
+       "mediane_recente": 4740,
+       "ventes_precedentes": 42,
+       "ventes_recentes": 49
+      },
+      "ventes": 129
+     },
+     "tous": {
+      "mediane": 4860,
+      "q1": 4140,
+      "q3": 5730,
+      "tendance": {
+       "evolution_pct": 1.3,
+       "mediane_precedente": 4820,
+       "mediane_recente": 4880,
+       "ventes_precedentes": 468,
+       "ventes_recentes": 495
+      },
+      "ventes": 1384
+     }
+    },
+    "maison": {
+     "5": {
+      "mediane": 7190,
+      "q1": 5570,
+      "q3": 8800,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 10,
+       "ventes_recentes": 10
+      },
+      "ventes": 26
+     },
+     "tous": {
+      "mediane": 7930,
+      "q1": 5980,
+      "q3": 10860,
+      "tendance": {
+       "insuffisant": true,
+       "ventes_precedentes": 12,
+       "ventes_recentes": 13
+      },
+      "ventes": 38
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  },
+  "69386": {
+   "agregats": {
+    "appartement": {
+     "1": {
+      "mediane": 5470,
+      "q1": 4660,
+      "q3": 6650,
+      "tendance": {
+       "evolution_pct": -0.6,
+       "mediane_precedente": 5470,
+       "mediane_recente": 5430,
+       "ventes_precedentes": 104,
+       "ventes_recentes": 133
+      },
+      "ventes": 339
+     },
+     "2": {
+      "mediane": 5450,
+      "q1": 4520,
+      "q3": 6220,
+      "tendance": {
+       "evolution_pct": 0.4,
+       "mediane_precedente": 5470,
+       "mediane_recente": 5490,
+       "ventes_precedentes": 144,
+       "ventes_recentes": 152
+      },
+      "ventes": 439
+     },
+     "3": {
+      "mediane": 5310,
+      "q1": 4600,
+      "q3": 6090,
+      "tendance": {
+       "evolution_pct": 4.0,
+       "mediane_precedente": 5230,
+       "mediane_recente": 5440,
+       "ventes_precedentes": 154,
+       "ventes_recentes": 153
+      },
+      "ventes": 427
+     },
+     "4": {
+      "mediane": 5360,
+      "q1": 4680,
+      "q3": 6120,
+      "tendance": {
+       "evolution_pct": -1.8,
+       "mediane_precedente": 5370,
+       "mediane_recente": 5270,
+       "ventes_precedentes": 134,
+       "ventes_recentes": 129
+      },
+      "ventes": 363
+     },
+     "5": {
+      "mediane": 5450,
+      "q1": 4670,
+      "q3": 6400,
+      "tendance": {
+       "evolution_pct": 2.6,
+       "mediane_precedente": 5360,
+       "mediane_recente": 5500,
+       "ventes_precedentes": 72,
+       "ventes_recentes": 69
+      },
+      "ventes": 198
+     },
+     "tous": {
+      "mediane": 5420,
+      "q1": 4620,
+      "q3": 6240,
+      "tendance": {
+       "evolution_pct": 1.2,
+       "mediane_precedente": 5370,
+       "mediane_recente": 5430,
+       "ventes_precedentes": 610,
+       "ventes_recentes": 636
+      },
+      "ventes": 1770
+     }
+    }
+   },
+   "calcule_le": "2026-11-03",
+   "livraison": "nationale",
+   "periode": {
+    "debut": "2023-07",
+    "fin": "2026-06",
+    "tendance_debut": "2025-07",
+    "tendance_fin": "2026-06"
+   }
+  }
+ },
+ "methode": "médiane du prix au m² sur les 36 derniers mois des ventes d'un seul logement (maison ou appartement, dépendances comprises), au moins 10 ventes par groupe. Tendance : 12 derniers mois contre les 12 précédents, au moins 30 ventes par période",
+ "source": "DVF (DGFiP, Etalab), data.gouv.fr, Licence Ouverte 2.0"
+}

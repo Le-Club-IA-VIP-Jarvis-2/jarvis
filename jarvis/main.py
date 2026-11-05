@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import sys
 import time
 import unicodedata
@@ -111,6 +112,28 @@ def save_state(state: dict) -> None:
     STATE_FILE.write_text(json.dumps(state), "utf-8")
 
 
+# ------------------------------------------------------------------ cartes
+# Une feature affiche une carte en écrivant une page HTML dans
+# workspace/<feature>/cartes/ (exemple : acquereurs/cartes/2026-11-03-01.html).
+# Le serveur la repère après chaque action de l'agent et la montre à l'écran,
+# dans un cadre isolé : la page ne peut lancer aucun script ni joindre ce serveur.
+CARTE_CHEMIN = re.compile(r"^[a-z_]+/cartes/[A-Za-z0-9_.-]+\.html$")
+CARTE_ENTETES = {
+    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    "X-Content-Type-Options": "nosniff",
+    "Cache-Control": "no-store",
+}
+
+
+def cartes_modifiees(depuis: float) -> list[tuple[float, str]]:
+    """Les cartes écrites après `depuis`, de la plus ancienne à la plus récente."""
+    trouvees = []
+    for chemin in WORKDIR.glob("*/cartes/*.html"):
+        with contextlib.suppress(OSError):
+            trouvees.append((chemin.stat().st_mtime, chemin.relative_to(WORKDIR).as_posix()))
+    return sorted(t for t in trouvees if t[0] > depuis)
+
+
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFD", text.lower())
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
@@ -129,6 +152,8 @@ class Hub:
         self.activity: list[dict] = []   # un élément par tour de l'agent
         self._pump: asyncio.Task | None = None
         self._perm_timers: dict[str, asyncio.Task] = {}
+        self.carte: dict | None = None     # dernière carte affichée
+        self._cartes_vues = time.time()    # les cartes d'avant le démarrage ne s'affichent pas
 
     async def start_agent(self, resume: bool = True) -> None:
         state = load_state() if resume else {}
@@ -160,6 +185,7 @@ class Hub:
         self._perm_timers.clear()
         STATE_FILE.unlink(missing_ok=True)
         self.activity.clear()
+        self.carte = None
         await self.start_agent(resume=False)
         await self.broadcast({"type": "reset"})
 
@@ -239,6 +265,15 @@ class Hub:
                               "turn": turn, "busy": self.agent.busy})
         if self.session:
             await self.session.on_agent_event(ev)
+        if ev.kind in ("tool_end", "turn_done"):
+            await self._check_cartes()
+
+    async def _check_cartes(self) -> None:
+        """Une feature a écrit ou mis à jour une carte : on l'affiche."""
+        for mtime, chemin in cartes_modifiees(self._cartes_vues):
+            self._cartes_vues = max(self._cartes_vues, mtime)
+            self.carte = {"url": f"cartes/{chemin}?v={int(mtime * 1000)}", "chemin": chemin}
+            await self.broadcast({"type": "carte", **self.carte})
 
     async def answer_permission(self, request_id: str, allow: bool) -> None:
         timer = self._perm_timers.pop(request_id, None)
@@ -493,7 +528,7 @@ async def ws_endpoint(ws: fastapi.WebSocket):
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only)
     HUB.session = session
     await session.send_json({"type": "hello", "activity": HUB.activity,
-                             "busy": HUB.agent.busy})
+                             "busy": HUB.agent.busy, "carte": HUB.carte})
     try:
         await session.run()
     except fastapi.WebSocketDisconnect:
@@ -519,6 +554,15 @@ async def info():
             "agent_cli_name": cli,
         },
     }
+
+
+@app.get("/cartes/{chemin:path}")
+async def carte(chemin: str):
+    """Sert une carte d'une feature, et rien d'autre du dossier de travail."""
+    fichier = (WORKDIR / chemin).resolve()
+    if not CARTE_CHEMIN.match(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
+        raise fastapi.HTTPException(status_code=404)
+    return FileResponse(fichier, media_type="text/html", headers=CARTE_ENTETES)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

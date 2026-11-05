@@ -48,255 +48,294 @@
   .line.jarvis::before { content: "JARVIS  "; color: var(--accent); font-size: 11px; letter-spacing: .15em; }
 
   #say { width: min(520px, 100%); margin-top: 14px; display: flex; gap: 8px; }
-  #say input { flex: 1; }
 
-  /* ---------------------------------------------------------------- panneau */
-  #side { width: 380px; border-left: 1px solid var(--line); background: rgba(11,16,28,.85); backdrop-filter: blur(8px); display: flex; flex-direction: column; min-height: 0; }
-  #sideHead { padding: 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
-  #sideHead h2 { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
-  #agentName { color: var(--accent); }
-  #feed { flex: 1; overflow-y: auto; padding: 14px 16px; }
-  #empty { font-size: 12px; color: var(--dim); font-style: italic; }
+  /* ---------------------------------------------------------------- carte d'une feature */
+/* Une feature écrit une page dans workspace/<feature>/cartes/ : elle s'affiche ici,
+   dans un cadre isolé (sandbox), et l'orbe se fait petite pour lui laisser la place. */
+   #carteWrap { display: none; width: min(860px, 100%); flex: 1 1 auto; min-height: 0; margin-top: 14px;
+   flex-direction: column; border: 1px solid var(--line2); border-radius: 14px; overflow: hidden;
+   background: var(--bg); }
+   #carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
+   #carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
+   #carte { flex: 1; width: 100%; border: 0; background: var(--bg); }
+   #stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
+   #stage.avec-carte #carteWrap { display: flex; }
+   #stage.avec-carte #orbWrap { width: 92px; }
+   #stage.avec-carte #status { margin-top: 8px; }
+   #stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
+   #say input { flex: 1; }
 
-  .perm { border: 1px solid var(--warn); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: rgba(255,200,87,.06); animation: pop .25s ease; }
-  .perm .t { font-size: 12px; color: var(--warn); margin-bottom: 6px; font-weight: 600; }
-  .perm pre { font-size: 11px; white-space: pre-wrap; word-break: break-all; color: var(--text); background: rgba(0,0,0,.3); padding: 8px; border-radius: 6px; max-height: 120px; overflow: auto; }
-  .perm .b { display: flex; gap: 8px; margin-top: 10px; }
-  .perm .allow { border-color: var(--ok); color: var(--ok); }
-  .perm .deny { border-color: var(--err); color: var(--err); }
+   /* ---------------------------------------------------------------- panneau */
+   #side { width: 380px; border-left: 1px solid var(--line); background: rgba(11,16,28,.85); backdrop-filter: blur(8px); display: flex; flex-direction: column; min-height: 0; }
+   #sideHead { padding: 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+   #sideHead h2 { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+   #agentName { color: var(--accent); }
+   #feed { flex: 1; overflow-y: auto; padding: 14px 16px; }
+   #empty { font-size: 12px; color: var(--dim); font-style: italic; }
 
-  .turn { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(180deg, rgba(89,212,252,.05), transparent); animation: pop .25s ease; }
-  @keyframes pop { from { transform: translateY(6px); opacity: 0; } }
-  .turn .q { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-  .turn .s { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 8px; }
-  .turn ul { list-style: none; margin-top: 8px; }
-  .turn li { font-size: 11px; color: #a9bcdf; display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
-  .turn li .n { color: var(--accent2); flex-shrink: 0; }
-  .turn li .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .turn .r { font-size: 12px; color: var(--text); margin-top: 8px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; animation: blink 1s infinite alternate; }
-  .done > .dot, .dot.done { background: var(--ok); animation: none; }
-  .error > .dot, .dot.error { background: var(--err); animation: none; }
-  @keyframes blink { to { opacity: .25; } }
+   .perm { border: 1px solid var(--warn); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: rgba(255,200,87,.06); animation: pop .25s ease; }
+   .perm .t { font-size: 12px; color: var(--warn); margin-bottom: 6px; font-weight: 600; }
+   .perm pre { font-size: 11px; white-space: pre-wrap; word-break: break-all; color: var(--text); background: rgba(0,0,0,.3); padding: 8px; border-radius: 6px; max-height: 120px; overflow: auto; }
+   .perm .b { display: flex; gap: 8px; margin-top: 10px; }
+   .perm .allow { border-color: var(--ok); color: var(--ok); }
+   .perm .deny { border-color: var(--err); color: var(--err); }
 
-  @media (max-width: 860px) {
+   .turn { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; background: linear-gradient(180deg, rgba(89,212,252,.05), transparent); animation: pop .25s ease; }
+   @keyframes pop { from { transform: translateY(6px); opacity: 0; } }
+   .turn .q { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+   .turn .s { font-size: 11px; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+   .turn ul { list-style: none; margin-top: 8px; }
+   .turn li { font-size: 11px; color: #a9bcdf; display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+   .turn li .n { color: var(--accent2); flex-shrink: 0; }
+   .turn li .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+   .turn .r { font-size: 12px; color: var(--text); margin-top: 8px; white-space: pre-wrap; max-height: 160px; overflow: auto; }
+   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); flex-shrink: 0; animation: blink 1s infinite alternate; }
+   .done > .dot, .dot.done { background: var(--ok); animation: none; }
+   .error > .dot, .dot.error { background: var(--err); animation: none; }
+   @keyframes blink { to { opacity: .25; } }
+
+   @media (max-width: 860px) {
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
     #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
     #stage { padding-top: 110px; }
+    #stage.avec-carte { padding-top: 110px; }
+    #carteWrap { flex: none; height: 72vh; }
   }
 </style>
 </head>
 <body>
-  <main id="stage">
-    <div id="top">
-      <select id="voice" title="Voix de Jarvis"></select>
-      <label title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho</label>
-      <span class="spacer"></span>
-      <button id="stopBtn" disabled title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
-      <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
-    </div>
-    <div id="checks"></div>
+<main id="stage">
+  <div id="top">
+    <select id="voice" title="Voix de Jarvis"></select>
+    <label title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho</label>
+    <span class="spacer"></span>
+    <button id="stopBtn" disabled title="Arrête la tâche en cours (ou dis « stop »)">Stop</button>
+    <button id="resetBtn" title="Jarvis oublie la conversation">Nouvelle conversation</button>
+  </div>
+  <div id="checks"></div>
 
-    <div id="orbWrap" data-state="idle" title="Clique pour démarrer / arrêter">
-      <canvas id="orb"></canvas>
-    </div>
-    <div id="status">clique l'orbe pour <b>parler</b> ou écris ci-dessous</div>
-    <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
-    <form id="say" autocomplete="off">
-      <input id="sayText" aria-label="Message à Jarvis" placeholder="Écris à Jarvis…">
-      <button id="sayBtn" type="submit">Envoyer</button>
-    </form>
-  </main>
+  <div id="orbWrap" data-state="idle" title="Clique pour démarrer / arrêter">
+    <canvas id="orb"></canvas>
+  </div>
+  <div id="status">clique l'orbe pour <b>parler</b> ou écris ci-dessous</div>
+  <section id="carteWrap" aria-label="Carte">
+    <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
+    <iframe id="carte" sandbox title="Carte affichée par Jarvis"></iframe>
+  </section>
+  <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
+  <form id="say" autocomplete="off">
+    <input id="sayText" aria-label="Message à Jarvis" placeholder="Écris à Jarvis…">
+    <button id="sayBtn" type="submit">Envoyer</button>
+  </form>
+</main>
 
-  <aside id="side">
-    <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2></div>
-    <div id="feed">
-      <div id="perms"></div>
-      <div id="turns"><div id="empty">Aucune tâche pour l'instant. Parle à Jarvis.</div></div>
-    </div>
-  </aside>
+<aside id="side">
+  <div id="sideHead"><h2>Activité · <span id="agentName">agent</span></h2></div>
+  <div id="feed">
+    <div id="perms"></div>
+    <div id="turns"><div id="empty">Aucune tâche pour l'instant. Parle à Jarvis.</div></div>
+  </div>
+</aside>
 
 <script type="module">
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
-import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
+  import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
 
-const $ = (id) => document.getElementById(id);
-const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
+  const $ = (id) => document.getElementById(id);
+  const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
 
-let ws = null, ctx = null, mic = null, micStream = null, player = null;
-let running = false, busy = false, playing = false;
-let voiceMode = false, startingVoice = false, connectionReady = null, submitting = false;
-let incomingAudioPhase = "voice", playbackPhase = null;
-let inLevel = 0, outLevel = 0;
-let micActive = false, lastMicSound = 0, errorTimer;
-let activeTurn = null;
-let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
+  let ws = null, ctx = null, mic = null, micStream = null, player = null;
+  let running = false, busy = false, playing = false;
+  let voiceMode = false, startingVoice = false, connectionReady = null, submitting = false;
+  let incomingAudioPhase = "voice", playbackPhase = null;
+  let inLevel = 0, outLevel = 0;
+  let micActive = false, lastMicSound = 0, errorTimer;
+  let activeTurn = null;
+  let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
 
-function toolPhase(tool) {
-  return /(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)
+  function toolPhase(tool) {
+    return /(?:^|[_.-])(?:web.?search|file.?search|web.?fetch|search|browse)(?:$|[_.-])/i.test(tool)
     ? "searching" : "working";
-}
+  }
 
-function setStatus(html) {
-  clearTimeout(errorTimer);
-  statusEl.innerHTML = html;
-  statusEl.className = "";
-}
+  function setStatus(html) {
+    clearTimeout(errorTimer);
+    statusEl.innerHTML = html;
+    statusEl.className = "";
+  }
 
-function showOrbError(message) {
-  setStatus("<b></b>");
-  statusEl.classList.add("error");
-  statusEl.firstElementChild.textContent = message;
-  refreshOrb(true);
-  errorTimer = setTimeout(() => {
-    setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
-    refreshOrb();
-  }, 6000);
-}
+  function showOrbError(message) {
+    setStatus("<b></b>");
+    statusEl.classList.add("error");
+    statusEl.firstElementChild.textContent = message;
+    refreshOrb(true);
+    errorTimer = setTimeout(() => {
+      setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
+      refreshOrb();
+    }, 6000);
+  }
 
 /* ------------------------------------------------------------ orbe */
-const orb = new LivingOrb($("orb"), () => playing ? outLevel : inLevel, { revision: 16 });
-if (orb.supported) orb.start(); else $("orbWrap").classList.add("nowebgl");
+  const orb = new LivingOrb($("orb"), () => playing ? outLevel : inLevel, { revision: 16 });
+  if (orb.supported) orb.start(); else $("orbWrap").classList.add("nowebgl");
 
-function refreshOrb(restartError = false) {
-  const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
-  const searching = activeTools.some(step => toolPhase(step.tool) === "searching");
-  const state = !running ? "idle"
+  function refreshOrb(restartError = false) {
+    const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
+    const searching = activeTools.some(step => toolPhase(step.tool) === "searching");
+    const state = !running ? "idle"
     : playing && playbackPhase && playbackPhase !== "voice" ? playbackPhase
     : micActive ? "voice"
     : searching ? "searching"
     : activeTools.length ? "working"
     : recentToolPhase || (playing ? "voice" : busy ? "thinking" : "idle");
-  const visualState = statusEl.classList.contains("error") ? "error" : state;
-  orb.update({ state: visualState, restartError });
-  $("orbWrap").dataset.state = visualState;
-  if (running && !statusEl.classList.contains("error")) {
-    setStatus({
-      idle: voiceMode ? "je t'<b>écoute</b>" : "prêt à te <b>lire</b>",
-      voice: playing ? "jarvis <b>parle</b>" : "je t'<b>écoute</b>",
-      thinking: "jarvis <b>réfléchit</b>",
-      searching: "jarvis <b>recherche</b>",
-      working: "jarvis <b>travaille</b>",
-    }[state]);
+    const visualState = statusEl.classList.contains("error") ? "error" : state;
+    orb.update({ state: visualState, restartError });
+    $("orbWrap").dataset.state = visualState;
+    if (running && !statusEl.classList.contains("error")) {
+      setStatus({
+        idle: voiceMode ? "je t'<b>écoute</b>" : "prêt à te <b>lire</b>",
+        voice: playing ? "jarvis <b>parle</b>" : "je t'<b>écoute</b>",
+        thinking: "jarvis <b>réfléchit</b>",
+        searching: "jarvis <b>recherche</b>",
+        working: "jarvis <b>travaille</b>",
+      }[state]);
+    }
   }
-}
 
 /* ------------------------------------------------------------ config */
-async function loadInfo() {
-  try {
-    const info = await fetch("api/info").then((r) => r.json());
-    $("agentName").textContent = info.agent;
-    for (const v of info.voices) {
-      const o = new Option(v.name, v.voice_id, false, v.voice_id === info.default_voice_id);
-      $("voice").add(o);
+  async function loadInfo() {
+    try {
+      const info = await fetch("api/info").then((r) => r.json());
+      $("agentName").textContent = info.agent;
+      for (const v of info.voices) {
+        const o = new Option(v.name, v.voice_id, false, v.voice_id === info.default_voice_id);
+        $("voice").add(o);
+      }
+      const c = info.checks, lines = [];
+      if (!c.gradium_key) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env");
+      if (!c.agent_cli) lines.push(`Commande « ${c.agent_cli_name} » introuvable : installe l'agent`);
+      $("checks").innerHTML = "";
+      for (const l of lines) { const d = document.createElement("div"); d.textContent = l; $("checks").append(d); }
+    } catch (e) {
+      $("checks").textContent = `Serveur injoignable : ${e.message}`;
     }
-    const c = info.checks, lines = [];
-    if (!c.gradium_key) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env");
-    if (!c.agent_cli) lines.push(`Commande « ${c.agent_cli_name} » introuvable : installe l'agent`);
-    $("checks").innerHTML = "";
-    for (const l of lines) { const d = document.createElement("div"); d.textContent = l; $("checks").append(d); }
-  } catch (e) {
-    $("checks").textContent = `Serveur injoignable : ${e.message}`;
   }
-}
 
 /* ------------------------------------------------------------ transcription */
-let userLine = null, jarvisLine = null;
+  let userLine = null, jarvisLine = null;
 
-function addLine(role, text) {
-  const div = document.createElement("div");
-  div.className = `line ${role}`;
-  div.textContent = text;
-  transcriptEl.append(div);
-  while (transcriptEl.children.length > 40) transcriptEl.firstChild.remove();
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
-  return div;
-}
+  function addLine(role, text) {
+    const div = document.createElement("div");
+    div.className = `line ${role}`;
+    div.textContent = text;
+    transcriptEl.append(div);
+    while (transcriptEl.children.length > 40) transcriptEl.firstChild.remove();
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+    return div;
+  }
 
-function userText(text) {
-  if (!userLine) { userLine = addLine("user", ""); jarvisLine = null; }
-  userLine.textContent += (userLine.textContent ? " " : "") + text;
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
-}
+  function userText(text) {
+    if (!userLine) { userLine = addLine("user", ""); jarvisLine = null; }
+    userLine.textContent += (userLine.textContent ? " " : "") + text;
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  }
 
-function jarvisText(text) {
-  if (!jarvisLine) { jarvisLine = addLine("jarvis", ""); userLine = null; }
-  jarvisLine.textContent += text;
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
-}
+  function jarvisText(text) {
+    if (!jarvisLine) { jarvisLine = addLine("jarvis", ""); userLine = null; }
+    jarvisLine.textContent += text;
+    transcriptEl.scrollTop = transcriptEl.scrollHeight;
+  }
 
 /* ------------------------------------------------------------ panneau d'activité */
-const cards = {};
+  const cards = {};
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined) e.textContent = text;
-  return e;
-}
-
-function renderTurn(turn) {
-  if (!turn) return;
-  $("empty")?.remove();
-  let card = cards[turn.id];
-  if (!card) {
-    card = cards[turn.id] = el("div", "turn");
-    turnsEl.prepend(card);
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
   }
-  card._turn = turn;
-  card.replaceChildren();
-  card.append(el("div", "q", turn.prompt));
-  const s = el("div", `s ${turn.status}`);
-  s.append(el("span", "dot"), el("span", "lbl"));
-  card.append(s);
-  if (turn.steps.length) {
-    const ul = el("ul");
-    for (const st of turn.steps) {
-      const li = el("li");
-      li.append(el("span", `dot ${st.status}`), el("span", "n", st.tool), el("span", "l", st.label));
-      ul.append(li);
+
+  function renderTurn(turn) {
+    if (!turn) return;
+    $("empty")?.remove();
+    let card = cards[turn.id];
+    if (!card) {
+      card = cards[turn.id] = el("div", "turn");
+      turnsEl.prepend(card);
     }
-    card.append(ul);
+    card._turn = turn;
+    card.replaceChildren();
+    card.append(el("div", "q", turn.prompt));
+    const s = el("div", `s ${turn.status}`);
+    s.append(el("span", "dot"), el("span", "lbl"));
+    card.append(s);
+    if (turn.steps.length) {
+      const ul = el("ul");
+      for (const st of turn.steps) {
+        const li = el("li");
+        li.append(el("span", `dot ${st.status}`), el("span", "n", st.tool), el("span", "l", st.label));
+        ul.append(li);
+      }
+      card.append(ul);
+    }
+    if (turn.reply) card.append(el("div", "r", turn.reply.trim()));
+    tick(card);
   }
-  if (turn.reply) card.append(el("div", "r", turn.reply.trim()));
-  tick(card);
-}
 
-function tick(card) {
-  const t = card._turn;
-  const end = t.ended || Date.now() / 1000;
-  const secs = Math.max(0, Math.round(end - t.started));
-  const label = { running: "en cours", done: "terminé", error: "erreur", stopped: "interrompu" }[t.status] || t.status;
-  const n = t.steps.length;
-  card.querySelector(".lbl").textContent = `${label} · ${secs} s${n ? ` · ${n} action${n > 1 ? "s" : ""}` : ""}`;
-}
-setInterval(() => Object.values(cards).forEach(tick), 1000);
+  function tick(card) {
+    const t = card._turn;
+    const end = t.ended || Date.now() / 1000;
+    const secs = Math.max(0, Math.round(end - t.started));
+    const label = { running: "en cours", done: "terminé", error: "erreur", stopped: "interrompu" }[t.status] || t.status;
+    const n = t.steps.length;
+    card.querySelector(".lbl").textContent = `${label} · ${secs} s${n ? ` · ${n} action${n > 1 ? "s" : ""}` : ""}`;
+  }
+  setInterval(() => Object.values(cards).forEach(tick), 1000);
 
-function showPermission(ev) {
-  const card = el("div", "perm");
-  card.id = `perm-${ev.tool_id}`;
-  // Action complète (chemin entier, commande entière), jamais le résumé tronqué.
-  const input = ev.data && ev.data.input;
-  const detail = input && Object.keys(input).length
+  function showPermission(ev) {
+    const card = el("div", "perm");
+    card.id = `perm-${ev.tool_id}`;
+// Action complète (chemin entier, commande entière), jamais le résumé tronqué.
+    const input = ev.data && ev.data.input;
+    const detail = input && Object.keys(input).length
     ? JSON.stringify(input, null, 2) : (ev.text || ev.tool_name);
-  card.append(el("div", "t", `Autoriser « ${ev.tool_name} » ?`), el("pre", "", detail));
-  const b = el("div", "b");
-  const yes = el("button", "allow", "Autoriser"), no = el("button", "deny", "Refuser");
-  yes.onclick = () => send({ type: "permission", id: ev.tool_id, allow: true });
-  no.onclick = () => send({ type: "permission", id: ev.tool_id, allow: false });
-  b.append(yes, no);
-  card.append(b);
-  permsEl.append(card);
-}
+    card.append(el("div", "t", `Autoriser « ${ev.tool_name} » ?`), el("pre", "", detail));
+    const b = el("div", "b");
+    const yes = el("button", "allow", "Autoriser"), no = el("button", "deny", "Refuser");
+    yes.onclick = () => send({ type: "permission", id: ev.tool_id, allow: true });
+    no.onclick = () => send({ type: "permission", id: ev.tool_id, allow: false });
+    b.append(yes, no);
+    card.append(b);
+    permsEl.append(card);
+  }
+
+/* ------------------------------------------------------------ carte d'une feature */
+  const CARTE_TITRES = { acquereurs: "Acquéreur", estimations: "Estimation", mandats: "Mandat" };
+
+  function showCarte(carte) {
+    if (!carte) return;
+    const feature = carte.chemin.split("/")[0];
+    $("carteTitre").textContent = CARTE_TITRES[feature] || feature;
+    $("carte").src = carte.url;
+    $("stage").classList.add("avec-carte");
+  }
+
+  function hideCarte() {
+    $("stage").classList.remove("avec-carte");
+    $("carte").removeAttribute("src");
+  }
 
 /* ------------------------------------------------------------ messages du serveur */
-function onServerMessage(msg) {
-  switch (msg.type) {
+  function onServerMessage(msg) {
+    switch (msg.type) {
     case "hello":
       busy = msg.busy;
       activeTurn = msg.activity.findLast(turn => turn.status === "running") ?? null;
       for (const t of msg.activity) renderTurn(t);
+        showCarte(msg.carte);
       break;
+    case "carte": showCarte(msg); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
     case "audio_phase":
@@ -343,185 +382,187 @@ function onServerMessage(msg) {
       turnsEl.replaceChildren(Object.assign(el("div", "", "Nouvelle conversation. Parle à Jarvis."), { id: "empty" }));
       permsEl.replaceChildren();
       for (const k in cards) delete cards[k];
-      transcriptEl.replaceChildren(); userLine = jarvisLine = null;
+        transcriptEl.replaceChildren(); userLine = jarvisLine = null;
+      hideCarte();
       break;
     case "error":
       console.error(msg.message);
       showOrbError(msg.message.split("\n")[0]);
       break;
+    }
+    refreshOrb();
   }
-  refreshOrb();
-}
 
-function send(obj) {
-  if (!running || ws?.readyState !== WebSocket.OPEN) return false;
-  ws.send(JSON.stringify(obj));
-  return true;
-}
+  function send(obj) {
+    if (!running || ws?.readyState !== WebSocket.OPEN) return false;
+    ws.send(JSON.stringify(obj));
+    return true;
+  }
 
 /* ------------------------------------------------------------ session vocale */
-async function start() {
-  if (startingVoice) return;
-  startingVoice = true;
-  setStatus("connexion…");
-  $("orbWrap").dataset.state = "connecting";
-  let stream, audioContext;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: $("echo").checked, noiseSuppression: true, autoGainControl: true },
-    });
-    audioContext = new AudioContext();
-    await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=2");
-    const micNode = new AudioWorkletNode(audioContext, "mic");
-    const playerNode = new AudioWorkletNode(audioContext, "player", { outputChannelCount: [2] });
-    audioContext.createMediaStreamSource(stream).connect(micNode);
-    playerNode.connect(audioContext.destination);
-    ctx = audioContext; micStream = stream; mic = micNode; player = playerNode;
-    await connect(true);
-  } catch (e) {
-    stream?.getTracks().forEach(track => track.stop());
-    await audioContext?.close();
-    showOrbError(e.name === "NotAllowedError" ? "micro refusé" : "Impossible de démarrer le micro.");
-  } finally {
-    startingVoice = false;
+  async function start() {
+    if (startingVoice) return;
+    startingVoice = true;
+    setStatus("connexion…");
+    $("orbWrap").dataset.state = "connecting";
+    let stream, audioContext;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: $("echo").checked, noiseSuppression: true, autoGainControl: true },
+      });
+      audioContext = new AudioContext();
+      await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=2");
+      const micNode = new AudioWorkletNode(audioContext, "mic");
+      const playerNode = new AudioWorkletNode(audioContext, "player", { outputChannelCount: [2] });
+      audioContext.createMediaStreamSource(stream).connect(micNode);
+      playerNode.connect(audioContext.destination);
+      ctx = audioContext; micStream = stream; mic = micNode; player = playerNode;
+      await connect(true);
+    } catch (e) {
+      stream?.getTracks().forEach(track => track.stop());
+      await audioContext?.close();
+      showOrbError(e.name === "NotAllowedError" ? "micro refusé" : "Impossible de démarrer le micro.");
+    } finally {
+      startingVoice = false;
+    }
   }
-}
 
-function connect(withVoice = false) {
-  if (!withVoice && connectionReady && ws?.readyState < WebSocket.CLOSING) return connectionReady;
-  const previous = ws;
-  const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
-  ws = socket;
-  voiceMode = withVoice;
-  running = false;
-  stopPending = false;
-  socket.binaryType = "arraybuffer";
-  previous?.close();
-  let ready;
-  connectionReady = new Promise(resolve => { ready = resolve; });
-  const timeout = setTimeout(() => { if (ws === socket && !running) socket.close(); }, 8000);
+  function connect(withVoice = false) {
+    if (!withVoice && connectionReady && ws?.readyState < WebSocket.CLOSING) return connectionReady;
+    const previous = ws;
+    const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+    ws = socket;
+    voiceMode = withVoice;
+    running = false;
+    stopPending = false;
+    socket.binaryType = "arraybuffer";
+    previous?.close();
+    let ready;
+    connectionReady = new Promise(resolve => { ready = resolve; });
+    const timeout = setTimeout(() => { if (ws === socket && !running) socket.close(); }, 8000);
 
-  if (withVoice) mic.port.onmessage = (e) => {
-    if (!running || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
-    inLevel = Math.min(1, e.data.level * 6);
-    const now = performance.now();
-    // Deux seuils et un court délai évitent de basculer entre chaque syllabe.
-    const audible = e.data.level >= (micActive ? .010 : .018);
-    if (audible) lastMicSound = now;
-    const nextMicActive = audible || (micActive && now - lastMicSound < 240);
-    if (micActive !== nextMicActive) {
-      micActive = nextMicActive;
-      refreshOrb();
-    }
-    socket.send(e.data.pcm);
-  };
-  if (withVoice) player.port.onmessage = (e) => {
-    if (ws !== socket || stopPending) return;
-    outLevel = Math.min(1, e.data.level * 4);
-    if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
-      playing = e.data.playing;
-      playbackPhase = e.data.phase;
-      refreshOrb();
-    }
-  };
-
-  socket.onopen = () => {
-    if (ws !== socket) return;
-    socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice }));
-  };
-  socket.onmessage = (ev) => {
-    if (ws !== socket) return;
-    if (typeof ev.data === "string") {
-      const message = JSON.parse(ev.data);
-      if (message.type === "hello") {
-        clearTimeout(timeout);
-        running = true;
-        $("echo").disabled = withVoice;
-        $("stopBtn").disabled = false;
-        ready(true);
+    if (withVoice) mic.port.onmessage = (e) => {
+      if (!running || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
+      inLevel = Math.min(1, e.data.level * 6);
+      const now = performance.now();
+  // Deux seuils et un court délai évitent de basculer entre chaque syllabe.
+      const audible = e.data.level >= (micActive ? .010 : .018);
+      if (audible) lastMicSound = now;
+      const nextMicActive = audible || (micActive && now - lastMicSound < 240);
+      if (micActive !== nextMicActive) {
+        micActive = nextMicActive;
+        refreshOrb();
       }
-      onServerMessage(message);
-    } else if (!stopPending) {
-      player?.port.postMessage({ pcm: ev.data, phase: incomingAudioPhase }, [ev.data]);
+      socket.send(e.data.pcm);
+    };
+    if (withVoice) player.port.onmessage = (e) => {
+      if (ws !== socket || stopPending) return;
+      outLevel = Math.min(1, e.data.level * 4);
+      if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
+        playing = e.data.playing;
+        playbackPhase = e.data.phase;
+        refreshOrb();
+      }
+    };
+
+    socket.onopen = () => {
+      if (ws !== socket) return;
+      socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice }));
+    };
+    socket.onmessage = (ev) => {
+      if (ws !== socket) return;
+      if (typeof ev.data === "string") {
+        const message = JSON.parse(ev.data);
+        if (message.type === "hello") {
+          clearTimeout(timeout);
+          running = true;
+          $("echo").disabled = withVoice;
+          $("stopBtn").disabled = false;
+          ready(true);
+        }
+        onServerMessage(message);
+      } else if (!stopPending) {
+        player?.port.postMessage({ pcm: ev.data, phase: incomingAudioPhase }, [ev.data]);
+      }
+    };
+    socket.onclose = (ev) => {
+      clearTimeout(timeout);
+      ready(false);
+      if (ws !== socket) return;
+      const was = running;
+      cleanup();
+      if (ev.code === 4000) showOrbError(ev.reason);
+      else if (ev.code === 4003) showOrbError("connexion refusée (origine)");
+      else if ((!was || ev.code === 1006) && !statusEl.classList.contains("error")) showOrbError("Impossible de se connecter à Jarvis.");
+      else if (was && !statusEl.classList.contains("error")) setStatus("session <b>terminée</b>");
+    };
+    return connectionReady;
+  }
+
+  function stop() {
+    ws?.close();
+    cleanup();
+    setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
+    refreshOrb();
+  }
+
+  function cleanup() {
+    running = false; playing = false; inLevel = outLevel = 0; ws = null;
+    connectionReady = null; voiceMode = false;
+    incomingAudioPhase = "voice"; playbackPhase = null;
+    busy = false; activeTurn = null; recentToolPhase = null; stopPending = false;
+    clearTimeout(toolPhaseTimer);
+    clearTimeout(stopFeedbackTimer);
+    $("stopBtn").textContent = "Stop";
+    micActive = false; lastMicSound = 0;
+    micStream?.getTracks().forEach((t) => t.stop());
+    ctx?.close();
+    ctx = mic = player = micStream = null;
+    $("echo").disabled = false;
+    $("stopBtn").disabled = true;
+    refreshOrb();
+  }
+
+  $("orbWrap").onclick = () => (voiceMode && running ? stop() : start());
+  $("voice").onchange = () => send({ type: "voice", voice_id: $("voice").value });
+  $("stopBtn").onclick = () => {
+    if (!running || stopPending) return;
+    stopPending = true;
+    $("stopBtn").disabled = true;
+    $("stopBtn").textContent = "Arrêt…";
+    playing = false;
+    busy = false;
+    activeTurn = recentToolPhase = null;
+    clearTimeout(toolPhaseTimer);
+    clearTimeout(stopFeedbackTimer);
+    player?.port.postMessage("clear");
+    send({ type: "interrupt" });
+    refreshOrb();
+  };
+  $("carteClose").onclick = hideCarte;
+  $("resetBtn").onclick = () => {
+    if (confirm("Jarvis va oublier toute la conversation. Continuer ?")) send({ type: "reset" });
+  };
+  $("say").onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $("sayText");
+    const draft = input.value;
+    const text = draft.trim();
+    if (!text || submitting) return;
+    submitting = true;
+    $("sayBtn").disabled = true;
+    try {
+      if (!(await connect()) || !send({ type: "say", text })) return;
+      userText(text); userLine = null;
+      if (input.value === draft) input.value = "";
+    } catch {
+      showOrbError("Impossible d’envoyer le message à Jarvis.");
+    } finally {
+      submitting = false;
+      $("sayBtn").disabled = false;
     }
   };
-  socket.onclose = (ev) => {
-    clearTimeout(timeout);
-    ready(false);
-    if (ws !== socket) return;
-    const was = running;
-    cleanup();
-    if (ev.code === 4000) showOrbError(ev.reason);
-    else if (ev.code === 4003) showOrbError("connexion refusée (origine)");
-    else if ((!was || ev.code === 1006) && !statusEl.classList.contains("error")) showOrbError("Impossible de se connecter à Jarvis.");
-    else if (was && !statusEl.classList.contains("error")) setStatus("session <b>terminée</b>");
-  };
-  return connectionReady;
-}
-
-function stop() {
-  ws?.close();
-  cleanup();
-  setStatus("clique l'orbe pour <b>parler</b> ou écris ci-dessous");
-  refreshOrb();
-}
-
-function cleanup() {
-  running = false; playing = false; inLevel = outLevel = 0; ws = null;
-  connectionReady = null; voiceMode = false;
-  incomingAudioPhase = "voice"; playbackPhase = null;
-  busy = false; activeTurn = null; recentToolPhase = null; stopPending = false;
-  clearTimeout(toolPhaseTimer);
-  clearTimeout(stopFeedbackTimer);
-  $("stopBtn").textContent = "Stop";
-  micActive = false; lastMicSound = 0;
-  micStream?.getTracks().forEach((t) => t.stop());
-  ctx?.close();
-  ctx = mic = player = micStream = null;
-  $("echo").disabled = false;
-  $("stopBtn").disabled = true;
-  refreshOrb();
-}
-
-$("orbWrap").onclick = () => (voiceMode && running ? stop() : start());
-$("voice").onchange = () => send({ type: "voice", voice_id: $("voice").value });
-$("stopBtn").onclick = () => {
-  if (!running || stopPending) return;
-  stopPending = true;
-  $("stopBtn").disabled = true;
-  $("stopBtn").textContent = "Arrêt…";
-  playing = false;
-  busy = false;
-  activeTurn = recentToolPhase = null;
-  clearTimeout(toolPhaseTimer);
-  clearTimeout(stopFeedbackTimer);
-  player?.port.postMessage("clear");
-  send({ type: "interrupt" });
-  refreshOrb();
-};
-$("resetBtn").onclick = () => {
-  if (confirm("Jarvis va oublier toute la conversation. Continuer ?")) send({ type: "reset" });
-};
-$("say").onsubmit = async (e) => {
-  e.preventDefault();
-  const input = $("sayText");
-  const draft = input.value;
-  const text = draft.trim();
-  if (!text || submitting) return;
-  submitting = true;
-  $("sayBtn").disabled = true;
-  try {
-    if (!(await connect()) || !send({ type: "say", text })) return;
-    userText(text); userLine = null;
-    if (input.value === draft) input.value = "";
-  } catch {
-    showOrbError("Impossible d’envoyer le message à Jarvis.");
-  } finally {
-    submitting = false;
-    $("sayBtn").disabled = false;
-  }
-};
-loadInfo();
+  loadInfo();
 </script>
 </body>
 </html>
