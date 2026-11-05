@@ -39,12 +39,6 @@
   #status b { color: var(--accent); font-weight: 600; }
   #status.error b { color: var(--err); }
 
-  #transcript { width: min(680px, 100%); margin-top: 22px; max-height: 24vh; overflow-y: auto; font-size: 14px; line-height: 1.5; text-align: center; }
-  .line { margin: 4px 0; }
-  .line.user { color: #9fb4e0; }
-  .line.user::before { content: "Toi  "; color: var(--dim); font-size: 11px; letter-spacing: .15em; }
-  .line.jarvis::before { content: "JARVIS  "; color: var(--accent); font-size: 11px; letter-spacing: .15em; }
-
   #say { width: min(520px, 100%); margin-top: 14px; display: flex; gap: 8px; }
   #say input { flex: 1; }
 
@@ -77,14 +71,71 @@
   .error > .dot, .dot.error { background: var(--err); animation: none; }
   @keyframes blink { to { opacity: .25; } }
 
-  @media (max-width: 860px) {
+  /* ---------------------------------------------------------------- fiche */
+  #fiche { width: 330px; flex-shrink: 0; border-right: 1px solid var(--line); background: rgba(11,16,28,.85); display: flex; flex-direction: column; min-height: 0; }
+  #fiche[hidden] { display: none; }
+  #ficheHead { padding: 16px; border-bottom: 1px solid var(--line); }
+  #ficheHead h2 { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  #ficheCount { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
+  #ficheBar { height: 4px; margin-top: 10px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+  #ficheBar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .35s ease; }
+  #ficheBar.full i { background: var(--ok); }
+  #ficheStatut { margin-top: 8px; font-size: 11px; color: var(--dim); }
+  /* Une pile en désordre : la carte qui vient de changer passe devant. */
+  #ficheCards { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+  .fcard {
+    position: absolute; left: 16px; right: 16px; padding: 10px 12px; cursor: pointer;
+    background: #0f1728; border: 1px solid var(--line2); border-radius: 10px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.45);
+    transform: translateX(var(--x, 0)) rotate(var(--r, 0));
+    transition: top .35s ease, transform .35s ease, border-color .3s;
+  }
+  .fcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .fcard.front { transform: none; box-shadow: 0 12px 30px rgba(0,0,0,.7); }
+  .fcard.pop { animation: cardPop .5s ease; }
+  @keyframes cardPop { 0% { transform: translateY(18px) scale(.96); } 45% { transform: translateY(-8px) scale(1.04); } }
+  .fcard.full { border-color: var(--ok); }
+  .fcard h3 { font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+  .fcard h3 span { color: var(--dim); font-weight: 400; font-variant-numeric: tabular-nums; }
+  .fcard.full h3 span { color: var(--ok); }
+  .fcard ul { list-style: none; display: grid; gap: 5px; }
+  .fitem { display: grid; grid-template-columns: 16px 1fr; gap: 8px; font-size: 12px; line-height: 1.35; color: var(--dim); }
+  .fitem .box { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-size: 10px; line-height: 1; font-weight: 700; color: var(--bg); margin-top: 1px; }
+  .fitem .v { display: block; color: #a9bcdf; font-size: 11px; overflow-wrap: anywhere; }
+  .fitem.fait { color: var(--text); }
+  .fitem.fait .box { background: var(--ok); border-color: var(--ok); }
+  .fitem.inconnu { color: var(--warn); }
+  .fitem.inconnu .box { border-color: var(--warn); color: var(--warn); }
+  .fitem.new .box { animation: tick .45s ease; }
+  @keyframes tick { 40% { transform: scale(1.45); } }
+  @media (prefers-reduced-motion: reduce) {
+    .fitem.new .box, .fcard.pop { animation: none; }
+    #ficheBar i, .fcard { transition: none; }
+  }
+
+  @media (max-width: 1240px) {
+    #fiche { width: 280px; }
+    #side { width: 300px; }
+  }
+  @media (max-width: 960px) {
     body { flex-direction: column; overflow: auto; height: auto; min-height: 100vh; }
-    #side { width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
-    #stage { padding-top: 110px; }
+    #stage { order: 1; padding-top: 110px; min-height: 80vh; }
+    #fiche { order: 2; width: 100%; border-right: 0; border-top: 1px solid var(--line); }
+    #ficheCards { flex: none; height: 640px; }
+    #side { order: 3; width: 100%; border-left: 0; border-top: 1px solid var(--line); min-height: 40vh; }
   }
 </style>
 </head>
 <body>
+  <aside id="fiche" hidden aria-label="Ce qui est obligatoire dans la fiche">
+    <div id="ficheHead">
+      <h2><span id="ficheTitre"></span><span id="ficheCount"></span></h2>
+      <div id="ficheBar"><i></i></div>
+      <div id="ficheStatut"></div>
+    </div>
+    <div id="ficheCards"></div>
+  </aside>
+
   <main id="stage">
     <div id="top">
       <select id="voice" title="Voix de Jarvis"></select>
@@ -97,7 +148,6 @@
 
     <div id="orbWrap" title="Clique pour démarrer / arrêter"><canvas id="orb"></canvas></div>
     <div id="status">clique l'orbe pour <b>démarrer</b></div>
-    <div id="transcript"></div>
     <form id="say" autocomplete="off">
       <input id="sayText" placeholder="… ou écris à Jarvis" disabled>
       <button id="sayBtn" disabled>Envoyer</button>
@@ -117,7 +167,7 @@
 import { OrbRenderer } from "./static/vendor/ai-orb/renderer.mjs";
 
 const $ = (id) => document.getElementById(id);
-const statusEl = $("status"), transcriptEl = $("transcript"), turnsEl = $("turns"), permsEl = $("perms");
+const statusEl = $("status"), turnsEl = $("turns"), permsEl = $("perms");
 
 let ws = null, ctx = null, mic = null, micStream = null, player = null;
 let running = false, busy = false, playing = false;
@@ -154,6 +204,7 @@ async function loadInfo() {
       const o = new Option(v.name, v.voice_id, false, v.voice_id === info.default_voice_id);
       $("voice").add(o);
     }
+    renderFiche(info.fiche);
     const c = info.checks, lines = [];
     if (!c.gradium_key) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env");
     if (!c.agent_cli) lines.push(`Commande « ${c.agent_cli_name} » introuvable : installe l'agent`);
@@ -162,31 +213,6 @@ async function loadInfo() {
   } catch (e) {
     $("checks").textContent = `Serveur injoignable : ${e.message}`;
   }
-}
-
-/* ------------------------------------------------------------ transcription */
-let userLine = null, jarvisLine = null;
-
-function addLine(role, text) {
-  const div = document.createElement("div");
-  div.className = `line ${role}`;
-  div.textContent = text;
-  transcriptEl.append(div);
-  while (transcriptEl.children.length > 40) transcriptEl.firstChild.remove();
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
-  return div;
-}
-
-function userText(text) {
-  if (!userLine) { userLine = addLine("user", ""); jarvisLine = null; }
-  userLine.textContent += (userLine.textContent ? " " : "") + text;
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
-}
-
-function jarvisText(text) {
-  if (!jarvisLine) { jarvisLine = addLine("jarvis", ""); userLine = null; }
-  jarvisLine.textContent += text;
-  transcriptEl.scrollTop = transcriptEl.scrollHeight;
 }
 
 /* ------------------------------------------------------------ panneau d'activité */
@@ -253,21 +279,121 @@ function showPermission(ev) {
   permsEl.append(card);
 }
 
+/* ------------------------------------------------------------ cartes de la fiche */
+const STATUTS = { brouillon: "En cours", a_completer: "À compléter", complete: "Complète" };
+const MARKS = { fait: "✓", inconnu: "?", manquant: "" };
+const TILTS = [["-5px", "-2.2deg"], ["7px", "1.6deg"], ["-2px", "-1.1deg"], ["8px", "2.3deg"],
+               ["-7px", "-1.7deg"], ["4px", "1.2deg"], ["-4px", "-2.5deg"]];
+let ficheStates = null;  // ce qui était affiché, pour repérer ce qui vient de changer
+const ficheNodes = new Map();  // titre de la carte -> son élément
+let ficheOrder = [];           // de la carte la plus au fond à celle de devant
+
+function stackCards() {
+  const list = $("ficheCards"), nodes = [...ficheNodes.values()];
+  if (!nodes.length) return;
+  // Les cartes gardent leur place dans la pile : chacune laisse voir le haut de la précédente.
+  const tallest = Math.max(...nodes.map((n) => n.offsetHeight));
+  const room = list.clientHeight - tallest - 20;
+  const step = Math.min(120, Math.max(34, room / Math.max(1, nodes.length - 1)));
+  nodes.forEach((node, i) => {
+    const top = Math.min(10 + i * step, list.clientHeight - node.offsetHeight - 10);
+    node.style.top = `${Math.max(4, top)}px`;
+  });
+  ficheOrder.forEach((title, i) => {
+    const node = ficheNodes.get(title);
+    node.style.zIndex = i + 1;
+    node.classList.toggle("front", i === ficheOrder.length - 1);
+  });
+}
+
+function bringToFront(title) {
+  ficheOrder = [...ficheOrder.filter((t) => t !== title), title];
+  stackCards();
+  const node = ficheNodes.get(title);
+  node.classList.remove("pop");
+  void node.offsetWidth;  // relance l'animation
+  node.classList.add("pop");
+}
+window.addEventListener("resize", stackCards);
+
+function renderFiche(fiche) {
+  $("fiche").hidden = !fiche;
+  if (!fiche) {
+    ficheStates = null; ficheOrder = [];
+    ficheNodes.forEach((node) => node.remove());
+    ficheNodes.clear();
+    return;
+  }
+  const states = {}, touched = [];
+  $("ficheTitre").textContent = fiche.titre;
+  $("ficheCount").textContent = `${fiche.faits} / ${fiche.total}`;
+  $("ficheBar").querySelector("i").style.width = `${fiche.total ? (100 * fiche.faits) / fiche.total : 0}%`;
+  $("ficheBar").classList.toggle("full", fiche.total > 0 && fiche.faits === fiche.total);
+  $("ficheStatut").textContent = [STATUTS[fiche.statut] || fiche.statut, fiche.nom].filter(Boolean).join(" · ");
+  const list = $("ficheCards");
+  const titles = fiche.cartes.map((c) => c.titre);
+  for (const [title, node] of ficheNodes) {
+    if (!titles.includes(title)) { node.remove(); ficheNodes.delete(title); }
+  }
+  ficheOrder = ficheOrder.filter((t) => titles.includes(t));
+  if (fiche.faits === 0) ficheOrder = [];  // nouvelle fiche : la pile repart de zéro
+  fiche.cartes.forEach((card, index) => {
+    let box = ficheNodes.get(card.titre);
+    if (!box) {
+      box = el("section");
+      box.tabIndex = 0;
+      const [x, r] = TILTS[index % TILTS.length];
+      box.style.setProperty("--x", x);
+      box.style.setProperty("--r", r);
+      box.onclick = () => bringToFront(card.titre);
+      box.onkeydown = (e) => { if (e.key === "Enter") bringToFront(card.titre); };
+      ficheNodes.set(card.titre, box);
+      list.append(box);
+    }
+    if (!ficheOrder.includes(card.titre)) ficheOrder.push(card.titre);
+    const done = card.champs.filter((c) => c.etat === "fait").length;
+    box.classList.toggle("fcard", true);
+    box.classList.toggle("full", done === card.champs.length);
+    const title = el("h3", "", card.titre);
+    title.append(el("span", "", `${done} / ${card.champs.length}`));
+    const ul = el("ul");
+    for (const item of card.champs) {
+      states[item.cle] = item.etat;
+      const changed = ficheStates && ficheStates[item.cle] !== item.etat;
+      const fresh = changed && item.etat !== "manquant";
+      if (fresh && !touched.includes(card.titre)) touched.push(card.titre);
+      const li = el("li", `fitem ${item.etat}${fresh ? " new" : ""}`);
+      const label = el("span", "", item.libelle);
+      if (item.etat === "inconnu") label.append(el("span", "v", "Inconnu pour l'instant"));
+      else if (item.valeur) label.append(el("span", "v", item.valeur));
+      li.append(el("span", "box", MARKS[item.etat]), label);
+      ul.append(li);
+    }
+    box.replaceChildren(title, ul);
+  });
+  // L'ordre du document suit celui des cartes, pour le clavier et les lecteurs d'écran.
+  fiche.cartes.forEach((card) => list.append(ficheNodes.get(card.titre)));
+  const ordered = titles.map((t) => [t, ficheNodes.get(t)]);
+  ficheNodes.clear();
+  ordered.forEach(([t, n]) => ficheNodes.set(t, n));
+  ficheStates = states;
+  stackCards();
+  touched.forEach(bringToFront);
+}
+
 /* ------------------------------------------------------------ messages du serveur */
 function onServerMessage(msg) {
   switch (msg.type) {
     case "hello":
       busy = msg.busy;
       for (const t of msg.activity) renderTurn(t);
+      renderFiche(msg.fiche);
       break;
-    case "transcript": userText(msg.text); break;
-    case "turn_end": userLine = null; break;
+    case "fiche": renderFiche(msg.fiche); break;
     case "clear_audio": player?.port.postMessage("clear"); playing = false; break;
     case "agent":
       busy = msg.busy;
       renderTurn(msg.turn);
-      if (msg.event === "text_delta") jarvisText(msg.text);
-      if (msg.event === "text_break" || msg.event === "turn_done") jarvisLine = null;
       if (msg.event === "permission_request") showPermission(msg);
       break;
     case "permission_answered": $(`perm-${msg.id}`)?.remove(); break;
@@ -275,7 +401,6 @@ function onServerMessage(msg) {
       turnsEl.replaceChildren(Object.assign(el("div", "", "Nouvelle conversation. Parle à Jarvis."), { id: "empty" }));
       permsEl.replaceChildren();
       for (const k in cards) delete cards[k];
-      transcriptEl.replaceChildren(); userLine = jarvisLine = null;
       break;
     case "error":
       console.error(msg.message);
@@ -366,7 +491,6 @@ $("say").onsubmit = (e) => {
   e.preventDefault();
   const text = $("sayText").value.trim();
   if (!text) return;
-  userText(text); userLine = null;
   send({ type: "say", text });
   $("sayText").value = "";
 };

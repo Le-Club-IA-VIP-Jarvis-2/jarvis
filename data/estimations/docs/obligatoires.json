@@ -1,0 +1,64 @@
+{
+  "titre": "Estimation",
+  "cartes": [
+    {
+      "titre": "Propriétaire",
+      "champs": [
+        { "libelle": "Nom", "cles": ["proprietaires.0.nom"] },
+        { "libelle": "Téléphone", "cles": ["proprietaires.0.telephone"] },
+        { "libelle": "E-mail", "cles": ["proprietaires.0.email"], "si": { "feature.mode_rendu": "mail" } }
+      ]
+    },
+    {
+      "titre": "Projet",
+      "champs": [
+        { "libelle": "Projet et délai", "cles": ["feature.projet"] },
+        { "libelle": "Mode de rendu", "cles": ["feature.mode_rendu"] }
+      ]
+    },
+    {
+      "titre": "Le bien",
+      "champs": [
+        { "libelle": "Adresse", "cles": ["bien.voie"] },
+        { "libelle": "Code postal et ville", "cles": ["bien.code_postal", "bien.ville"] },
+        { "libelle": "Type de bien", "cles": ["bien.type_bien"] },
+        { "libelle": "Année de construction", "cles": ["bien.annee_construction"] },
+        { "libelle": "État général", "cles": ["bien.etat_general"] }
+      ]
+    },
+    {
+      "titre": "Surfaces et pièces",
+      "champs": [
+        { "libelle": "Surface habitable", "cles": ["bien.surface_habitable_m2"], "unite": "m²" },
+        { "libelle": "Pièces", "cles": ["bien.pieces"] },
+        { "libelle": "Chambres", "cles": ["bien.chambres"] },
+        { "libelle": "Surface du terrain", "cles": ["bien.surface_terrain_m2"], "unite": "m²", "si": { "bien.type_bien": "maison" } }
+      ]
+    },
+    {
+      "titre": "Annexes",
+      "champs": [
+        { "libelle": "Parking ou garage", "cles": ["bien.parking"] },
+        { "libelle": "Extérieur", "cles": ["bien.exterieur"] }
+      ]
+    },
+    {
+      "titre": "Énergie et taxes",
+      "champs": [
+        { "libelle": "Chauffage", "cles": ["bien.chauffage_mode", "bien.chauffage_energie"] },
+        { "libelle": "Classe DPE", "cles": ["bien.dpe"] },
+        { "libelle": "Taxe foncière", "cles": ["bien.taxe_fonciere_annuelle_eur"], "unite": "€" }
+      ]
+    },
+    {
+      "titre": "Appartement",
+      "champs": [
+        { "libelle": "Étage et nombre d'étages", "cles": ["bien.etage", "bien.etages_total"], "si": { "bien.type_bien": "appartement" } },
+        { "libelle": "Ascenseur", "cles": ["bien.ascenseur"], "si": { "bien.type_bien": "appartement" } },
+        { "libelle": "Cave", "cles": ["bien.cave"], "si": { "bien.type_bien": "appartement" } },
+        { "libelle": "État de la copropriété", "cles": ["bien.etat_copropriete"], "si": { "bien.type_bien": "appartement" } },
+        { "libelle": "Charges annuelles", "cles": ["bien.charges_annuelles_eur"], "unite": "€", "si": { "bien.type_bien": "appartement" } }
+      ]
+    }
+  ]
+}

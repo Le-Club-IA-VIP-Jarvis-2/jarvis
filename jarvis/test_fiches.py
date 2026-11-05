@@ -5,7 +5,11 @@ import pathlib
 import tempfile
 import unittest
 
-from fiches import FicheError, FicheStore, StreamFilter, strip_blocks
+from fiches import FicheError, FicheStore, StreamFilter, checklist, strip_blocks
+
+ROOT = pathlib.Path(__file__).resolve().parent
+DATA = ROOT.parent / "data"
+SPEC = json.loads((DATA / "estimations/docs/obligatoires.json").read_text("utf-8"))
 
 
 def stream(text: str, size: int) -> tuple[str, list[str], bool]:
@@ -91,6 +95,65 @@ class StoreTest(unittest.TestCase):
                 self.store.apply(block)
         self.assertEqual((self.root / before).read_text("utf-8"), content)
         self.assertEqual({p.name for p in self.root.iterdir()}, {"estimations"})
+
+
+class ChecklistTest(unittest.TestCase):
+    @staticmethod
+    def states(view: dict) -> dict:
+        return {i["libelle"]: i["etat"] for c in view["cartes"] for i in c["champs"]}
+
+    def test_counts_match_the_spec(self):
+        def fiche(type_bien=None, rendu=None):
+            f = {"bien": {}, "feature": {}}
+            if type_bien:
+                f["bien"]["type_bien"] = {"etat": "renseigne", "valeur": type_bien}
+            if rendu:
+                f["feature"]["mode_rendu"] = {"etat": "renseigne", "valeur": rendu}
+            return f
+        self.assertEqual(checklist(fiche(), SPEC)["total"], 17)
+        self.assertEqual(checklist(fiche("terrain"), SPEC)["total"], 17)
+        self.assertEqual(checklist(fiche("appartement"), SPEC)["total"], 22)
+        self.assertEqual(checklist(fiche("maison"), SPEC)["total"], 18)
+        self.assertEqual(checklist(fiche("maison", "mail"), SPEC)["total"], 19)
+
+    def test_states(self):
+        view = checklist({
+            "proprietaires": [{"nom": {"etat": "renseigne", "valeur": "Test"}}],
+            "bien": {"dpe": {"etat": "inconnu"},
+                     "surface_habitable_m2": {"etat": "renseigne", "valeur": 72},
+                     "code_postal": {"etat": "renseigne", "valeur": "05000"},
+                     "parking": {"etat": "renseigne", "valeur": {"present": True, "detail": "box"}},
+                     "exterieur": {"etat": "sans_objet"}},
+        }, SPEC)
+        states = self.states(view)
+        self.assertEqual(states["Nom"], "fait")
+        self.assertEqual(states["Classe DPE"], "inconnu")
+        self.assertEqual(states["Code postal et ville"], "manquant")  # la ville manque
+        self.assertEqual(states["Extérieur"], "fait")
+        self.assertEqual(states["Téléphone"], "manquant")
+        self.assertEqual(view["faits"], 4)
+        values = {i["libelle"]: i["valeur"] for c in view["cartes"] for i in c["champs"]}
+        self.assertEqual(values["Parking ou garage"], "oui · box")
+        self.assertEqual(values["Surface habitable"], "72 m²")
+
+    def test_skill_asks_for_every_card_field(self):
+        skill = (ROOT / "workspace/.claude/skills/estimation/SKILL.md").read_text("utf-8")
+        for card in SPEC["cartes"]:
+            for item in card["champs"]:
+                for key in item["cles"]:
+                    name = key.replace("proprietaires.0.", "proprietaires[].")
+                    self.assertIn(f"`{name}", skill)
+
+    def test_store_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = FicheStore(pathlib.Path(tmp))
+            self.assertEqual(store.view(DATA)["faits"], 0)  # vierge avant la première phrase
+            store.apply('{"type": "estimation", "champs": {"bien.pieces": 3}}')
+            view = store.view(DATA)
+            self.assertEqual(view["faits"], 1)
+            self.assertTrue(view["nom"])
+            store.apply('{"type": "mandat", "nouvelle": true}')
+            self.assertIsNone(store.view(DATA))  # pas encore de liste pour les mandats
 
 
 if __name__ == "__main__":

@@ -37,7 +37,7 @@ jarvis/                                      # Socle : voir « Les fichiers comm
 └── workspace/.claude/skills/<skill>/        # Le skill de ta feature
 data/
 ├── schema/                                  # Le format commun
-└── <feature>/docs/                          # Spec, modèles, exemples/
+└── <feature>/docs/                          # Spec, obligatoires.json, modèles, exemples/
 ```
 
 - **Noms des features :** `estimations`, `mandats`, `acquereurs`.
@@ -49,9 +49,10 @@ data/
 
 1. Écrire `data/<feature>/docs/spec.md`, sur le modèle de `data/estimations/docs/spec.md`.
 2. La faire valider par la direction de l'agence, avant de coder.
-3. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
-4. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
-5. Tester à la voix avec les exemples fictifs.
+3. Lister les champs obligatoires dans `data/<feature>/docs/obligatoires.json`, sur le modèle de celui des estimations. La page de Jarvis en fait des cartes, cochées au fil de la dictée.
+4. Préparer 3 à 5 exemples fictifs dans `data/<feature>/docs/exemples/`.
+5. Écrire le skill à partir de `docs/modele-skill.md`. Le skill `estimation` sert d'exemple complet.
+6. Tester à la voix avec les exemples fictifs.
 
 La forme technique est décidée : chaque feature est un skill de Jarvis.
 

@@ -105,6 +105,7 @@ logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
 log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
+DATA_DIR = ROOT.parent / "data"            # les listes d'obligatoires des features
 
 
 def load_state() -> dict:
@@ -173,6 +174,7 @@ class Hub:
         self.activity.clear()
         await self.start_agent(resume=False)
         await self.broadcast({"type": "reset"})
+        await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
 
     async def broadcast(self, payload: dict) -> None:
         if self.session:
@@ -203,6 +205,7 @@ class Hub:
             await self._warn_fiche(exc)
             return
         self._save_state(self.agent.session_id)
+        await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
 
     async def _on_event(self, ev: AgentEvent) -> None:
         if ev.kind == "session":
@@ -513,7 +516,7 @@ async def ws_endpoint(ws: fastapi.WebSocket):
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE))
     HUB.session = session
     await session.send_json({"type": "hello", "activity": HUB.activity,
-                             "busy": HUB.agent.busy})
+                             "busy": HUB.agent.busy, "fiche": HUB.fiches.view(DATA_DIR)})
     try:
         await session.run()
     except fastapi.WebSocketDisconnect:
@@ -531,6 +534,7 @@ async def info():
     return {
         "agent": HUB.agent.name if HUB.agent else AGENT_NAME,
         "workdir": str(WORKDIR),
+        "fiche": HUB.fiches.view(DATA_DIR),
         "voices": [{"name": n, "voice_id": v} for n, v in VOICES.items()],
         "default_voice_id": resolve_voice(VOICE),
         "checks": {

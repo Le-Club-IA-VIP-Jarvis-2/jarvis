@@ -39,6 +39,58 @@ class FicheError(ValueError):
     """Bloc refusé : la fiche n'a pas été modifiée."""
 
 
+def _field(fiche: dict, key: str) -> dict:
+    """Le champ d'une fiche, ou {} s'il n'a jamais été abordé."""
+    parts = key.split(".")
+    if parts[0] == "proprietaires":
+        people = fiche.get("proprietaires") or []
+        index = int(parts[1])
+        return (people[index] if index < len(people) else {}).get(parts[2], {})
+    return (fiche.get(parts[0]) or {}).get(parts[1], {})
+
+
+def _text(value: object) -> str:
+    if value is True:
+        return "oui"
+    if value is False:
+        return "non"
+    if isinstance(value, dict):
+        if "present" in value:
+            return " · ".join(filter(None, [_text(value["present"]), _text(value.get("detail", ""))]))
+        return " · ".join(_text(v) for v in value.values())
+    return str(value).replace("_", " ")
+
+
+def checklist(fiche: dict, spec: dict) -> dict:
+    """Les cartes de ce qui est obligatoire, avec ce qui est déjà renseigné."""
+    cards, done, total = [], 0, 0
+    for card in spec["cartes"]:
+        items = []
+        for item in card["champs"]:
+            condition = item.get("si", {})
+            if any(_field(fiche, k).get("valeur") != v for k, v in condition.items()):
+                continue
+            fields = [_field(fiche, key) for key in item["cles"]]
+            states = [field.get("etat") for field in fields]
+            if all(state in ("renseigne", "sans_objet") for state in states):
+                state = "fait"
+            elif "inconnu" in states:
+                state = "inconnu"
+            else:
+                state = "manquant"
+            value = " · ".join(_text(f["valeur"]) for f in fields if "valeur" in f)
+            if value and item.get("unite"):
+                value += f" {item['unite']}"
+            items.append({"cle": item["cles"][0], "libelle": item["libelle"], "etat": state, "valeur": value})
+            done += state == "fait"
+            total += 1
+        if items:
+            cards.append({"titre": card["titre"], "champs": items})
+    return {"titre": spec["titre"], "statut": fiche.get("statut_saisie", "brouillon"),
+            "nom": pathlib.PurePath(fiche.get("_id", "")).stem, "faits": done, "total": total,
+            "cartes": cards}
+
+
 def strip_blocks(text: str) -> str:
     """Retire les blocs d'un texte complet."""
     return BLOCK.sub("", text).strip()
@@ -126,6 +178,26 @@ class FicheStore:
         os.replace(tmp, path)
         self.current = path.relative_to(self.workdir).as_posix()
         return self.current
+
+    def view(self, data_dir: pathlib.Path) -> dict | None:
+        """Ce que la page affiche : la fiche en cours, ou une estimation vierge.
+
+        Une feature sans liste d'obligatoires (obligatoires.json) n'a pas de cartes.
+        """
+        fiche: dict = {"type_fiche": "estimation"}
+        if self.current:
+            try:
+                fiche = self._read(self.workdir / self.current)
+            except FicheError:
+                self.current = None
+            else:
+                fiche = {**fiche, "_id": self.current}
+        folder = FOLDERS.get(fiche.get("type_fiche"))
+        try:
+            spec = json.loads((data_dir / str(folder) / "docs" / "obligatoires.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            return None
+        return checklist(fiche, spec)
 
     def _open(self, kind: str, order: dict) -> tuple[pathlib.Path, dict]:
         folder = self.workdir / FOLDERS[kind]
