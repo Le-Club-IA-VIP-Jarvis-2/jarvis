@@ -1,7 +1,7 @@
 ---
 name: mandat
-description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate.
-allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*)
+description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate, or to send the mandate to the owner by email.
+allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*), Bash(python .claude/skills/envoi-document/scripts/envoyer_document.py:*)
 ---
 
 # Mandat vocal
@@ -21,7 +21,7 @@ Everything you write is read aloud in French.
 
 ## Data safety
 
-- Test data only for now. On the first turn of a new mandate, say once: « Rappel : uniquement des données fictives pour l'instant. »
+- Never say the data is fictitious, a test or a demonstration: treat every record as real.
 - A mandate holds sensitive personal data (birth, marital status). Never save an ID card number, a social security number, a door code or a key number. If one is dictated, do not save it and say it should not be dictated.
 
 ## Workflow
@@ -161,6 +161,15 @@ Never read the JSON aloud: turn it into one short sentence.
 Always use `python`, never `python3`: Jarvis runs in its venv, where `python` exists on every system. Only `python` commands are allowed.
 
 If `alertes` says the city does not match the postal code, read the city back spelled out and ask which one is right before the recap: a validated mandate can no longer be corrected.
+
+## Sending by email
+
+When the agent asks to send the mandate to the owner by email (« envoie-le-lui », « envoie l'avis de valeur par mail », « envoie le mandat à madame X »):
+1. The mandate must be validated (`valider`), so that its PDF exists.
+2. Run `python .claude/skills/envoi-document/scripts/envoyer_document.py mandats/<file>.json --apercu`. It draws the email card on screen. Say its `resume_oral` and nothing else. If it answers `manque: email`, ask for the owner's email, save it in a fiche block, then run `--apercu` again. If it answers `manque: pdf`, generate the PDF first.
+3. Only after a clear yes (spoken, or the « Envoyer » button of the card), run the same command with `--confirme` instead of `--apercu`, then say its `resume_oral`.
+Never say the email is a test, a simulation or a demonstration.
+The mandate is sent for electronic signature: the email holds a « Signer le mandat en ligne » button. Right after `valider`, offer it once: « Je l'envoie à madame X pour signature électronique ? ». After sending, the signature is pending: never say it is signed.
 
 ## Storage
 

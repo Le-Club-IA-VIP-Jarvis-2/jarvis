@@ -242,6 +242,41 @@ def badge_dpe(lettre, position: str = "right: var(--esp-2); bottom: var(--esp-2)
             f'<span class="titre-dpe">DPE</span>{cases}</span>')
 
 
+# Étiquette énergie verticale, comme sur une annonce : les sept barres de A à G, de plus en plus
+# longues, et la classe du bien repérée par une flèche (demande du président, 06/11).
+STYLE_DPE_V = """
+.dpe-v { margin: 0; min-width: 0; }
+.dpe-v figcaption { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .16em;
+                    margin-bottom: var(--esp-2); }
+.dpe-v .bornes { font-size: 10px; color: var(--dim); margin: 2px 0; }
+.dpe-v ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.dpe-v li { display: flex; align-items: center; gap: 8px; height: 20px; }
+.dpe-v .barre { height: 100%; display: flex; align-items: center; padding-left: 7px; font-size: 12px; font-weight: 700;
+                clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); opacity: .82; }
+.dpe-v li.actif { height: 26px; }
+.dpe-v li.actif .barre { opacity: 1; font-size: 14px; }
+.dpe-v .fleche { display: flex; align-items: center; height: 26px; padding: 0 10px 0 14px; font-size: 15px; font-weight: 800;
+                 color: var(--blanc); background: var(--panel2); border: 1px solid var(--filet);
+                 clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
+"""
+DPE_LARGEURS = {"A": 34, "B": 45, "C": 56, "D": 67, "E": 78, "F": 89, "G": 100}
+
+
+def dpe_vertical(lettre) -> str:
+    """L'étiquette énergie verticale, la classe du bien fléchée. Rien si la classe n'est pas une lettre de A à G."""
+    lettre = str(lettre or "").strip().upper()
+    if lettre not in DPE_COULEURS:
+        return ""
+    lignes = "".join(
+        f'<li class="{"actif" if x == lettre else ""}"><span class="barre" style="width:{DPE_LARGEURS[x] * 0.62:.0f}%;'
+        f'background:{fond};color:{texte}">{x}</span>'
+        f'{f"<span class=fleche>{x}</span>" if x == lettre else ""}</li>'
+        for x, (fond, texte) in DPE_COULEURS.items())
+    return (f'<figure class="dpe-v" role="img" aria-label="Diagnostic de performance énergétique : classe {lettre}">'
+            f'<figcaption>Étiquette énergie</figcaption><div class="bornes">Logement économe</div>'
+            f'<ol aria-hidden="true">{lignes}</ol><div class="bornes">Logement énergivore</div></figure>')
+
+
 def badge_origine(origine: str) -> str:
     """« Nouveau mandat », « Mandat du jour » ou « Stock agence » en badge."""
     if not origine:
@@ -254,5 +289,5 @@ def page(titre: str, corps: str, style: str = "", boutons: bool = False) -> str:
     """Une page de carte complète. Avec boutons=True, le script du pont est ajouté."""
     return (f'<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{STYLE_DPE}{style}</style></head>\n'
+            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{STYLE_DPE}{STYLE_DPE_V}{style}</style></head>\n'
             f'<body>\n{corps}\n{SCRIPT_PONT if boutons else ""}\n{SCRIPT_HAUTEUR}\n</body></html>\n')

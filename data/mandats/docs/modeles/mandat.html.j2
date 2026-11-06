@@ -147,14 +147,14 @@
 <body class="{{ 'brouillon' if brouillon else 'definitif' }}">
 {%- if not brouillon %}
 {#- PDF only: cover page, then header and footer frames on every following page. -#}
-<div id="entete">Document de démonstration · données fictives · sans valeur contractuelle</div>
+<div id="entete"></div>
 <div id="pied"><table style="width:100%"><tr>
   <td style="width:60%"><span class="marque">{{ agence.nom_commercial|upper }}</span><br><span style="font-size:6.5pt;color:#666">{{ agence.adresse_siege }} · {{ agence.telephone }}</span></td>
   <td style="text-align:right">Page <pdf:pagenumber> sur <pdf:pagecount></td>
 </tr></table></div>
 <table class="couverture-fond" style="width:21cm;height:29.6cm"><tr><td style="height:6cm;padding-top:2.4cm"><span class="couverture-marque">{{ agence.nom_commercial|upper }}</span></td></tr>
 {#- Cover photo: fictitious, generated with WaveSpeed FLUX dev (2026-11-05), no brand. Inlined as base64 so the PDF does not depend on the working directory. -#}
-<tr><td style="height:14cm;padding:0"><img src="data:image/jpeg;base64,{% include 'couverture-photo.b64' %}" style="width:21cm;height:14cm" alt=""></td></tr>
+<tr><td style="height:14cm;padding:0"><img src="data:image/jpeg;base64,{% if photo_couverture %}{{ photo_couverture }}{% else %}{% include 'couverture-photo.b64' %}{% endif %}" style="width:21cm;height:14cm" alt=""></td></tr>
 <tr><td><span class="couverture-titre">Mandat simple de vente</span><br><br>
 <span class="couverture-sous">{%- for p in proprietaires %}{{ v(p.nom, 'nom', 'majuscules') }} {{ v(p.prenom, 'prénoms') }}{% if not loop.last %} et {% endif %}{% endfor %}<br>{{ v(bien.voie, 'adresse') }}, {{ v(bien.code_postal, 'code postal') }} {{ v(bien.ville, 'ville') }}</span></td></tr>
 {#- xhtml2pdf pins the last row to the page bottom and ignores vertical-align: this empty row lifts the title midway between photo and bottom. -#}

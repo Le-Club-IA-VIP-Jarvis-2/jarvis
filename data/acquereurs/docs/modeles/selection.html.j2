@@ -1,25 +1,90 @@
+{#- Sélection de biens jointe au mail de l'acquéreur, rendue en PDF par xhtml2pdf (moteur du mandat).
+    Refaite le 06/11 à la demande du président : même esprit que le mandat et l'avis de valeur
+    (marine de l'agence, bandeau, blocs encadrés). xhtml2pdf ignore flex, grid, ombres et
+    transparences : tableaux et couleurs pleines seulement.
+    Variables : agence, nom, date, criteres (textes), biens (voir documents_pdf._bien_pdf). -#}
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><title>Sélection pour {{ nom }}</title>
-{% include "_style.html.j2" %}
+<style>
+  @page { size: a4 portrait; margin: 1.3cm 1.4cm 1.7cm 1.4cm;
+          @frame pied { -pdf-frame-content: pied; bottom: .6cm; height: .9cm; left: 1.4cm; right: 1.4cm; } }
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 9.5pt; line-height: 1.35; color: #1d2433; }
+  table { width: 100%; }
+  td { vertical-align: top; }
+  .marque { font-size: 18pt; font-weight: bold; color: #1f2a44; line-height: 1; }
+  .coord { font-size: 8pt; color: #5b6478; line-height: 1.4; }
+  .doc { font-size: 8pt; color: #5b6478; text-transform: uppercase; letter-spacing: 1pt; text-align: right; }
+  .bandeau { background-color: #1f2a44; color: #ffffff; padding: 12pt 14pt 10pt 14pt; }
+  .bandeau-titre { font-size: 17pt; font-weight: bold; color: #ffffff; line-height: 1.15; }
+  .bandeau-sous { font-size: 9.5pt; color: #c9d6ea; }
+  .recherche { background-color: #eef1f6; padding: 8pt 12pt 6pt 12pt; }
+  .recherche-titre { font-size: 7.5pt; color: #5b6478; text-transform: uppercase; letter-spacing: 1pt; font-weight: bold; }
+  .recherche-texte { font-size: 10pt; color: #1f2a44; font-weight: bold; }
+  .bien { border: .8pt solid #d5dbe6; }
+  .bien td { padding: 0; }
+  .bien td.photo { width: 156pt; padding: 4pt; }
+  .bien td.infos { padding: 7pt 12pt 5pt 6pt; }
+  .rang { font-size: 7.5pt; line-height: 1.6; color: #5b6478; font-weight: bold; text-transform: uppercase; letter-spacing: 1pt; }
+  .prix { font-size: 17pt; font-weight: bold; color: #1f2a44; line-height: 1.1; }
+  .faits { font-size: 10.5pt; font-weight: bold; color: #1d2433; }
+  .lieu { font-size: 9.5pt; color: #3d4659; }
+  .atouts { font-size: 8.5pt; color: #3d4659; }
+  .ref { font-size: 7.5pt; color: #8a92a3; }
+  .badge { font-size: 7.5pt; font-weight: bold; color: #ffffff; background-color: #1d6b43; padding: 1pt 4pt; }
+  .dpe { font-size: 8pt; font-weight: bold; padding: 1pt 5pt; }
+  .dpe-titre { font-size: 7pt; color: #5b6478; font-weight: bold; }
+  .vide { background-color: #eef1f6; color: #8a92a3; font-size: 8pt; text-align: center; }
+  .fin { border-top: 1.2pt solid #1f2a44; padding-top: 8pt; }
+  .fin-titre { font-size: 11pt; font-weight: bold; color: #1f2a44; }
+  .note { font-size: 8pt; color: #8a92a3; }
+  #pied { font-size: 7.5pt; color: #8a92a3; }
+</style>
 </head><body>
-<div id="pied">{{ agence.nom_commercial }} · document de démonstration, données fictives · {{ date }}</div>
-<p class="agence">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · {{ agence.email }}</p>
-<h1>Votre sélection de {{ biens|length }} bien{{ 's' if biens|length > 1 }}</h1>
-<p class="sous">Préparée pour {{ nom }} le {{ date }}</p>
-{% if criteres %}<p class="pastille">Votre recherche : {{ criteres|join(' · ') }}</p>{% endif %}
-<h2>Les biens</h2>
+<div id="pied"><table><tr>
+  <td style="width:75%">{{ agence.nom_commercial }}{% if agence.adresse_siege %} · {{ agence.adresse_siege }}{% endif %}{% if agence.telephone %} · {{ agence.telephone }}{% endif %}{% if agence.email %} · {{ agence.email }}{% endif %}</td>
+  <td style="text-align:right">Page <pdf:pagenumber> sur <pdf:pagecount></td>
+</tr></table></div>
+
+<table><tr>
+  <td style="width:60%"><span class="marque">{{ agence.nom_commercial|upper }}</span><br>
+    <span class="coord">{% if agence.adresse_siege %}{{ agence.adresse_siege }}<br>{% endif %}{% if agence.telephone %}{{ agence.telephone }}{% endif %}{% if agence.telephone and agence.email %} · {% endif %}{% if agence.email %}{{ agence.email }}{% endif %}</span></td>
+  <td style="width:40%"><p class="doc">Sélection de biens<br>{{ date }}</p></td>
+</tr></table>
+
+<table style="margin-top:10pt"><tr><td class="bandeau">
+  <span class="bandeau-titre">Sélection de biens pour {{ nom }}</span><br>
+  <span class="bandeau-sous">{{ biens|length }} bien{{ 's' if biens|length > 1 }} retenu{{ 's' if biens|length > 1 }} pour votre recherche, le {{ date }}</span>
+</td></tr></table>
+
+{% if criteres %}
+<table style="margin-top:8pt"><tr><td class="recherche">
+  <span class="recherche-titre">Votre recherche</span><br>
+  <span class="recherche-texte">{{ criteres|join(' · ') }}</span>
+</td></tr></table>
+{% endif %}
+
 {% for b in biens %}
-<table class="bien"><tr>
-  <td class="photo">{% if b.photo_data %}<img src="{{ b.photo_data }}" width="115" height="80">{% else %}<span class="dim">Photo à venir</span>{% endif %}</td>
-  <td>
-    <span class="prix">{{ b.prix }}</span>{% if b.badge %} &nbsp; <span class="badge">{{ b.badge }}</span>{% endif %}<br>
-    <b>{{ b.titre }}</b><br>
-    {{ b.lieu }}{% if b.secteur %}, {{ b.secteur }}{% endif %}<br>
-    {% if b.atouts %}<span class="dim">{{ b.atouts|join(' · ') }}</span><br>{% endif %}
-    <span class="dim">Bien n° {{ loop.index }}, référence {{ b.ref }}</span>
+<table class="bien" style="margin-top:7pt"><tr>
+  {% if b.photo_data %}<td class="photo"><img src="{{ b.photo_data }}" style="width:150pt;height:100pt"></td>
+  {% else %}<td class="photo vide" style="height:100pt;padding-top:44pt">Photo à venir</td>{% endif %}
+  <td class="infos">
+    <span class="rang">Bien {{ loop.index }}</span>{% if b.badge %}&nbsp;&nbsp;<span class="badge">{{ b.badge|upper }}</span>{% endif %}<br>
+    <span class="prix">{{ b.prix }}</span><br>
+    <span class="faits">{{ b.faits }}</span><br>
+    <span class="lieu">{{ b.lieu }}{% if b.secteur %}, {{ b.secteur }}{% endif %}</span><br>
+    {% if b.atouts_sans_dpe %}<span class="atouts">{{ b.atouts_sans_dpe|join(' · ') }}</span><br>{% endif %}
+    <table style="margin-top:5pt"><tr>
+      <td>{% if b.dpe_couleurs %}<span class="dpe-titre">DPE&nbsp;</span><span class="dpe" style="background-color:{{ b.dpe_couleurs[0] }};color:{{ b.dpe_couleurs[1] }}">{{ b.dpe }}</span>{% endif %}</td>
+      <td style="text-align:right"><span class="ref">Référence {{ b.ref }}</span></td>
+    </tr></table>
   </td>
 </tr></table>
 {% endfor %}
-<p>Dites-nous lesquels vous souhaitez visiter, nous vous proposons des créneaux.</p>
-<p class="dim">Prix honoraires inclus, selon les annonces de l'agence. Document de démonstration, données fictives.</p>
+
+<table style="margin-top:12pt"><tr><td class="fin">
+  <span class="fin-titre">Et maintenant ?</span><br>
+  Dites-nous les biens que vous souhaitez visiter, nous vous proposons des créneaux.
+  {% if agence.telephone or agence.email %}Vous pouvez nous joindre au {{ agence.telephone }}{% if agence.email %} ou par mail à {{ agence.email }}{% endif %}.{% endif %}<br>
+  <span class="note">Prix honoraires inclus, selon les annonces de l'agence. Photos non contractuelles.</span>
+</td></tr></table>
 </body></html>

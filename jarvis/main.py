@@ -57,7 +57,7 @@ GRADIUM_API_KEY = os.environ.get("GRADIUM_API_KEY", "").strip()
 GRADIUM_BASE_URL = os.environ.get("GRADIUM_BASE_URL", "https://eu.api.gradium.ai/api/")
 AGENT_NAME = os.environ.get("JARVIS_AGENT", "claude")
 AGENT_MODEL = os.environ.get("JARVIS_MODEL") or None
-VOICE = os.environ.get("JARVIS_VOICE", "Marius")
+VOICE = os.environ.get("JARVIS_VOICE", "Clémence")  # voix par défaut choisie par le président le 06/11
 WORKDIR = pathlib.Path(
     os.path.expanduser(os.environ.get("JARVIS_WORKDIR", str(ROOT / "workspace")))
 ).resolve()
@@ -73,9 +73,11 @@ KEYWORDS = list(dict.fromkeys(
     + os.environ.get("JARVIS_KEYWORDS", "").replace(",", " ").split()
 ))[:500]
 # Secondes de silence avant une phrase d'attente (0 : désactivé), puis entre deux phrases.
-FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "4"))
-FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "12"))
-FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "3"))  # par tour, pour ne pas lasser
+FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "2"))
+FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "8"))
+# Président, 06/11 : dès que Jarvis passe à une nouvelle tâche, il le dit vite.
+FILLER_NOUVELLE = float(os.environ.get("JARVIS_FILLER_NOUVELLE", "1.5"))
+FILLER_MAX = int(os.environ.get("JARVIS_FILLER_MAX", "5"))  # par tour, pour ne pas lasser
 # Gradium ferme une session d'écoute à 300 s : on la relaie avant (voir voice.Listener).
 STT_ROTATE_S = float(os.environ.get("JARVIS_STT_ROTATE_S", "270"))
 PORT = int(os.environ.get("JARVIS_PORT", "8000"))
@@ -96,6 +98,7 @@ ASK_PERMISSIONS = os.environ.get("JARVIS_ASK_PERMISSIONS", "false").lower() == "
 # Voix françaises « flagship » de Gradium. Une voix clonée ou créée dans
 # Gradium Studio marche aussi : mets son voice_id dans JARVIS_VOICE.
 VOICES = {
+    "Clémence": "m8gFF1h4OyN25fRO",
     "Marius": "biuhvu17TxVKOcyy", "Jules": "YKeBw3OV1RgpdhLh",
     "Gaspard": "iEu63s1rhn_kegTr", "Damien": "25AzBFyp6svYnJsj",
     "Augustin": "Tek4tJXiX6_yvXq7", "Solène": "YhIHaAfQ0cQPDV9R",
@@ -107,7 +110,7 @@ VOICES = {
 
 def resolve_voice(name_or_id: str | None) -> str:
     if not name_or_id:
-        return VOICES["Marius"]
+        return VOICES["Clémence"]
     for name, vid in VOICES.items():
         if name_or_id.lower() in (name.lower(), name.split(" ")[0].lower(), vid.lower()):
             return vid
@@ -120,6 +123,9 @@ log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
 DATA_DIR = ROOT.parent / "data"            # les listes d'obligatoires des features
+# Carte du mandat rafraîchie à chaque bloc de fiche de mandat (voir _rafraichir_carte_mandat).
+MANDAT_FICHE = re.compile(r"^mandats/[A-Za-z0-9_.-]+\.json$")
+MANDAT_SCRIPT = WORKDIR / ".claude" / "skills" / "mandat" / "scripts" / "mandat.py"
 
 
 def load_state() -> dict:
@@ -201,6 +207,24 @@ def normalize(text: str) -> str:
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     return " ".join("".join(c if c.isalnum() else " " for c in text).split())
 
+# Adresses mail dictées (président, 06/11) : la transcription écrit « arobase » comme un
+# tiret (« marie.j-gmail.com »). On remet l'arobase avant de passer la phrase à l'agent,
+# seulement devant un fournisseur de messagerie connu : « jean-pierre » ne bouge pas.
+FOURNISSEURS_MAIL = ("gmail|googlemail|hotmail|outlook|live|msn|yahoo|icloud|me|orange|wanadoo|free|"
+                     "sfr|neuf|bbox|laposte|aol|gmx|protonmail|proton")
+MAIL_TIRET = re.compile(rf"(?<=\w)\s*[-‐‑–]\s*(?=(?:{FOURNISSEURS_MAIL})\s*(?:\.|\s+point\s+)\s*[a-z]{{2,4}}\b)",
+                        re.IGNORECASE)
+MAIL_AROBASE = re.compile(r"(?<=\w)\s+(?:arobase|arrobase|at)\s+(?=[\w-]+\s*(?:\.|\s+point\s+)\s*[a-z]{2,4}\b)",
+                          re.IGNORECASE)
+MAIL_POINT = re.compile(rf"(@(?:[\w-]+))\s+point\s+([a-z]{{2,4}})\b", re.IGNORECASE)
+
+
+def arobases(texte: str) -> str:
+    """« b.bernard-gmail.com » devient « b.bernard@gmail.com », « paul arobase free point fr » « paul@free.fr »."""
+    texte = MAIL_TIRET.sub("@", texte)
+    texte = MAIL_AROBASE.sub("@", texte)
+    return MAIL_POINT.sub(r"\1.\2", texte)
+
 # ------------------------------------------------------------------ le hub
 
 class Hub:
@@ -215,6 +239,8 @@ class Hub:
         self._pump: asyncio.Task | None = None
         self._perm_timers: dict[str, asyncio.Task] = {}
         self._filter = StreamFilter()
+        self._mandat_tache: asyncio.Task | None = None
+        self._mandat_a_rafraichir: str | None = None
         self.fiches = FicheStore(WORKDIR)
         self.carte: dict | None = None     # dernière carte affichée
         self._cartes_vues = time.time()    # les cartes d'avant le démarrage ne s'affichent pas
@@ -281,12 +307,43 @@ class Hub:
 
     async def _apply_block(self, block: str) -> None:
         try:
-            self.fiches.apply(block)
+            chemin = self.fiches.apply(block)
         except (FicheError, OSError) as exc:
             await self._warn_fiche(exc)
             return
         self._save_state(self.agent.session_id)
         await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
+        if MANDAT_FICHE.match(chemin):
+            self._rafraichir_carte_mandat(chemin)
+
+    def _rafraichir_carte_mandat(self, chemin: str) -> None:
+        """Met la carte du mandat à jour dès qu'un bloc est enregistré (06/11).
+
+        Avant, seule la commande apercu lancée par le modèle l'écrivait : au premier
+        tour, elle partait avant l'enregistrement du bloc et la carte n'arrivait qu'à
+        la phrase suivante. Un seul apercu à la fois, relancé une fois si un bloc arrive
+        pendant qu'il tourne. Rien ne change dans la conversation : la carte apparaît
+        par la surveillance habituelle de workspace/*/cartes/.
+        """
+        self._mandat_a_rafraichir = chemin
+        if self._mandat_tache and not self._mandat_tache.done():
+            return
+
+        async def tourner() -> None:
+            while self._mandat_a_rafraichir:
+                cible, self._mandat_a_rafraichir = self._mandat_a_rafraichir, None
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        sys.executable, str(MANDAT_SCRIPT), "apercu", cible, cwd=str(WORKDIR),
+                        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+                    _, err = await asyncio.wait_for(proc.communicate(), timeout=30)
+                    if proc.returncode not in (0, 1):
+                        log.warning("Carte du mandat non rafraîchie (%s) : %s", proc.returncode, err[-300:])
+                except Exception as exc:  # la carte est un plus : jamais d'erreur dans la conversation
+                    log.warning("Carte du mandat non rafraîchie : %s", exc)
+                await self._check_cartes()  # la page n'est sinon prévenue qu'à la fin d'un outil
+
+        self._mandat_tache = asyncio.create_task(tourner())
 
     async def _on_event(self, ev: AgentEvent) -> None:
         if ev.kind == "session":
@@ -498,6 +555,7 @@ class VoiceSession:
             await self.shut_up()
 
     async def on_user_turn(self, phrase: str) -> None:
+        phrase = arobases(phrase)
         await self.send_json({"type": "turn_end", "text": phrase})
         if not normalize(phrase):
             return  # que de la ponctuation (un « ? » transcrit en retard...)
@@ -527,7 +585,10 @@ class VoiceSession:
             now = time.monotonic()
             if self.speaking or self.text_open or HUB.oldest_permission():
                 self.last_activity = now
-            elif now - self.last_activity >= (FILLER_REPEAT if said else FILLER_DELAY):
+            elif now - self.last_activity >= (
+                FILLER_DELAY if not said
+                else FILLER_NOUVELLE if self.activity_now.key not in (last_key, "wrap_up", "thinking")
+                else FILLER_REPEAT):
                 spoken_activity = self.activity_now
                 last = fillers.pick(spoken_activity, last_key, last)
                 last_key = spoken_activity.key

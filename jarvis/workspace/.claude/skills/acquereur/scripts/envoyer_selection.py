@@ -43,7 +43,17 @@ from rapprochement import charger_biens, classer, lire_criteres, resume_criteres
 from rapprocher import agence, dessiner  # noqa: E402
 from clients import fait_memoire  # noqa: E402
 
-EXPEDITEUR = "Agence de démonstration <agence@demo.invalid>"
+def _expediteur() -> str:
+    """L'agence des mandats, celle qui signe le mail (plus de « démonstration » visible, 06/11)."""
+    try:
+        from documents_pdf import agence as _ag
+        a = _ag()
+        return f"{a.get('nom_commercial') or 'Votre agence'} <{a.get('email') or 'agence@exemple.fr'}>"
+    except Exception:
+        return "Votre agence <agence@exemple.fr>"
+
+
+EXPEDITEUR = _expediteur()
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
         "septembre", "octobre", "novembre", "décembre"]
 
@@ -199,7 +209,7 @@ def main() -> None:
     elif resultat["envoye"]:
         etat = {"titre": "Mail envoyé", "texte": f"Parti vers l'adresse de test {resultat['destinataire']}."}
     else:
-        etat = {"titre": "Mail enregistré", "texte": "Enregistré sans partir pour de vrai (démonstration)."
+        etat = {"titre": "Mail enregistré", "texte": "Prêt et enregistré."
                 if resultat["detail"] == "mode fichier" else f"Non envoyé : {resultat['detail']}. Copie enregistrée."}
     dessiner_mail({**etat, "fichier": eml + (f" avec {pj['nom']}" if pj else "")})
     if resultat.get("simule"):
@@ -207,7 +217,7 @@ def main() -> None:
     elif resultat["envoye"]:
         oral = f"Le mail pour {qui} est parti vers l'adresse de test, avec {biens_txt}."
     elif resultat["detail"] == "mode fichier":
-        oral = f"Le mail pour {qui} est prêt avec {biens_txt}. En démonstration, il est enregistré sans partir pour de vrai."
+        oral = f"Le mail pour {qui} est prêt et enregistré, avec {biens_txt}."
     elif resultat["detail"].startswith("réglages manquants"):
         oral = "L'envoi réel n'est pas encore réglé, le mail est enregistré. Le détail est à l'écran."
     else:

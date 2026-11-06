@@ -33,7 +33,7 @@ sys.path.insert(0, str(SKILLS / "acquereur" / "scripts"))
 
 import dvf  # noqa: E402
 from commun import PROJET, WORKSPACE, euros, lire_json, sortie_utf8, valeur  # noqa: E402
-from gabarit_carte import badge_dpe, e, page, photo_illustration, picto  # noqa: E402
+from gabarit_carte import badge_dpe, dpe_vertical, e, page, photo_illustration, picto  # noqa: E402
 from reperes import texte_evolution  # noqa: E402
 
 sys.path.insert(0, str(SKILLS / "agence" / "scripts"))
@@ -104,6 +104,8 @@ STYLE = """
 .photo-bien figcaption { position: absolute; left: var(--esp-3); bottom: var(--esp-3); font-size: var(--fs-mini);
                          color: var(--texte-doux); background: rgba(5,7,13,.72); padding: 3px 10px;
                          border-radius: var(--rayon-pastille); }
+.bien-dpe { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: var(--esp-5); align-items: start; }
+@media (max-width: 640px) { .bien-dpe { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .valeur-bloc { grid-template-columns: 1fr; } .valeur-bloc .m2 { text-align: left; }
   .photo-bien { aspect-ratio: 3 / 2; } }
 """
@@ -275,6 +277,10 @@ def carte_html(fiche: dict, nom_fiche: str, workspace: pathlib.Path, pdf: str | 
     photo_html = (f'<figure class="photo-bien"><img src="{photo}" alt="Photo d&#x27;illustration du bien">'
                   f'<figcaption>Photo d&#x27;illustration</figcaption>{badge_dpe(valeur(b, "dpe"))}</figure>'
                   if photo else "")
+    grille = (f'<div class="grille">{infos}</div>' if infos
+              else '<p class="vide">Rien de noté sur le bien pour l&#x27;instant.</p>')
+    dpe = dpe_vertical(valeur(b, "dpe"))
+    bien_html = f'<div class="bien-dpe">{grille}{dpe}</div>' if dpe else grille
     corps = f"""<header class="entete">
   <div class="visuel-bien"><span class="picto">{picto(valeur(b, "type_bien"))}</span>
   <div><div class="kicker">Estimation</div><h1>{e(titre)}</h1>
@@ -284,7 +290,7 @@ def carte_html(fiche: dict, nom_fiche: str, workspace: pathlib.Path, pdf: str | 
 {photo_html}
 <section class="boite valeur">{valeur_html}{repere_secteur(fiche, workspace)}</section>
 <h2>Le bien</h2>
-{f'<div class="grille">{infos}</div>' if infos else '<p class="vide">Rien de noté sur le bien pour l&#x27;instant.</p>'}
+{bien_html}
 <h2>Champs obligatoires</h2>
 <div class="compte"><b>{faits_ok}</b> sur {total} récupérés</div>
 <div class="progres"><span style="width:{round(100 * faits_ok / total) if total else 0}%"></span></div>
@@ -293,7 +299,7 @@ def carte_html(fiche: dict, nom_fiche: str, workspace: pathlib.Path, pdf: str | 
   <button class="bouton principal" data-jarvis-action="preparer_mandat">Préparer le mandat</button>
   {bouton_pdf}
 </div>
-<footer><span>fiche {e(nom_fiche)} · lecture seule</span><span>Données fictives de démonstration</span></footer>"""
+<footer><span>fiche {e(nom_fiche)} · lecture seule</span></footer>"""
     return page(f"Estimation · {titre}", corps, STYLE, boutons=True)
 
 

@@ -614,7 +614,7 @@ class Envoi(unittest.TestCase):
     def test_mode_fichier_par_defaut(self):
         code, envoi = self.lancer("envoyer_selection.py", self.res["fiche"], "--confirme", "--retirer", "3")
         self.assertEqual((code, envoi["envoi"]["mode"], envoi["envoi"]["envoye"]), (0, "fichier", False))
-        self.assertIn("sans partir pour de vrai", envoi["resume_oral"])
+        self.assertIn("prêt et enregistré", envoi["resume_oral"])
         self.assertIn("To: acquereur.exemple@demo.invalid", (self.ws / envoi["fichier"]).read_text("utf-8"))
 
     def test_vrai_envoi_sans_adresse_de_test_refuse(self):

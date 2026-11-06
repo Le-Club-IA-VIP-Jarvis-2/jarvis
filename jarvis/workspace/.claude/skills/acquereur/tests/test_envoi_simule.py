@@ -47,4 +47,4 @@ class EnvoiSimule(Base):
         lancer(self.ws, SCRIPTS / "envoyer_selection.py", res["fiche"], "--apercu")
         _, envoi = lancer(self.ws, SCRIPTS / "envoyer_selection.py", res["fiche"], "--confirme")
         self.assertFalse(envoi["envoi"]["envoye"])
-        self.assertIn("enregistré sans partir", envoi["resume_oral"])
+        self.assertIn("prêt et enregistré", envoi["resume_oral"])

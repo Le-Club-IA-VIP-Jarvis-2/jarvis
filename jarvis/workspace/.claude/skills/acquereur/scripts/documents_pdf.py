@@ -72,9 +72,38 @@ def _rendre(cle_modele: str, contexte: dict, cible: pathlib.Path) -> pathlib.Pat
     return cible
 
 
+TYPES_BIEN = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
+              "local_commercial": "Local commercial", "immeuble": "Immeuble", "studio": "Studio", "loft": "Loft"}
+# Couleurs officielles de l'étiquette énergie (fond, texte), en couleurs pleines pour xhtml2pdf.
+DPE_PDF = {"A": ("#009c6d", "#ffffff"), "B": ("#52b153", "#ffffff"), "C": ("#78bd76", "#0b1a0f"),
+           "D": ("#f4e70f", "#1d1a00"), "E": ("#f0b50f", "#1d1400"), "F": ("#eb8235", "#1d0d00"),
+           "G": ("#d7221f", "#ffffff")}
+
+
+def _faits_texte(r: dict) -> str:
+    """« Appartement 3 pièces, 66 m² », en texte simple (le modèle échappe lui-même)."""
+    debut = " ".join(x for x in (TYPES_BIEN.get(r.get("type_bien"), ""),
+                                 f"{r['pieces']} pièce{'s' if r['pieces'] > 1 else ''}" if r.get("pieces") else "") if x)
+    if r.get("surface_m2"):
+        surf = f"{format(r['surface_m2'], 'g')} m²"
+        debut = f"{debut}, {surf}" if debut else surf
+    return debut or r.get("titre", "")
+
+
+def _lettre_dpe(r: dict) -> str | None:
+    for t in list(r.get("criteres_ok") or []) + list(r.get("atouts") or []):
+        if isinstance(t, str) and t.startswith("DPE ") and len(t) == 5:
+            return t[-1]
+    v = valeur(((r.get("fiche_bien") or {}).get("bien")), "dpe")
+    return v if isinstance(v, str) and v in DPE_PDF else None
+
+
 def _bien_pdf(r: dict) -> dict:
     origine = r.get("origine", "")
-    return {"ref": r["ref"], "titre": r["titre"], "lieu": r["lieu"], "secteur": r.get("secteur", ""),
+    lettre = _lettre_dpe(r)
+    return {"faits": _faits_texte(r), "dpe": lettre, "dpe_couleurs": DPE_PDF.get(lettre or ""),
+            "atouts_sans_dpe": [t for t in r.get("atouts", []) if not (isinstance(t, str) and t.startswith("DPE "))],
+            "ref": r["ref"], "titre": r["titre"], "lieu": r["lieu"], "secteur": r.get("secteur", ""),
             "prix": r["prix"], "atouts": r.get("atouts", []), "photo_data": r.get("photo_data"),
             "badge": origine if "mandat" in origine.lower() else "", "rang": r.get("rang", ""),
             "ecarts": r.get("ecarts", []) if r.get("categorie") == "proche" else []}
@@ -87,8 +116,17 @@ def pdf_selection(workspace: pathlib.Path, nom_fiche: str, nom: str, criteres: l
         return None
     cible = dossier_documents(workspace) / f"{pathlib.Path(nom_fiche).stem}-selection.pdf"
     return _rendre("modele_selection", {
-        "agence": agence(), "nom": nom, "date": date_longue(dt.date.today()),
+        "agence": agence_lisible(), "nom": nom, "date": date_longue(dt.date.today()),
         "criteres": criteres, "biens": [_bien_pdf(r) for r in biens]}, cible)
+
+
+def agence_lisible() -> dict:
+    """L'agence, avec le téléphone en groupes de deux chiffres (« 04 00 00 00 00 »)."""
+    a = dict(agence())
+    tel = str(a.get("telephone") or "").replace(" ", "")
+    if tel.isdigit() and len(tel) == 10:
+        a["telephone"] = "\u00a0".join(tel[i:i + 2] for i in range(0, 10, 2))
+    return a
 
 
 def pdf_fiche(workspace: pathlib.Path, chemin_fiche: pathlib.Path, fiche: dict, nom: str,

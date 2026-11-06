@@ -115,5 +115,5 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
 {piece}
 {f'<details class="voir-mail"><summary class="lien">Voir le mail</summary><div class="papier">{corps_du_mail(mail_html)}</div></details>'
   if envoye else f'<h2>Le texte</h2><div class="papier">{corps_du_mail(mail_html)}</div>'}
-<footer><span>fiche {e(nom_fiche)}</span><span>Données fictives de démonstration</span></footer>"""
+<footer><span>fiche {e(nom_fiche)}</span></footer>"""
     return page(f"Mail pour {nom}", corps, STYLE, boutons=not envoye)

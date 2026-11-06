@@ -14,7 +14,7 @@ import base64
 import pathlib
 
 from commun import euros, valeur
-from gabarit_carte import badge_dpe, badge_origine, e, page, photo_illustration, picto
+from gabarit_carte import DPE_COULEURS, badge_dpe, badge_origine, e, page, photo_illustration, picto
 from rapprochement import resume_criteres
 
 # À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
@@ -437,32 +437,89 @@ def carte_html(fiche: dict, res: dict, nom_fiche: str) -> str:
 </div>
 {"".join(_fiche_bien(r) for r in tous)}
 <footer><span>{res["nb_biens_parcourus"]} biens parcourus · fiche {e(nom_fiche)}</span>
-<span>Données fictives de démonstration</span></footer>
+</footer>
 {SCRIPT_SELECTION}"""
     return page(f"Acquéreur · {nom_contact(fiche)}", corps, STYLE)
 
 
+def _agence_infos() -> dict:
+    """L'agence (nom, téléphone lisible, mail) pour l'en-tête et la signature du mail."""
+    try:
+        from documents_pdf import agence_lisible
+        return agence_lisible()
+    except Exception:
+        return {"nom_commercial": "Votre agence"}
+
+
+def _mail_bien(r: dict, rang: int) -> str:
+    """Une ligne de bien du mail : photo, prix, description, lieu, atouts et DPE (styles en ligne)."""
+    lettre = _dpe(r)
+    fond, texte = DPE_COULEURS.get(lettre, (None, None)) if lettre else (None, None)
+    dpe = (f'<span style="display:inline-block;padding:1px 7px;border-radius:4px;background:{fond};color:{texte};'
+           f'font-size:12px;font-weight:bold">DPE {e(lettre)}</span>' if fond else "")
+    atouts = [t for t in r.get("atouts") or [] if not (isinstance(t, str) and t.startswith("DPE "))]
+    photo = (f'<img src="{r["photo_data"]}" width="150" height="100" alt="" '
+             f'style="display:block;width:150px;height:100px;object-fit:cover;border-radius:6px">'
+             if r.get("photo_data") else
+             '<div style="width:150px;height:100px;border-radius:6px;background:#eef1f6"></div>')
+    lieu = e(r["lieu"]) + (f", {e(r['secteur'])}" if r.get("secteur") else "")
+    return (f'<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
+            f'style="border:1px solid #d5dbe6;border-radius:8px;border-collapse:separate"><tr>'
+            f'<td width="150" style="padding:12px;vertical-align:top">{photo}</td>'
+            f'<td style="padding:12px 14px 12px 4px;vertical-align:top">'
+            f'<div style="font-size:11px;color:#5b6478;font-weight:bold;letter-spacing:1px;text-transform:uppercase">Bien {rang}</div>'
+            f'<div style="font-size:20px;font-weight:bold;color:#1f2a44;line-height:1.3">{e(r["prix"])}</div>'
+            f'<div style="font-size:14px;font-weight:bold;color:#1d2433">{faits_titre(r)}</div>'
+            f'<div style="font-size:13px;color:#3d4659">{lieu}</div>'
+            f'{"<div style=" + chr(34) + "font-size:12px;color:#5b6478;margin-top:4px" + chr(34) + ">" + e(" · ".join(atouts)) + "</div>" if atouts else ""}'
+            f'{"<div style=" + chr(34) + "margin-top:6px" + chr(34) + ">" + dpe + "</div>" if dpe else ""}'
+            f'</td></tr></table></td></tr>')
+
+
 def mail_html(fiche: dict, biens: list[dict]) -> str:
-    """Corps HTML du mail envoyé à l'acquéreur : les biens retenus, sans les écarts internes."""
+    """Corps HTML du mail envoyé à l'acquéreur : les biens retenus, sans les écarts internes.
+
+    Mis en forme le 06/11 (demande du président) : en-tête à la marine de l'agence, une carte
+    par bien, signature avec les coordonnées. Tableaux et styles en ligne pour les messageries.
+    """
     contact = fiche.get("contact") or {}
     civ = {"monsieur": "Monsieur", "madame": "Madame"}.get(valeur(contact, "civilite"), "")
     salut = f"Bonjour {civ} {valeur(contact, 'nom', '')}".strip() if civ else "Bonjour"
-    items = "".join(
-        f'<li style="margin:0 0 12px"><b>{e(r["titre"])}</b>, {e(r["lieu"])}<br>'
-        f'<span style="color:#1a6fa3;font-weight:bold">{e(r["prix"])}</span>'
-        f'{" · " + e(", ".join(r["atouts"])) if r["atouts"] else ""}'
-        f'{"<br><i>" + e(r["secteur"]) + "</i>" if r.get("secteur") else ""}</li>'
-        for r in biens)
+    ag = _agence_infos()
+    nom_agence = ag.get("nom_commercial") or "Votre agence"
+    n = len(biens)
+    lignes = "".join(_mail_bien(r, i) for i, r in enumerate(biens, 1))
+    coord = " · ".join(e(x) for x in (ag.get("telephone"), ag.get("email")) if x)
     return f"""<!doctype html><html lang="fr"><head><meta charset="utf-8"></head>
-<body style="font-family:Arial,Helvetica,sans-serif;color:#1d2433;font-size:15px;line-height:1.5">
-<p>{e(salut)},</p>
-<p>Suite à notre échange, voici {len(biens)} bien{"s" if len(biens) > 1 else ""} qui correspond{"ent" if len(biens) > 1 else ""} à votre recherche.</p>
-<ol>{items}</ol>
-<p>Dites-moi lesquels vous souhaitez visiter, je vous propose des créneaux.</p>
-<p>Bien cordialement,<br>Votre conseiller<br>Agence de démonstration</p>
-<p style="color:#888;font-size:12px">Message de démonstration, données fictives.</p>
+<body style="margin:0;padding:0;background:#f3f5f9">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f9"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:10px;font-family:Arial,Helvetica,sans-serif;color:#1d2433;font-size:15px;line-height:1.5">
+<tr><td style="background:#1f2a44;border-radius:10px 10px 0 0;padding:18px 24px">
+  <div style="font-size:18px;font-weight:bold;color:#ffffff;letter-spacing:1px">{e(nom_agence.upper())}</div>
+  <div style="font-size:13px;color:#c9d6ea">Votre sélection de {n} bien{"s" if n > 1 else ""}</div>
+</td></tr>
+<tr><td style="padding:22px 24px 6px">
+  <p style="margin:0 0 12px">{e(salut)},</p>
+  <p style="margin:0 0 18px">Suite à notre échange, voici {n} bien{"s" if n > 1 else ""} qui correspond{"ent" if n > 1 else ""} à votre recherche. Vous retrouverez la sélection complète en PDF, jointe à ce mail.</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0">{lignes}</table>
+  <p style="margin:6px 0 18px">Dites-moi lesquels vous souhaitez visiter, je vous propose des créneaux.</p>
+  <p style="margin:0 0 4px">Bien cordialement,</p>
+  <p style="margin:0;font-weight:bold;color:#1f2a44">Votre conseiller, {e(nom_agence)}</p>
+  {f'<p style="margin:0 0 6px;font-size:13px;color:#5b6478">{coord}</p>' if coord else ""}
+</td></tr>
+<tr><td style="padding:14px 24px 18px;border-top:1px solid #e3e7ef;font-size:11px;color:#8a92a3">Prix honoraires inclus, selon les annonces de l'agence. Photos non contractuelles.</td></tr>
+</table></td></tr></table>
 </body></html>
 """
+
+
+def _agence() -> str:
+    """Le nom de l'agence (celui des mandats) pour signer le mail."""
+    try:
+        from documents_pdf import agence
+        return agence().get("nom_commercial") or "Votre agence"
+    except Exception:
+        return "Votre agence"
 
 
 def mail_texte(fiche: dict, biens: list[dict]) -> str:
@@ -476,6 +533,7 @@ def mail_texte(fiche: dict, biens: list[dict]) -> str:
         if r["atouts"]:
             lignes.append("   " + ", ".join(r["atouts"]))
     lignes += ["", "Dites-moi lesquels vous souhaitez visiter, je vous propose des créneaux.", "",
-               "Bien cordialement,", "Votre conseiller", "Agence de démonstration", "",
-               "Message de démonstration, données fictives."]
+               "Bien cordialement,", f"Votre conseiller, {_agence()}",
+               " · ".join(x for x in (_agence_infos().get("telephone"), _agence_infos().get("email")) if x), "",
+               "Prix honoraires inclus, selon les annonces de l'agence."]
     return "\n".join(lignes)

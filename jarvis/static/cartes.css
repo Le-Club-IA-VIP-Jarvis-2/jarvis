@@ -18,7 +18,8 @@
 }
 #stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
 #stage.avec-carte #carteWrap { display: flex; }
-#stage.avec-carte #orbWrap { width: 92px; }
+/* L'orbe se place sur #orbHome (index.html) : c'est lui qui rapetisse, l'orbe suit. */
+#stage.avec-carte #orbHome { width: 92px; }
 #stage.avec-carte #status { margin-top: 8px; }
 #stage.avec-carte #transcript { max-height: 12vh; margin-top: 10px; }
 /* Téléphone : la carte s'ouvre en plein écran, avec une fermeture bien visible. */
@@ -30,3 +31,49 @@
   #carteClose { min-height: 44px; min-width: 96px; font-size: 14px; }
   #stage.avec-carte { padding-top: 12px; }
 }
+/* Président, 06/11 : quand une carte est affichée, l'orbe, l'état, la conversation et la saisie
+   passent dans une colonne à droite, comme une barre latérale. La carte prend le reste de
+   l'écran et défile seule : la colonne de droite ne bouge pas. */
+@media (min-width: 1100px) {
+  body:has(#stage.avec-carte) { height: 100vh; overflow: hidden; }
+  #stage.avec-carte { display: grid; height: 100vh; min-height: 0; padding: 64px 0 0 16px; gap: 0;
+                      grid-template-columns: minmax(0, 1fr) 360px;
+                      grid-template-rows: auto auto minmax(0, 1fr) auto;
+                      grid-template-areas: "carte orbe" "carte statut" "carte conv" "carte saisie";
+                      align-items: stretch; justify-items: stretch;
+                      background: linear-gradient(to right, transparent calc(100% - 361px), var(--line) 0,
+                                  var(--line) calc(100% - 360px), rgba(11,16,28,.55) 0); }
+  #stage.avec-carte #carteWrap { grid-area: carte; width: 100%; height: auto; margin: 0 16px 16px 0; overflow-y: auto;
+                                 scrollbar-width: none; }
+  #stage.avec-carte #carteWrap::-webkit-scrollbar { display: none; }
+  #stage.avec-carte #carteHead { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+  #stage.avec-carte #orbHome { grid-area: orbe; justify-self: center; width: 120px; }
+  #stage.avec-carte #status { grid-area: statut; margin: 12px 16px 0; }
+  #stage.avec-carte #transcript { grid-area: conv; width: auto; max-height: none; min-height: 0; margin: 16px 0 0;
+                                  padding: 0 20px; text-align: left; }
+  #stage.avec-carte #say { grid-area: saisie; position: static; width: auto; margin: 12px 16px 16px;
+                           padding: 10px 12px 10px 20px; }
+}
+/* Président, 06/11 : la zone d'écriture est légèrement transparente, on voit à travers.
+   Elle redevient pleine dès qu'on clique dedans. */
+#stage #say, #stage.avec-carte #say { background: linear-gradient(130deg, #12162680, #0c101a73);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background-color .25s ease, background .25s ease; }
+#stage #say:focus-within, #stage.avec-carte #say:focus-within { background: linear-gradient(130deg, #121626, #0c101a); }
+/* Président, 06/11 : en haut à droite, seulement deux icônes, « nouvelle conversation » et
+   une roue « paramètres ». La voix, l'anti-écho, l'activité et le bouton Stop sont dans le panneau. */
+#top button.icone { width: 40px; height: 40px; min-height: 40px; padding: 0; display: grid; place-items: center;
+                    border-radius: 12px; }
+#top button.icone svg { width: 19px; height: 19px; }
+#reglagesBtn[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+#reglages { position: absolute; top: 48px; right: 0; z-index: 70; width: min(300px, calc(100vw - 24px));
+            display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line2); border-radius: 14px;
+            background: #0b101c; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+#reglages[hidden] { display: none; }
+#reglages h2 { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+#reglages .reglage { display: grid; gap: 6px; font-size: 12px; color: var(--dim); }
+#reglages .reglage.case { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+#reglages select#voice { display: block; max-width: none; width: 100%; min-height: 40px; }
+#reglages .reglage-bouton { min-height: 40px; text-align: left; padding: 0 12px; }
+@media (max-width: 860px) { #top { position: relative; } #top button.icone { width: 44px; height: 44px; } }
+/* Président, 06/11 : la conversation écrite peut être masquée depuis les paramètres. */
+body.sans-transcript #transcript { display: none !important; }

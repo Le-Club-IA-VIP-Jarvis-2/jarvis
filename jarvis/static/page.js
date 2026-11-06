@@ -35,3 +35,37 @@ export function installerPage() {
     ajuster();
   }
 }
+
+/* Le panneau des paramètres (roue en haut à droite) : s'ouvre et se ferme au clic,
+   se ferme avec Échap ou un clic ailleurs. */
+{
+  const $ = (id) => document.getElementById(id);
+  const bouton = $("reglagesBtn"), panneau = $("reglages");
+  if (bouton && panneau) {
+    const ouvrir = (ouvert) => {
+      panneau.hidden = !ouvert;
+      bouton.setAttribute("aria-expanded", String(ouvert));
+    };
+    bouton.onclick = (e) => { e.stopPropagation(); ouvrir(panneau.hidden); };
+    document.addEventListener("click", (e) => {
+      if (!panneau.hidden && !panneau.contains(e.target) && e.target !== bouton) ouvrir(false);
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panneau.hidden) { ouvrir(false); bouton.focus(); } });
+  }
+}
+
+/* Afficher ou masquer la conversation écrite (paramètres), choix gardé dans ce navigateur. */
+{
+  const caseTranscript = document.getElementById("transcriptCase");
+  if (caseTranscript) {
+    let visible = true;
+    try { visible = localStorage.getItem("jarvis.transcript") !== "masque"; } catch (e) {}
+    const appliquer = (v) => {
+      document.body.classList.toggle("sans-transcript", !v);
+      caseTranscript.checked = v;
+      try { localStorage.setItem("jarvis.transcript", v ? "visible" : "masque"); } catch (e) {}
+    };
+    appliquer(visible);
+    caseTranscript.onchange = () => appliquer(caseTranscript.checked);
+  }
+}

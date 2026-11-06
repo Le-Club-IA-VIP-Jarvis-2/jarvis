@@ -2,7 +2,7 @@
 <html lang="fr"><head><meta charset="utf-8"><title>Fiche acquéreur {{ nom }}</title>
 {% include "_style.html.j2" %}
 </head><body>
-<div id="pied">{{ agence.nom_commercial }} · fiche {{ nom_fiche }} · usage interne, données fictives · imprimée le {{ date }}</div>
+<div id="pied">{{ agence.nom_commercial }} · fiche {{ nom_fiche }} · usage interne · imprimée le {{ date }}</div>
 <p class="agence">{{ agence.nom_commercial }} · usage interne</p>
 <h1>Fiche acquéreur : {{ nom }}</h1>
 <p class="sous">Statut de la saisie : {{ statut }} · créée le {{ cree_le }}{% if modifie_le %} · modifiée le {{ modifie_le }}{% endif %}</p>

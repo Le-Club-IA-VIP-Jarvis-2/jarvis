@@ -26,7 +26,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parents[1] / "acquereur" / "scripts"))
 
-from gabarit_carte import badge_dpe, e, page, photo_illustration, picto  # noqa: E402
+from gabarit_carte import badge_dpe, dpe_vertical, e, page, photo_illustration, picto  # noqa: E402
 
 LIBELLES = {
     "proprietaires": "Propriétaires", "civilite": "Civilité", "nom": "Nom", "prenom": "Prénoms",
@@ -42,6 +42,8 @@ TYPES = {"appartement": "Appartement", "maison": "Maison"}
 CHARGE = {"vendeur": "à la charge du vendeur", "acquereur": "à la charge de l'acquéreur"}
 
 STYLE = """
+.bien-dpe { display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: var(--esp-5); align-items: start; }
+@media (max-width: 640px) { .bien-dpe { grid-template-columns: 1fr; } }
 .photo-bien { position: relative; margin-bottom: var(--esp-5); border-radius: var(--rayon); overflow: hidden;
               border: 1px solid var(--filet); aspect-ratio: 16 / 7; background: var(--panel2); }
 .photo-bien img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -124,6 +126,7 @@ def carte_html(fiche: dict, nom_fiche: str, resultat: dict, pdf: str | None) -> 
     bouton_pdf = (f'<div class="actions"><button class="bouton principal" data-jarvis-document="{e(pdf)}">'
                   f'Voir le mandat en PDF</button></div>' if pdf else "")
 
+    dpe = dpe_vertical(_valeur(b, "dpe"))
     corps = f"""<header class="entete">
   <div class="visuel-bien"><span class="picto">{picto(type_bien)}</span>
   <div><div class="kicker">Mandat simple de vente</div><h1>{e(titre)}</h1>
@@ -133,11 +136,11 @@ def carte_html(fiche: dict, nom_fiche: str, resultat: dict, pdf: str | None) -> 
 {photo_html}
 <section class="boite"><div class="montants">{montants}</div></section>
 {f'<h2>À vérifier</h2><div class="pastilles">{alertes}</div>' if alertes else ""}
-{f'<h2>Le mandat</h2><div class="grille">{grille}</div>' if grille else ""}
+{f'<h2>Le mandat</h2><div class="bien-dpe"><div class="grille">{grille}</div>{dpe}</div>' if grille and dpe else f'<h2>Le mandat</h2><div class="grille">{grille}</div>' if grille else ""}
 <h2>Champs obligatoires</h2>
 {f'<div class="pastilles">{pastilles}</div>' if pastilles else '<p class="sous">Tous les champs obligatoires sont dictés.</p>'}
 {bouton_pdf}
-<footer><span>fiche {e(nom_fiche)}</span><span>Données fictives de démonstration</span></footer>"""
+<footer><span>fiche {e(nom_fiche)}</span></footer>"""
     return page(f"Mandat · {titre}", corps, STYLE, boutons=bool(pdf))
 
 
