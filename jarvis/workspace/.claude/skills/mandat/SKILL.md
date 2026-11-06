@@ -28,7 +28,7 @@ Everything you write is read aloud in French.
 
 1. **Find the property** (see "Finding the property"). With an estimation, copy what it already holds. Without one, start from scratch.
 2. **Parse the agent's speech.** One sentence can fill several fields, in any order. Acknowledge briefly (« C'est noté. ») without repeating everything.
-3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") to refresh the draft. The draft is a file, not a card: nothing appears on screen, so never say it is on screen.
+3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") to refresh the draft. `apercu` also refreshes the mandate card on screen (price, fees, net to seller, missing fields): you may say « C'est à l'écran. », never more.
 4. **Ask for missing required fields**, in the order of the tables below, one or two at a time. The list of missing fields returned by `apercu` is the reference.
 5. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
 6. **Save the defaults, then recap.** Before the recap, write into the file every key of "Defaults" that is still absent (except `feature.lieu_signature`), then run `apercu`: `valider` refuses a mandate whose defaults are not saved. Then recap aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
@@ -160,7 +160,7 @@ Never read the JSON aloud: turn it into one short sentence.
 
 Always use `python`, never `python3`: Jarvis runs in its venv, where `python` exists on every system. Only `python` commands are allowed.
 
-TODO: the rule for these two commands in the shared `settings.json` (Brian asks Muriel, owner of the common files).
+If `alertes` says the city does not match the postal code, read the city back spelled out and ask which one is right before the recap: a validated mandate can no longer be corrected.
 
 ## Storage
 

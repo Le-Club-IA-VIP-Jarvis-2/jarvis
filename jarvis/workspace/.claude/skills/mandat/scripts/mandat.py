@@ -685,6 +685,9 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     regles = charger_config(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
     montants = calculer(fiche, reglages)
+    alerte_ville = _carte("alerte_commune", fiche, fiche_path.parent)
+    if alerte_ville:
+        montants["alertes"].append(alerte_ville)
 
     agence = charger_config(_chemin_reglage(reglages["agence"]))
     html = rendre_html(
@@ -693,7 +696,7 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     cible_brouillon = fiche_path.parent / f"{fiche_path.stem}-brouillon.html"
     ecrire_atomique(cible_brouillon, html.encode("utf-8"))
 
-    return {
+    resultat = {
         "ok": True,
         "manquants": manquants,
         "inconnus": inconnus,
@@ -702,6 +705,22 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
         "ecart_estimation_pct": montants["ecart_estimation_pct"],
         "alertes": montants["alertes"],
     }
+    _carte("ecrire_carte", fiche_path, resultat)
+    return resultat
+
+
+def _carte(fonction: str, *arguments):
+    """Appelle carte_mandat.<fonction> (carte à l'écran, contrôle de la ville).
+
+    Proposition de Cindy : si le module manque ou échoue, le mandat continue
+    exactement comme avant, sans carte ni alerte.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import carte_mandat
+        return getattr(carte_mandat, fonction)(*arguments)
+    except Exception:
+        return None
 
 
 # --- Registre et validation (commande `valider`) ----------------------------
@@ -963,6 +982,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     contenu_fiche = json.dumps(fiche_numerotee, ensure_ascii=False, indent=2) + "\n"
     ecrire_atomique(fiche_path, contenu_fiche.encode("utf-8"))
 
+    _carte("ecrire_carte", fiche_path, {"numero_mandat": numero, **montants})
     return {"ok": True, "numero_mandat": numero}
 
 
