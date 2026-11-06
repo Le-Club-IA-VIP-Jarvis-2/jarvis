@@ -215,7 +215,7 @@ def ligne_dvf(d: dict | None) -> str:
                          else f"prix médian {euros(r['valeur'])}")
         evolution = _evolution_courte(r.get("evolution_pct"))
         return (f'<span class="dvf">{prix}Secteur : <b>{e(valeur_repere)}</b>{", " + e(evolution) if evolution else ""}'
-                f'<small class="ecart">notaires d&#x27;Alsace-Moselle, ventes {e(r["periode"])}</small></span>')
+                f'<small class="ecart">notaires d&#x27;Alsace-Moselle, {e(r["periode"])}</small></span>')
     t = d.get("tendance") or {}
     evolution = _evolution_courte(t.get("evolution_pct"))
     return (f'<span class="dvf">{prix}Secteur : <b>{e(euros(d["mediane_m2"]))}/m²</b>{", " + e(evolution) if evolution else ""}'
