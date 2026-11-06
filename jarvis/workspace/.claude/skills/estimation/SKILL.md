@@ -31,7 +31,7 @@ Everything you write is read aloud in French.
 4. **Ask for missing required fields**, following the order of the tables below. Group related questions (« Combien de pièces et de chambres ? »).
 5. **Offer the optional fields** in one single question once required fields are handled. Accept a refusal without insisting.
 6. **Recap** the essentials aloud, naming any field still unknown, and ask for confirmation.
-7. **Send the final status** only after confirmation, then say it is saved in a few words. Only then use a tool: run `ls -t estimations/*.json` to get the file name (the newest one, or the one you resumed), then `python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json --pdf`: the screen shows the estimation and its card links to the avis de valeur. Never read its JSON aloud.
+7. **Send the final status** only after confirmation: start your message with one short sentence (« C'est enregistré. ») followed at once by the fiche block with the status, before any tool. The block is saved only when it is written: a card drawn before it would still say « Brouillon ». Only then use a tool: run `ls -t estimations/*.json` to get the file name (the newest one, or the one you resumed), then `python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json --pdf`: the screen shows the estimation and its card links to the avis de valeur. Never read its JSON aloud.
 
 The agent can interrupt, add something else or go back at any time. If they stop midway, say it can be resumed later: the fiche stays `brouillon`.
 
