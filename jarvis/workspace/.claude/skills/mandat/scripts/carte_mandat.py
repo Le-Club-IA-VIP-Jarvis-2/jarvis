@@ -26,7 +26,7 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI.parents[1] / "acquereur" / "scripts"))
 
-from gabarit_carte import e, page, photo_illustration, picto  # noqa: E402
+from gabarit_carte import badge_dpe, e, page, photo_illustration, picto  # noqa: E402
 
 LIBELLES = {
     "proprietaires": "Propriétaires", "civilite": "Civilité", "nom": "Nom", "prenom": "Prénoms",
@@ -97,7 +97,8 @@ def carte_html(fiche: dict, nom_fiche: str, resultat: dict, pdf: str | None) -> 
     type_bien = _valeur(b, "type_bien")
     photo = photo_illustration(type_bien, nom_fiche)
     photo_html = (f'<figure class="photo-bien"><img src="{photo}" alt="Photo d&#x27;illustration du bien">'
-                  f'<figcaption>Photo d&#x27;illustration</figcaption></figure>' if photo else "")
+                  f'<figcaption>Photo d&#x27;illustration</figcaption>{badge_dpe(_valeur(b, "dpe"))}</figure>'
+                  if photo else "")
 
     prix = _euros(_valeur(b, "prix_vente_eur"))
     honoraires = _euros(resultat.get("honoraires_ttc_eur") or _valeur(f, "honoraires_ttc_eur"))
