@@ -14,7 +14,7 @@ import base64
 import pathlib
 
 from commun import euros, valeur
-from gabarit_carte import badge_origine, e, page, photo_illustration, picto
+from gabarit_carte import badge_dpe, badge_origine, e, page, photo_illustration, picto
 from rapprochement import resume_criteres
 
 # À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
@@ -145,6 +145,14 @@ def faits(r: dict) -> str:
     return " · ".join(morceaux) or e(r["titre"])
 
 
+def _dpe(r: dict) -> str | None:
+    """La lettre DPE du bien, lue dans ses atouts (« DPE C ») ou dans sa fiche."""
+    for t in list(r.get("criteres_ok") or []) + list(r.get("atouts") or []):
+        if isinstance(t, str) and t.startswith("DPE ") and len(t) == 5:
+            return t[-1]
+    return valeur(((r.get("fiche_bien") or {}).get("bien")), "dpe")
+
+
 def _bien(r: dict) -> str:
     pastilles = [f'<span class="pastille ok">{e(t)}</span>' for t in r["criteres_ok"]]
     pastilles += [f'<span class="pastille">{e(t)}</span>' for t in r["atouts"] if t not in r["criteres_ok"]]
@@ -160,7 +168,7 @@ def _bien(r: dict) -> str:
     return (f'<li class="bien{" proche" if proche else ""}" role="button" tabindex="0" '
             f'data-bien="{e(r["ref"])}" aria-label="{e(aria)}">'
             f'<div class="visuel">{visuel}<span class="rang">{e(r["rang"])}</span>'
-            f'{badge_origine(r.get("origine", ""))}</div>'
+            f'{badge_origine(r.get("origine", ""))}{badge_dpe(_dpe(r))}</div>'
             f'<div class="corps">'
             f'<div class="prix-ligne"><span class="gros">{e(r["prix"])}</span><span class="ref">réf. {e(r["ref"])}</span></div>'
             f'<div class="titre-bien">{faits_titre(r)}</div>'

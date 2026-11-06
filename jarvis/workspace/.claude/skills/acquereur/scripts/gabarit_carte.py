@@ -214,6 +214,37 @@ def photo_illustration(type_bien: str | None, cle: str = "") -> str | None:
     return "data:image/jpeg;base64," + base64.b64encode(choix.read_bytes()).decode("ascii")
 
 
+# Étiquette DPE posée sur la photo : la lettre dans la couleur officielle de l'étiquette énergie.
+DPE_COULEURS = {"A": ("#009c6d", "#fff"), "B": ("#52b153", "#fff"), "C": ("#78bd76", "#0b1a0f"),
+                "D": ("#f4e70f", "#1d1a00"), "E": ("#f0b50f", "#1d1400"), "F": ("#eb8235", "#1d0d00"),
+                "G": ("#d7221f", "#fff")}
+STYLE_DPE = """
+.dpe { position: absolute; z-index: 1; display: inline-flex; align-items: flex-end; gap: 2px; padding: 6px 8px;
+       border-radius: 10px; background: rgba(5,7,13,.78); backdrop-filter: blur(6px);
+       border: 1px solid rgba(255,255,255,.16); line-height: 1; }
+.dpe .titre-dpe { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--texte-doux);
+                  margin-right: 6px; align-self: center; }
+.dpe i { display: grid; place-items: center; width: 15px; height: 16px; border-radius: 3px; font-style: normal;
+         font-size: 9.5px; font-weight: 700; opacity: .45; }
+.dpe i.classe { width: 24px; height: 26px; font-size: 14px; opacity: 1; border-radius: 4px;
+                box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+"""
+
+
+def badge_dpe(lettre, position: str = "right: var(--esp-3); bottom: var(--esp-3);") -> str:
+    """L'étiquette énergie sur la photo : les sept classes A à G en couleur, celle du bien en grand.
+
+    Rien si la classe n'est pas une lettre de A à G.
+    """
+    lettre = str(lettre or "").strip().upper()
+    if lettre not in DPE_COULEURS:
+        return ""
+    cases = "".join(f'<i class="{"classe" if x == lettre else ""}" style="background:{fond};color:{texte}">{x}</i>'
+                    for x, (fond, texte) in DPE_COULEURS.items())
+    return (f'<span class="dpe" style="{position}" role="img" aria-label="Classe énergie {lettre}">'
+            f'<span class="titre-dpe">DPE</span>{cases}</span>')
+
+
 def badge_origine(origine: str) -> str:
     """« Nouveau mandat », « Mandat du jour » ou « Stock agence » en badge."""
     if not origine:
@@ -226,5 +257,5 @@ def page(titre: str, corps: str, style: str = "", boutons: bool = False) -> str:
     """Une page de carte complète. Avec boutons=True, le script du pont est ajouté."""
     return (f'<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{style}</style></head>\n'
+            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{STYLE_DPE}{style}</style></head>\n'
             f'<body>\n{corps}\n{SCRIPT_PONT if boutons else ""}\n{SCRIPT_HAUTEUR}\n</body></html>\n')
