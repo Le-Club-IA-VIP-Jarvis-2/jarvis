@@ -219,20 +219,17 @@ DPE_COULEURS = {"A": ("#009c6d", "#fff"), "B": ("#52b153", "#fff"), "C": ("#78bd
                 "D": ("#f4e70f", "#1d1a00"), "E": ("#f0b50f", "#1d1400"), "F": ("#eb8235", "#1d0d00"),
                 "G": ("#d7221f", "#fff")}
 STYLE_DPE = """
-.dpe { position: absolute; z-index: 1; display: inline-flex; align-items: flex-end; gap: 2px; padding: 6px 8px;
-       border-radius: 10px; background: rgba(5,7,13,.78); backdrop-filter: blur(6px);
-       border: 1px solid rgba(255,255,255,.16); line-height: 1; }
-.dpe .titre-dpe { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: var(--texte-doux);
-                  margin-right: 6px; align-self: center; }
-.dpe i { display: grid; place-items: center; width: 15px; height: 16px; border-radius: 3px; font-style: normal;
-         font-size: 9.5px; font-weight: 700; opacity: .45; }
-.dpe i.classe { width: 24px; height: 26px; font-size: 14px; opacity: 1; border-radius: 4px;
-                box-shadow: 0 0 0 2px rgba(255,255,255,.9); }
+.dpe { position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 1px; padding: 3px 5px;
+       border-radius: 6px; background: rgba(5,7,13,.62); backdrop-filter: blur(4px); line-height: 1; }
+.dpe .titre-dpe { font-size: 8.5px; font-weight: 700; letter-spacing: .1em; color: var(--texte-doux); margin-right: 4px; }
+.dpe i { display: block; width: 5px; height: 8px; border-radius: 1px; font-size: 0; font-style: normal; opacity: .55; }
+.dpe i.classe { display: grid; place-items: center; width: 15px; height: 15px; font-size: 10px; font-weight: 700;
+                opacity: 1; border-radius: 3px; margin: 0 1px; }
 """
 
 
-def badge_dpe(lettre, position: str = "right: var(--esp-3); bottom: var(--esp-3);") -> str:
-    """L'étiquette énergie sur la photo : les sept classes A à G en couleur, celle du bien en grand.
+def badge_dpe(lettre, position: str = "right: var(--esp-2); bottom: var(--esp-2);") -> str:
+    """L'étiquette énergie sur la photo, discrète : une fine bande des sept couleurs A à G, la classe du bien en lettre.
 
     Rien si la classe n'est pas une lettre de A à G.
     """
