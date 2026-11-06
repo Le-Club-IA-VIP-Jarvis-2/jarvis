@@ -33,7 +33,7 @@ sys.path.insert(0, str(SKILLS / "acquereur" / "scripts"))
 
 import dvf  # noqa: E402
 from commun import PROJET, WORKSPACE, euros, lire_json, sortie_utf8, valeur  # noqa: E402
-from gabarit_carte import e, page, photo_illustration, picto  # noqa: E402
+from gabarit_carte import badge_dpe, e, page, photo_illustration, picto  # noqa: E402
 from reperes import texte_evolution  # noqa: E402
 
 sys.path.insert(0, str(SKILLS / "agence" / "scripts"))
@@ -273,7 +273,8 @@ def carte_html(fiche: dict, nom_fiche: str, workspace: pathlib.Path, pdf: str | 
                   if pdf else "")
     photo = photo_illustration(valeur(b, "type_bien"), nom_fiche)
     photo_html = (f'<figure class="photo-bien"><img src="{photo}" alt="Photo d&#x27;illustration du bien">'
-                  f'<figcaption>Photo d&#x27;illustration</figcaption></figure>' if photo else "")
+                  f'<figcaption>Photo d&#x27;illustration</figcaption>{badge_dpe(valeur(b, "dpe"))}</figure>'
+                  if photo else "")
     corps = f"""<header class="entete">
   <div class="visuel-bien"><span class="picto">{picto(valeur(b, "type_bien"))}</span>
   <div><div class="kicker">Estimation</div><h1>{e(titre)}</h1>
