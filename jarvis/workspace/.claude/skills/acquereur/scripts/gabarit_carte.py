@@ -14,7 +14,15 @@ Les textes visibles n'ont ni tiret long ni point-virgule (règle de l'équipe).
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
+import pathlib
+
+# Photos d'illustration par type de bien (fictives, générées par IA, sans marque ni personne).
+# Proposition de Cindy : les cartes d'estimation et de mandat n'ont pas de photo du bien,
+# elles prennent ici une photo du même type. Nom des fichiers : <type>-<n>.jpg.
+PHOTOS_TYPES = pathlib.Path(__file__).resolve().parents[6] / "data" / "acquereurs" / "docs" / "exemples" / "photos-types"
 
 # À reprendre par Daniel : couleurs, tailles et espacements de toutes les cartes.
 # Palette, police et lumière reprises de l'univers de l'orbe de Daniel
@@ -188,6 +196,19 @@ def e(texte) -> str:
 
 def picto(type_bien: str | None) -> str:
     return PICTO.get(type_bien or "", PICTO["autre"])
+
+
+def photo_illustration(type_bien: str | None, cle: str = "") -> str | None:
+    """Une photo d'illustration du type de bien, en data URI, toujours la même pour une même clé.
+
+    None si aucune photo de ce type n'existe : la carte garde alors son pictogramme.
+    """
+    nom = {"local_commercial": "immeuble", "autre": "maison"}.get(type_bien or "", type_bien or "")
+    photos = sorted(PHOTOS_TYPES.glob(f"{nom}-*.jpg")) if nom else []
+    if not photos:
+        return None
+    choix = photos[int(hashlib.sha1(cle.encode("utf-8")).hexdigest(), 16) % len(photos)]
+    return "data:image/jpeg;base64," + base64.b64encode(choix.read_bytes()).decode("ascii")
 
 
 def badge_origine(origine: str) -> str:
