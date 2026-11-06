@@ -1,0 +1,195 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-06",
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "madame"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Rousseau"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Élodie"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0622334455"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "elodie.rousseau@outlook.fr"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "45 cours Franklin Roosevelt, 69006 Lyon"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "45 cours Franklin Roosevelt"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69006"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "D"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 96
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 4
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "surface_terrain_m2": {
+      "etat": "sans_objet"
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 620000
+    }
+  },
+  "feature": {
+    "type_mandat": {
+      "etat": "renseigne",
+      "valeur": "simple"
+    },
+    "numero_mandat": {
+      "etat": "renseigne",
+      "valeur": 4
+    },
+    "lieu_signature": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "complement_adresse": {
+      "etat": "renseigne",
+      "valeur": "Bâtiment A, 3e étage, porte gauche"
+    },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "date_naissance": "1981-06-27",
+          "lieu_naissance": "Lyon",
+          "nationalite": "française"
+        }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "situation": "celibataire"
+        }
+      ]
+    },
+    "residence_fiscale": {
+      "etat": "renseigne",
+      "valeur": "France"
+    },
+    "copropriete": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "numero": "21",
+          "description": "Appartement de 4 pièces",
+          "tantiemes": "145/10000",
+          "principal": true,
+          "surface_privative_m2": 96
+        },
+        {
+          "numero": "52",
+          "description": "Cave",
+          "tantiemes": "4/10000",
+          "principal": false
+        }
+      ]
+    },
+    "occupation": {
+      "etat": "renseigne",
+      "valeur": "libre"
+    },
+    "estimation_agent_eur": {
+      "etat": "sans_objet"
+    },
+    "honoraires_ttc_eur": {
+      "etat": "renseigne",
+      "valeur": 24800
+    },
+    "honoraires_charge": {
+      "etat": "renseigne",
+      "valeur": "vendeur"
+    },
+    "detail_prix": {
+      "etat": "renseigne",
+      "valeur": "Appartement haussmannien, balcon filant"
+    },
+    "duree_initiale_mois": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "duree_maximale_mois": {
+      "etat": "renseigne",
+      "valeur": 24
+    },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": [
+        "dossier de présentation",
+        "photos",
+        "vitrine",
+        "site de l'agence",
+        "sites immobiliers"
+      ]
+    },
+    "duree_vitrine_jours": {
+      "etat": "renseigne",
+      "valeur": 30
+    },
+    "frequence_compte_rendu": {
+      "etat": "renseigne",
+      "valeur": "une fois par semaine"
+    },
+    "statut_mandat": {
+      "etat": "renseigne",
+      "valeur": "valide"
+    },
+    "valide_le": {
+      "etat": "renseigne",
+      "valeur": "2026-11-06"
+    }
+  },
+  "modifie_le": "2026-11-06"
+}

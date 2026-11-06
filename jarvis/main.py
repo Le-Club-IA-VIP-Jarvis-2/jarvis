@@ -826,6 +826,20 @@ async def index():
     return FileResponse(ROOT / "static" / "index.html")
 
 
+def installer_portefeuille() -> None:
+    """Portefeuille de départ de l'agence (mandats versionnés dans data/mandats/docs/portefeuille/),
+    comme le stock de biens : installé une seule fois, jamais par-dessus un registre existant.
+    Appelé au lancement du serveur seulement (pas à l'import : les tests gardent un dossier vide)."""
+    try:
+        sys.path.insert(0, str(WORKDIR / ".claude" / "skills" / "mandat" / "scripts"))
+        import portefeuille  # noqa: E402
+        copies = portefeuille.installer(WORKDIR)
+        if copies:
+            log.info("Portefeuille de départ installé : %d fichiers", len(copies))
+    except Exception as exc:  # le démarrage ne dépend jamais de ce confort
+        log.warning("Portefeuille de départ non installé : %s", exc)
+
+
 if __name__ == "__main__":
     import threading
     import webbrowser
@@ -837,4 +851,5 @@ if __name__ == "__main__":
     if os.environ.get("JARVIS_OPEN_BROWSER", "true").lower() == "true":
         threading.Timer(1.5, webbrowser.open, [url]).start()
     # Jamais exposé directement sur le réseau : voir HOST.
+    installer_portefeuille()
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

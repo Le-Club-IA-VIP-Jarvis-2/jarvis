@@ -1,0 +1,214 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-06",
+  "feature": {
+    "type_mandat": {
+      "etat": "renseigne",
+      "valeur": "simple"
+    },
+    "numero_mandat": {
+      "etat": "renseigne",
+      "valeur": 1
+    },
+    "residence_fiscale": {
+      "etat": "renseigne",
+      "valeur": "France"
+    },
+    "occupation": {
+      "etat": "renseigne",
+      "valeur": "libre"
+    },
+    "honoraires_charge": {
+      "etat": "renseigne",
+      "valeur": "vendeur"
+    },
+    "duree_initiale_mois": {
+      "etat": "renseigne",
+      "valeur": 6
+    },
+    "duree_maximale_mois": {
+      "etat": "renseigne",
+      "valeur": 24
+    },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": [
+        "dossier de présentation",
+        "photos",
+        "vidéo",
+        "vitrine",
+        "panneau",
+        "site de l'agence",
+        "sites immobiliers",
+        "réseaux sociaux"
+      ]
+    },
+    "duree_vitrine_jours": {
+      "etat": "renseigne",
+      "valeur": 45
+    },
+    "frequence_compte_rendu": {
+      "etat": "renseigne",
+      "valeur": "une fois par semaine"
+    },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "date_naissance": "1970-11-06",
+          "lieu_naissance": "Lyon",
+          "nationalite": "française"
+        }
+      ]
+    },
+    "complement_adresse": {
+      "etat": "sans_objet"
+    },
+    "estimation_agent_eur": {
+      "etat": "renseigne",
+      "valeur": 350000
+    },
+    "honoraires_pourcentage": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "situation": "celibataire"
+        }
+      ]
+    },
+    "copropriete": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "lots": {
+      "etat": "sans_objet"
+    },
+    "honoraires_ttc_eur": {
+      "etat": "renseigne",
+      "valeur": 17500
+    },
+    "statut_mandat": {
+      "etat": "renseigne",
+      "valeur": "valide"
+    },
+    "valide_le": {
+      "etat": "renseigne",
+      "valeur": "2026-11-06"
+    }
+  },
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "madame"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Marie"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0607060707"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "marie.j@gmail.com"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "15 rue de la Paix, Lyon"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Justine"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "15 rue de la Paix"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69001"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "maison"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "B"
+    },
+    "annee_construction": {
+      "etat": "renseigne",
+      "valeur": 1990
+    },
+    "etat_general": {
+      "etat": "renseigne",
+      "valeur": "renove"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 150
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "surface_terrain_m2": {
+      "etat": "renseigne",
+      "valeur": 50
+    },
+    "exterieur": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "jardin plein sud, terrasse, piscine"
+      }
+    },
+    "parking": {
+      "etat": "renseigne",
+      "valeur": {
+        "present": true,
+        "detail": "garage"
+      }
+    },
+    "chauffage_mode": {
+      "etat": "renseigne",
+      "valeur": "individuel"
+    },
+    "chauffage_energie": {
+      "etat": "renseigne",
+      "valeur": "gaz"
+    },
+    "taxe_fonciere_annuelle_eur": {
+      "etat": "renseigne",
+      "valeur": 1200
+    },
+    "exposition": {
+      "etat": "renseigne",
+      "valeur": "plein sud"
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 350000
+    }
+  },
+  "modifie_le": "2026-11-06"
+}

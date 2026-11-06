@@ -1,0 +1,195 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-06",
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "madame"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Benali"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Sofia"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0644556677"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "sofia.benali@gmail.com"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "18 rue Paul Bert, 69003 Lyon"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "18 rue Paul Bert"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "69003"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "appartement"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "B"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 64
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "surface_terrain_m2": {
+      "etat": "sans_objet"
+    },
+    "etage": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 298000
+    }
+  },
+  "feature": {
+    "type_mandat": {
+      "etat": "renseigne",
+      "valeur": "simple"
+    },
+    "numero_mandat": {
+      "etat": "renseigne",
+      "valeur": 5
+    },
+    "lieu_signature": {
+      "etat": "renseigne",
+      "valeur": "Lyon"
+    },
+    "complement_adresse": {
+      "etat": "renseigne",
+      "valeur": "Bâtiment B, 5e étage, porte 52"
+    },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "date_naissance": "1990-02-14",
+          "lieu_naissance": "Villeurbanne",
+          "nationalite": "française"
+        }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "situation": "pacse"
+        }
+      ]
+    },
+    "residence_fiscale": {
+      "etat": "renseigne",
+      "valeur": "France"
+    },
+    "copropriete": {
+      "etat": "renseigne",
+      "valeur": true
+    },
+    "lots": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "numero": "33",
+          "description": "Appartement de 3 pièces",
+          "tantiemes": "98/10000",
+          "principal": true,
+          "surface_privative_m2": 64
+        },
+        {
+          "numero": "71",
+          "description": "Place de stationnement",
+          "tantiemes": "6/10000",
+          "principal": false
+        }
+      ]
+    },
+    "occupation": {
+      "etat": "renseigne",
+      "valeur": "libre"
+    },
+    "estimation_agent_eur": {
+      "etat": "sans_objet"
+    },
+    "honoraires_ttc_eur": {
+      "etat": "renseigne",
+      "valeur": 14900
+    },
+    "honoraires_charge": {
+      "etat": "renseigne",
+      "valeur": "vendeur"
+    },
+    "detail_prix": {
+      "etat": "renseigne",
+      "valeur": "Appartement récent avec ascenseur et parking"
+    },
+    "duree_initiale_mois": {
+      "etat": "renseigne",
+      "valeur": 6
+    },
+    "duree_maximale_mois": {
+      "etat": "renseigne",
+      "valeur": 24
+    },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": [
+        "dossier de présentation",
+        "photos",
+        "vitrine",
+        "site de l'agence",
+        "sites immobiliers"
+      ]
+    },
+    "duree_vitrine_jours": {
+      "etat": "renseigne",
+      "valeur": 30
+    },
+    "frequence_compte_rendu": {
+      "etat": "renseigne",
+      "valeur": "une fois par semaine"
+    },
+    "statut_mandat": {
+      "etat": "renseigne",
+      "valeur": "valide"
+    },
+    "valide_le": {
+      "etat": "renseigne",
+      "valeur": "2026-11-06"
+    }
+  },
+  "modifie_le": "2026-11-06"
+}
