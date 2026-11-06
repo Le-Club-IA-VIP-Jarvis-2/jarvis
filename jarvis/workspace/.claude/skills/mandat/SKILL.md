@@ -166,7 +166,45 @@ If `alertes` says the city does not match the postal code, read the city back sp
 
 Save to `mandats/<YYYY-MM-DD>-<NN>.json` in the working directory, where `NN` is the next free two-digit number for that day. No personal data in the file name.
 
-The file follows `data/schema/commun.schema.json`, with `type_fiche` set to `mandat`. Examples of the exact structure, including `feature.etat_civil`, `feature.situation_familiale` and `feature.lots`: `../../data/mandats/docs/exemples/`.
+The file follows `data/schema/commun.schema.json`, with `type_fiche` set to `mandat`. Every field is `{ "etat": ..., "valeur": ... }`. The structure below is complete: do not read the examples or the schema to find it (it costs the agent about 15 seconds of silence). Full examples remain in `../../data/mandats/docs/exemples/` if a case is not covered here.
+
+```json
+{
+  "version_schema": 1, "type_fiche": "mandat", "statut_saisie": "brouillon", "cree_le": "2026-11-06",
+  "proprietaires": [
+    { "civilite": { "etat": "renseigne", "valeur": "madame" }, "nom": { "etat": "renseigne", "valeur": "Exemple" },
+      "prenom": { "etat": "renseigne", "valeur": "Julie Marie" }, "telephone": { "etat": "renseigne", "valeur": "0611223344" },
+      "email": { "etat": "renseigne", "valeur": "julie.exemple@exemple.fr" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "8 rue des Acacias, 68330 Huningue" } }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "8 rue des Acacias" }, "code_postal": { "etat": "renseigne", "valeur": "68330" },
+    "ville": { "etat": "renseigne", "valeur": "Huningue" }, "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "dpe": { "etat": "renseigne", "valeur": "C" }, "prix_vente_eur": { "etat": "renseigne", "valeur": 345000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" }, "numero_mandat": { "etat": "sans_objet" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "Bâtiment A, porte 3" },
+    "etat_civil": { "etat": "renseigne", "valeur": [
+      { "date_naissance": "1975-05-12", "lieu_naissance": "Mulhouse", "nationalite": "française", "profession": "infirmière" } ] },
+    "situation_familiale": { "etat": "renseigne", "valeur": [
+      { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Mulhouse" } ] },
+    "copropriete": { "etat": "renseigne", "valeur": true },
+    "lots": { "etat": "renseigne", "valeur": [
+      { "numero": "14", "description": "Appartement de 3 pièces", "tantiemes": "120/10000", "principal": true, "surface_privative_m2": 72.4 },
+      { "numero": "38", "description": "Cave", "principal": false } ] },
+    "estimation_agent_eur": { "etat": "renseigne", "valeur": 340000 },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 15000 }, "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" },
+    "residence_fiscale": { "etat": "renseigne", "valeur": "France" }, "occupation": { "etat": "renseigne", "valeur": "libre" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 }, "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 },
+    "actions_commerciales": { "etat": "renseigne", "valeur": ["dossier de présentation", "photos", "vidéo", "vitrine", "panneau", "site de l'agence", "sites immobiliers", "réseaux sociaux"] },
+    "duree_vitrine_jours": { "etat": "renseigne", "valeur": 45 },
+    "frequence_compte_rendu": { "etat": "renseigne", "valeur": "une fois par semaine" }
+  }
+}
+```
+
+A maison: `"complement_adresse": { "etat": "sans_objet" }`, and without copropriété `"copropriete": { "etat": "renseigne", "valeur": false }` with `"lots": { "etat": "sans_objet" }`. A single person: `"situation": "celibataire"` with no `regime_matrimonial`. Two owners: two entries in `proprietaires`, `etat_civil` and `situation_familiale`, in the same order.
 
 Values of `statut_saisie`:
 
