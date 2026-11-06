@@ -23,6 +23,9 @@ import pathlib
 # Proposition de Cindy : les cartes d'estimation et de mandat n'ont pas de photo du bien,
 # elles prennent ici une photo du même type. Nom des fichiers : <type>-<n>.jpg.
 PHOTOS_TYPES = pathlib.Path(__file__).resolve().parents[6] / "data" / "acquereurs" / "docs" / "exemples" / "photos-types"
+# Villa avec piscine, maison alsacienne, maison de ville, corps de ferme : réservées aux annonces de ce
+# sous-type (generer_flux_demo.py), jamais prises au hasard pour une maison ordinaire.
+PHOTOS_SOUS_TYPES = {"maison-4", "maison-5", "maison-6", "maison-7"}
 
 # À reprendre par Daniel : couleurs, tailles et espacements de toutes les cartes.
 # Palette, police et lumière reprises de l'univers de l'orbe de Daniel
@@ -204,7 +207,7 @@ def photo_illustration(type_bien: str | None, cle: str = "") -> str | None:
     None si aucune photo de ce type n'existe : la carte garde alors son pictogramme.
     """
     nom = {"local_commercial": "immeuble", "autre": "maison"}.get(type_bien or "", type_bien or "")
-    photos = sorted(PHOTOS_TYPES.glob(f"{nom}-*.jpg")) if nom else []
+    photos = sorted(p for p in PHOTOS_TYPES.glob(f"{nom}-*.jpg") if p.stem not in PHOTOS_SOUS_TYPES) if nom else []
     if not photos:
         return None
     choix = photos[int(hashlib.sha1(cle.encode("utf-8")).hexdigest(), 16) % len(photos)]

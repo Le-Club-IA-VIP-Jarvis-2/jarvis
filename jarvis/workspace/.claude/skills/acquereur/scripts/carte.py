@@ -14,7 +14,7 @@ import base64
 import pathlib
 
 from commun import euros, valeur
-from gabarit_carte import badge_origine, e, page, picto
+from gabarit_carte import badge_origine, e, page, photo_illustration, picto
 from rapprochement import resume_criteres
 
 # À reprendre par Daniel : les variables communes sont dans gabarit_carte.VARIABLES.
@@ -249,6 +249,15 @@ def photo_en_ligne(workspace: pathlib.Path, nom: str | None) -> str | None:
     if mime and f.is_file() and f.stat().st_size < 400_000:
         return f"data:{mime};base64," + base64.b64encode(f.read_bytes()).decode()
     return None
+
+
+def photo_du_bien(workspace: pathlib.Path, r: dict) -> str | None:
+    """Sa photo, ou à défaut une photo d'illustration du même type (un mandat de l'équipe n'a pas de photo).
+
+    La clé est le nom de la fiche du mandat : la carte du mandat montre la même photo.
+    """
+    cle = r["ref"].removeprefix("mandat-") + ".json" if str(r.get("ref", "")).startswith("mandat-") else str(r.get("ref"))
+    return photo_en_ligne(workspace, r.get("photo")) or photo_illustration(r.get("type_bien"), cle)
 
 
 TYPES_BIEN = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",

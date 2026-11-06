@@ -34,7 +34,7 @@ from email.utils import format_datetime
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import envoi  # noqa: E402
-from carte import mail_html, mail_texte, nom_contact, photo_en_ligne  # noqa: E402
+from carte import mail_html, mail_texte, nom_contact, photo_du_bien  # noqa: E402
 from carte_mail import carte_mail_html  # noqa: E402
 from documents_pdf import pdf_selection  # noqa: E402
 from commun import (WORKSPACE, champ, echec, ecrire_json, lire_json, renseigne,  # noqa: E402
@@ -117,7 +117,7 @@ def main() -> None:
     maintenant = dt.datetime.now().astimezone()
     n = len(retenus)
     for r in retenus:
-        r["photo_data"] = photo_en_ligne(workspace, r.get("photo"))
+        r["photo_data"] = photo_du_bien(workspace, r)
     nom = nom_contact(fiche)
     pdf = pdf_selection(workspace, chemin.name, nom, [c["texte"] for c in resume_criteres(fiche)], retenus)
     pj = ({"nom": pdf.name, "taille": pdf.stat().st_size, "chemin": pdf.relative_to(workspace).as_posix()}
