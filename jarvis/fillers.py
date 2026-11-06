@@ -7,7 +7,7 @@ d'outil, de fichier ou de commande, et jamais d'annonce d'une action qui n'a pas
 import random
 from dataclasses import dataclass
 
-READ_TOOLS = {"Read", "Glob", "Grep", "NotebookRead"}
+READ_TOOLS = {"Read", "Glob", "Grep", "NotebookRead", "file_search"}
 WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 WEB_TOOLS = {"WebSearch", "WebFetch", "web_search", "web_fetch"}
 READ_COMMANDS = {"ls", "cat", "head", "tail", "wc", "grep", "find", "pwd", "cd"}

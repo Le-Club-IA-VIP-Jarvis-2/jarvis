@@ -229,7 +229,7 @@ class Hub:
             workdir=WORKDIR,
             system_prompt=(ROOT / "jarvis.md").read_text("utf-8"),
             model=AGENT_MODEL,
-            resume=state.get("session_id"),
+            resume=state.get("session_id") if AGENT_NAME != 'codex' or state.get('codex_tools_version') == 1 else None,
         ))
         self._pump = asyncio.create_task(self._pump_events(self.agent))
         try:
@@ -268,12 +268,13 @@ class Hub:
                 log.exception("Erreur en traitant l'événement %s", ev.kind)
 
     def _save_state(self, session_id: str | None) -> None:
-        save_state({"agent": AGENT_NAME, "session_id": session_id, "fiche": self.fiches.current})
+        save_state({"agent": AGENT_NAME, "session_id": session_id, "fiche": self.fiches.current,
+                    **({'codex_tools_version': 1} if AGENT_NAME == 'codex' else {})})
 
     async def _warn_fiche(self, reason: object) -> None:
         """Une fiche non enregistrée se dit à voix haute : l'utilisateur ne regarde pas l'écran."""
         log.error("Fiche non enregistrée : %s", reason)
-        if self.session:
+        if self.session and self.session.speaker:
             self.session.speaker.say("Attention, la fiche n'a pas été enregistrée. ")
             self.session.speaker.end()
             await self.session.on_error(f"Fiche non enregistrée : {reason}")

@@ -30,6 +30,7 @@ def npm_cli(name: str, package: str, entry: str) -> list[str]:
 
 
 class OneShotAgent(Agent):
+    prompt_via_stdin = False
     def __init__(self, config):
         super().__init__(config)
         self._queue: asyncio.Queue[str] = asyncio.Queue()
@@ -96,15 +97,19 @@ class OneShotAgent(Agent):
 
     async def _run(self, prompt: str) -> None:
         self._proc = proc = await asyncio.create_subprocess_exec(
-            *self.command(prompt),
+            *self.command('-' if self.prompt_via_stdin else prompt),
             cwd=self.config.workdir,
-            stdin=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE if self.prompt_via_stdin else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
             limit=16 * 1024 * 1024,
             **popen_kwargs(),
         )
         stderr_task = asyncio.create_task(proc.stderr.read())
+        if self.prompt_via_stdin:
+            proc.stdin.write(prompt.encode('utf-8'))
+            await proc.stdin.drain()
+            proc.stdin.close()
         if self._interrupted:
             await asyncio.to_thread(kill_tree, proc)
         other = []  # lignes non JSON : souvent un message d'erreur ou de connexion

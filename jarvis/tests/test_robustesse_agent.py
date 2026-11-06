@@ -22,6 +22,7 @@ async def prochain(agent, kind, delai=10):
     return await asyncio.wait_for(attendre(), delai)
 
 
+@pytest.mark.skipif(sys.platform == 'win32', reason='Ce faux lanceur Claude utilise un script shell POSIX ; le runtime local utilise Codex.')
 def test_relance_apres_plantage(tmp_path, monkeypatch):
     lanceur = tmp_path / "claude"
     lanceur.write_text(f"#!/bin/sh\nexec {sys.executable} {FAUX} \"$@\"\n")
@@ -60,7 +61,7 @@ class FauxSpeaker:
     def say(self, t):
         self._bloc += t
 
-    def say_waiting(self, t, phase):
+    def say_waiting(self, t, phase, is_current=None):
         """Phrase d'attente avec l'état visuel de l'orbe (travail de Daniel)."""
         self.dit.append(t.strip())
         self.phases.append(phase)

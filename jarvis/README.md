@@ -1,5 +1,7 @@
 # JARVIS x Gradium : le kit de départ du Projet Jarvis
 
+> **Branche Daniel — Claude ou Codex :** lire le [guide d'intégration](docs/integration-daniel.md) pour les corrections, le démarrage avec Codex et les points à vérifier avec Claude. Les sections du kit ci-dessous décrivent principalement Claude Code ; elles ne signifient pas que Codex est obligatoire ou que Claude a été remplacé.
+
 > **Graphisme :** l'orbe et ses états sont décrits dans [graphisme de l'orbe](docs/graphisme-orbe.md) (travail de Daniel).
 
 > Ce guide vient du kit d'origine. Pour les règles de ce projet (branches, conception, données), [CONTRIBUTING.md](../CONTRIBUTING.md) fait référence.
