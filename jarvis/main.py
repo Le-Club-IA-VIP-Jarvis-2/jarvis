@@ -485,12 +485,14 @@ def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
-    def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False):
+    def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False,
+                 api_key: str | None = None):
         self.ws = ws
         self.listener = self.speaker = None
+        self.cle_perso = api_key is not None  # clé collée dans les paramètres de la page
         if not text_only:
             self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
-                                                       api_key=GRADIUM_API_KEY)
+                                                       api_key=api_key or GRADIUM_API_KEY)
             self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
                                      self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
                                      horizon=END_OF_TURN_HORIZON,
@@ -528,6 +530,8 @@ class VoiceSession:
         return time.monotonic() < self.playback_end
 
     async def on_error(self, message: str) -> None:
+        if self.cle_perso and "Gradium" in message:
+            message += " (avec la clé Gradium des paramètres : vérifie-la ou retire-la)"
         await self.send_json({"type": "error", "message": message})
 
     async def shut_up(self) -> None:
@@ -718,6 +722,23 @@ async def lifespan(_app):
 app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
 
 
+# Clé Gradium de remplacement : collée dans les paramètres, gardée par ce navigateur
+# seulement, envoyée à chaque démarrage. Sert quand la clé du .env n'a plus de crédits.
+# Jamais écrite sur le disque ni dans les journaux.
+CLE_GRADIUM = re.compile(r"[A-Za-z0-9_.\-]{8,200}")
+
+
+def cle_gradium(start: dict) -> str | None:
+    """La clé des paramètres de la page, ou None pour celle du .env.
+    ValueError si ce qui a été collé n'a pas la forme d'une clé."""
+    cle = start.get("gradium_key")
+    if cle is None or (isinstance(cle, str) and not cle.strip()):
+        return None
+    if not isinstance(cle, str) or not CLE_GRADIUM.fullmatch(cle.strip()):
+        raise ValueError("clé Gradium des paramètres invalide")
+    return cle.strip()
+
+
 def allowed_origin(origin: str | None) -> bool:
     # Le serveur peut lancer des actions sur ta machine : seule la page
     # servie par Jarvis lui-même a le droit de s'y connecter.
@@ -748,8 +769,15 @@ async def ws_endpoint(ws: fastapi.WebSocket):
     await ws.accept()
     start = await ws.receive_json()
     text_only = start.get("text_only") is True
-    if not GRADIUM_API_KEY and not text_only:
-        await ws.send_json({"type": "error", "message": "GRADIUM_API_KEY manquante dans .env"})
+    try:
+        api_key = cle_gradium(start)
+    except ValueError as exc:
+        await ws.send_json({"type": "error", "message": f"{exc} : corrige-la ou retire-la"})
+        await ws.close()
+        return
+    if not (api_key or GRADIUM_API_KEY) and not text_only:
+        await ws.send_json({"type": "error", "message": "Clé Gradium manquante : GRADIUM_API_KEY dans .env, "
+                                                        "ou une clé dans les paramètres"})
         await ws.close()
         return
     # Une seule page à la fois. Une nouvelle page ne coupe jamais en silence celle
@@ -761,7 +789,8 @@ async def ws_endpoint(ws: fastapi.WebSocket):
             return
         with contextlib.suppress(Exception):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
-    session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only)
+    session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only,
+                           api_key=api_key)
     HUB.session = session
     # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
     # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la

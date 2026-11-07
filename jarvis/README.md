@@ -32,6 +32,8 @@ Fonctionne sur Windows, Mac et Linux.
 
 La première fois, le script installe tout et crée le fichier `.env` : mets-y ta clé (`GRADIUM_API_KEY=...`) puis relance. La page http://127.0.0.1:8000 s'ouvre toute seule : clique sur l'orbe, autorise le micro, parle.
 
+Plus de crédits sur la clé du `.env` ? Dans la roue crantée, « Clé Gradium » prend une autre clé (celle d'un collègue, par exemple) sans toucher au serveur. Elle reste dans ce navigateur seulement, et s'applique au prochain démarrage de la voix. « Revenir à la clé par défaut » la retire.
+
 <details>
 <summary>Installation à la main</summary>
 

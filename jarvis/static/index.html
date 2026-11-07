@@ -160,6 +160,9 @@
       <div id="reglages" role="dialog" aria-label="Paramètres" hidden>
         <h2>Paramètres</h2>
         <label class="reglage">Voix de Jarvis <select id="voice"></select></label>
+        <label class="reglage" title="Gardée dans ce navigateur seulement. Vide : la clé par défaut de Jarvis">Clé Gradium (si la clé par défaut n'a plus de crédits)
+          <input type="password" id="cleGradium" autocomplete="off" spellcheck="false" placeholder="Clé par défaut"></label>
+        <button id="cleGradiumRetirer" class="reglage-bouton" type="button" hidden>Revenir à la clé par défaut</button>
         <label class="reglage case" title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho (sans casque)</label>
         <label class="reglage case" title="Montre ou cache le texte de la conversation à l'écran"><input type="checkbox" id="transcriptCase" checked> Afficher la conversation écrite</label>
         <button id="journalBtn" class="reglage-bouton" aria-controls="side" aria-expanded="false" title="Ce que fait Jarvis, action par action">Afficher l'activité</button>
@@ -350,6 +353,27 @@ for (const type of ["resize", "scroll"]) {
 placeOrb(false, false);
 
 /* ------------------------------------------------------------ config */
+// Clé Gradium de remplacement (paramètres) : gardée dans ce navigateur seulement,
+// envoyée au démarrage de la voix. Vide : la clé du .env du serveur.
+const CLE_GRADIUM = "jarvis.cleGradium";
+function cleGradium() {
+  try { return localStorage.getItem(CLE_GRADIUM) || ""; } catch { return ""; }
+}
+function afficherCleGradium() {
+  const cle = cleGradium();
+  $("cleGradium").value = "";
+  $("cleGradium").placeholder = cle ? `Clé perso active (…${cle.slice(-4)})` : "Clé par défaut";
+  $("cleGradiumRetirer").hidden = !cle;
+}
+function changerCleGradium(cle) {
+  try { cle ? localStorage.setItem(CLE_GRADIUM, cle) : localStorage.removeItem(CLE_GRADIUM); } catch { /* navigation privée */ }
+  afficherCleGradium();
+  if (running && voiceMode) setStatus("nouvelle clé Gradium : arrête puis relance la voix pour l'utiliser");
+}
+$("cleGradium").addEventListener("change", (e) => { const cle = e.target.value.trim(); if (cle) changerCleGradium(cle); });
+$("cleGradiumRetirer").onclick = () => changerCleGradium("");
+afficherCleGradium();
+
 async function loadInfo() {
   try {
     const info = await fetch("api/info").then((r) => r.json());
@@ -360,7 +384,7 @@ async function loadInfo() {
     }
     renderFiche(info.fiche);
     const c = info.checks, lines = [];
-    if (!c.gradium_key) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env");
+    if (!c.gradium_key && !cleGradium()) lines.push("Clé Gradium manquante : GRADIUM_API_KEY dans .env, ou une clé dans les paramètres");
     if (!c.agent_cli) lines.push(`Commande « ${c.agent_cli_name} » introuvable : installe l'agent`);
     $("checks").innerHTML = "";
     for (const l of lines) { const d = document.createElement("div"); d.textContent = l; $("checks").append(d); }
@@ -718,6 +742,7 @@ function connect(withVoice = false, takeover = false) {
   socket.onopen = () => {
     if (ws !== socket) return;
     socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover,
+                                 gradium_key: cleGradium() || null,
                                  carte: previous ? cartes.courante() : null }));
   };
   socket.onmessage = (ev) => {
