@@ -338,9 +338,15 @@ $("sayText").addEventListener("keydown", event => {
   if (event.key === "Escape") { event.target.blur(); placeOrb(false); }
 });
 const orbLayoutObserver = new ResizeObserver(() => placeOrb(orbDocked, false));
-for (const id of ["orbHome", "status", "transcript", "say"]) orbLayoutObserver.observe($(id));
+// #stage : la fiche qui s'ouvre à gauche le rétrécit et décale la saisie sans la redimensionner.
+for (const id of ["stage", "orbHome", "status", "carteWrap", "transcript", "say"]) orbLayoutObserver.observe($(id));
 window.addEventListener("resize", () => placeOrb(orbDocked, false));
 window.addEventListener("scroll", () => placeOrb(orbDocked, false), { passive: true });
+// Téléphone : le clavier remonte la saisie (--clavier, page.js) sans changer sa taille.
+// On attend l'image suivante pour lire sa position une fois la variable appliquée.
+for (const type of ["resize", "scroll"]) {
+  window.visualViewport?.addEventListener(type, () => requestAnimationFrame(() => placeOrb(orbDocked, false)));
+}
 placeOrb(false, false);
 
 /* ------------------------------------------------------------ config */
