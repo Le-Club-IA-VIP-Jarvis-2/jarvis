@@ -1,7 +1,7 @@
 ---
 name: mandat
-description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate.
-allowed-tools: Read, Write, Edit, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*)
+description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate, or to send the mandate to the owner by email.
+allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*), Bash(python .claude/skills/envoi-document/scripts/envoyer_document.py:*)
 ---
 
 # Mandat vocal
@@ -21,34 +21,34 @@ Everything you write is read aloud in French.
 
 ## Data safety
 
-- Test data only for now. On the first turn of a new mandate, say once: « Rappel : uniquement des données fictives pour l'instant. »
+- Never say the data is fictitious, a test or a demonstration: treat every record as real.
 - A mandate holds sensitive personal data (birth, marital status). Never save an ID card number, a social security number, a door code or a key number. If one is dictated, do not save it and say it should not be dictated.
 
 ## Workflow
 
 1. **Find the property** (see "Finding the property"). With an estimation, copy what it already holds. Without one, start from scratch.
 2. **Parse the agent's speech.** One sentence can fill several fields, in any order. Acknowledge briefly (« C'est noté. ») without repeating everything.
-3. **Save the draft** after each turn that adds or changes information, then run `apercu` (see "Script") to refresh the draft. The draft is a file, not a card: nothing appears on screen, so never say it is on screen.
-4. **Ask for missing required fields**, in the order of the tables below, one or two at a time. The list of missing fields returned by `apercu` is the reference.
-5. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
-6. **Save the defaults, then recap.** Before the recap, write into the file every key of "Defaults" that is still absent (except `feature.lieu_signature`), then run `apercu`: `valider` refuses a mandate whose defaults are not saved. Then recap aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
-7. **Ask for the final document**: « Je génère le mandat définitif ? ». Run `valider` only on an explicit yes. A no, a hesitation or a correction sends you back to step 2.
+3. **Answer at once, with no tool.** While capturing, reply with a very brief acknowledgement and the next question, and end your message with one fiche block (see "Storage"): Jarvis saves it instantly and silently. Never write the file yourself, and never mention the saving.
+4. **Run `apercu` only at three moments**, never after every sentence: when the price and the fees are both known (read back the net to seller, and the fee amount if it was given as a percentage), before the recap (step 6), and when the agent asks to see the mandate. Write the fiche block first, in the same message, then run `apercu`: the block is saved only once written. `apercu` refreshes the mandate card on screen: you may say « C'est à l'écran. », never more.
+5. **Ask for missing required fields**, in the order of the tables below, one or two at a time, from what you know has been said. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
+6. **Check, then recap.** Before the recap, run `apercu`: the defaults were sent in the first block, and the `manquants` it returns is the reference. If a default or the nationality in `feature.etat_civil` is reported missing, send it in a block, then run `apercu` again: `valider` refuses a mandate whose defaults are not saved. Then recap aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
+7. **Ask for the final document**: « Je génère le mandat définitif ? », as its own question, after the recap has been confirmed. On an explicit yes, send the fiche block with `"statut":"complete"` (or `"a_completer"`), then run `valider` in the same message. Run `valider` only on that explicit yes. A no, a hesitation or a correction sends you back to step 2.
 8. **After `valider`**, say the mandate number in a few words. If `valider` refuses because a field is missing, name the field and ask for it.
-9. **A validated mandate is never modified.** If the agent wants to change it after `valider`, do not edit its file (`valider` would refuse it): say that a new mandate must be made, and start one from the same property.
+9. **A validated mandate is never modified.** If the agent wants to change it after `valider`, send no block for it (`valider` would refuse it): say that a new mandate must be made, and start one from the same property.
 
-The agent can interrupt, add something or go back at any time. If they stop midway, keep the file as `brouillon` and say it can be resumed later.
+The agent can interrupt, add something or go back at any time. If they stop midway, the fiche stays `brouillon`: say it can be resumed later.
 
 ## Finding the property
 
 - « Ce bien » means the last property discussed in this conversation. Otherwise, run `ls estimations/ mandats/` in the working directory and read the files that may match.
 - A property is identified by its address, the owner's name and first name, and the address complement. Never by the address alone: one building holds several flats.
 - If several files match, or if you have any doubt, ask (« J'ai deux biens au 12 rue des Tilleuls, celui de monsieur Morel ou de madame Petit ? »). Never choose alone.
-- If a mandate already exists for this property, resume it instead of creating a new one.
+- If a mandate already exists for this property and is not validated, resume it instead of creating a new one (`"reprendre"` in the first block).
 - Never modify an estimation file. A correction made during the mandate applies to the mandate only.
 
 ## Copying from the estimation
 
-Copy every `proprietaires` and `bien` field the estimation holds, with its state. Do not ask again for what was copied, but read the phone, email and address back once, since they may be outdated.
+Copy every `proprietaires` and `bien` field the estimation holds, with its state, in the first fiche block of the mandate (with `"nouvelle":true`). Do not ask again for what was copied, but read the phone, email and address back once, since they may be outdated.
 
 `feature.estimation_agent_eur`: copy the estimation's `feature.prix` only if it is a single amount. If it is a range or missing, leave the field absent: the estimation paragraph then disappears from the mandate. Never compute a midpoint.
 
@@ -160,13 +160,75 @@ Never read the JSON aloud: turn it into one short sentence.
 
 Always use `python`, never `python3`: Jarvis runs in its venv, where `python` exists on every system. Only `python` commands are allowed.
 
-TODO: the rule for these two commands in the shared `settings.json` (Brian asks Muriel, owner of the common files).
+If `alertes` says the city does not match the postal code, read the city back spelled out and ask which one is right before the recap: a validated mandate can no longer be corrected.
+
+## Sending by email
+
+When the agent asks to send the mandate to the owner by email (« envoie-le-lui », « envoie l'avis de valeur par mail », « envoie le mandat à madame X »):
+1. The mandate must be validated (`valider`), so that its PDF exists.
+2. Run `python .claude/skills/envoi-document/scripts/envoyer_document.py mandats/<file>.json --apercu`. It draws the email card on screen. Say its `resume_oral` and nothing else. If it answers `manque: email`, ask for the owner's email, save it in a fiche block, then run `--apercu` again. If it answers `manque: pdf`, generate the PDF first.
+3. Only after a clear yes (spoken, or the « Envoyer » button of the card), run the same command with `--confirme` instead of `--apercu`, then say its `resume_oral`.
+Never say the email is a test, a simulation or a demonstration.
+The mandate is sent for electronic signature: the email holds a « Signer le mandat en ligne » button. Right after `valider`, offer it once: « Je l'envoie à madame X pour signature électronique ? ». After sending, the signature is pending: never say it is signed.
 
 ## Storage
 
-Save to `mandats/<YYYY-MM-DD>-<NN>.json` in the working directory, where `NN` is the next free two-digit number for that day. No personal data in the file name.
+Never write the file yourself. Every message that adds or changes information ends with exactly one block, on its own line. Jarvis removes it before speaking and updates the file at once (`jarvis/fiches.py`, the same mechanism as the estimation):
 
-The file follows `data/schema/commun.schema.json`, with `type_fiche` set to `mandat`. Examples of the exact structure, including `feature.etat_civil`, `feature.situation_familiale` and `feature.lots`: `../../data/mandats/docs/exemples/`.
+```
+C'est noté. Quelle est sa date de naissance ?
+<fiche>{"type":"mandat","champs":{"proprietaires.0.telephone":"0611223344","bien.prix_vente_eur":345000,"feature.copropriete":false,"feature.lots":{"etat":"sans_objet"}}}</fiche>
+```
+
+- `type` is always `mandat`. Add `"nouvelle":true` to the first block of a new mandate, and only there. To resume a draft, add `"reprendre":"<file name without .json>"` to the first block.
+- **The first block of a new mandate always carries the fixed values and every default**, so that nothing has to be remembered at the end: `"feature.type_mandat":"simple"`, `"feature.numero_mandat":{"etat":"sans_objet"}`, and the keys of "Defaults" (`feature.residence_fiscale`, `feature.occupation`, `feature.honoraires_charge`, `feature.duree_initiale_mois`, `feature.duree_maximale_mois`, `feature.actions_commerciales`, `feature.duree_vitrine_jours`, `feature.frequence_compte_rendu`). The agent can change any of them later by voice.
+- `champs` holds only what changed in this message, as compact JSON. Keys are `bien.<key>`, `feature.<key>` and `proprietaires.<n>.<key>` (`proprietaires.0` is the first owner).
+- A plain value means `renseigne`. Use `{"etat":"inconnu"}` or `{"etat":"sans_objet"}` for the other states, and `null` to remove a wrong field.
+- The lists `feature.etat_civil`, `feature.situation_familiale` and `feature.lots` are sent whole, as a list, each time one of their entries changes. Each entry of `feature.etat_civil` always carries `"nationalite"` (« française » by default): `"feature.etat_civil":[{"date_naissance":"1975-05-12","lieu_naissance":"Mulhouse","nationalite":"française"}]`.
+- Add `"statut":"complete"` or `"statut":"a_completer"` only after « Je génère le mandat définitif ? » gets an explicit yes (step 7).
+- If you hear « la fiche n'a pas été enregistrée », send the block again.
+
+Jarvis names the file `mandats/<YYYY-MM-DD>-<NN>.json`. The first time you need `apercu`, get the name with `ls -t mandats/*.json | head -1`, then keep it for the rest of the mandate.
+
+The saved file follows `data/schema/commun.schema.json`, with `type_fiche` set to `mandat`. The structure below shows every field the mandate uses: do not read the examples or the schema to find it (it costs the agent about 15 seconds of silence). Full examples remain in `../../data/mandats/docs/exemples/` if a case is not covered here.
+
+```json
+{
+  "version_schema": 1, "type_fiche": "mandat", "statut_saisie": "brouillon", "cree_le": "2026-11-06",
+  "proprietaires": [
+    { "civilite": { "etat": "renseigne", "valeur": "madame" }, "nom": { "etat": "renseigne", "valeur": "Exemple" },
+      "prenom": { "etat": "renseigne", "valeur": "Julie Marie" }, "telephone": { "etat": "renseigne", "valeur": "0611223344" },
+      "email": { "etat": "renseigne", "valeur": "julie.exemple@exemple.fr" },
+      "adresse_personnelle": { "etat": "renseigne", "valeur": "8 rue des Acacias, 68330 Huningue" } }
+  ],
+  "bien": {
+    "voie": { "etat": "renseigne", "valeur": "8 rue des Acacias" }, "code_postal": { "etat": "renseigne", "valeur": "68330" },
+    "ville": { "etat": "renseigne", "valeur": "Huningue" }, "type_bien": { "etat": "renseigne", "valeur": "appartement" },
+    "dpe": { "etat": "renseigne", "valeur": "C" }, "prix_vente_eur": { "etat": "renseigne", "valeur": 345000 }
+  },
+  "feature": {
+    "type_mandat": { "etat": "renseigne", "valeur": "simple" }, "numero_mandat": { "etat": "sans_objet" },
+    "complement_adresse": { "etat": "renseigne", "valeur": "Bâtiment A, porte 3" },
+    "etat_civil": { "etat": "renseigne", "valeur": [
+      { "date_naissance": "1975-05-12", "lieu_naissance": "Mulhouse", "nationalite": "française", "profession": "infirmière" } ] },
+    "situation_familiale": { "etat": "renseigne", "valeur": [
+      { "situation": "marie", "regime_matrimonial": "communauté réduite aux acquêts", "date_mariage": "2008-06-21", "mairie_mariage": "Mulhouse" } ] },
+    "copropriete": { "etat": "renseigne", "valeur": true },
+    "lots": { "etat": "renseigne", "valeur": [
+      { "numero": "14", "description": "Appartement de 3 pièces", "tantiemes": "120/10000", "principal": true, "surface_privative_m2": 72.4 },
+      { "numero": "38", "description": "Cave", "principal": false } ] },
+    "estimation_agent_eur": { "etat": "renseigne", "valeur": 340000 },
+    "honoraires_ttc_eur": { "etat": "renseigne", "valeur": 15000 }, "honoraires_charge": { "etat": "renseigne", "valeur": "vendeur" },
+    "residence_fiscale": { "etat": "renseigne", "valeur": "France" }, "occupation": { "etat": "renseigne", "valeur": "libre" },
+    "duree_initiale_mois": { "etat": "renseigne", "valeur": 3 }, "duree_maximale_mois": { "etat": "renseigne", "valeur": 24 },
+    "actions_commerciales": { "etat": "renseigne", "valeur": ["dossier de présentation", "photos", "vidéo", "vitrine", "panneau", "site de l'agence", "sites immobiliers", "réseaux sociaux"] },
+    "duree_vitrine_jours": { "etat": "renseigne", "valeur": 45 },
+    "frequence_compte_rendu": { "etat": "renseigne", "valeur": "une fois par semaine" }
+  }
+}
+```
+
+A maison: `"complement_adresse": { "etat": "sans_objet" }`, and without copropriété `"copropriete": { "etat": "renseigne", "valeur": false }` with `"lots": { "etat": "sans_objet" }`. A single person: `"situation": "celibataire"` with no `regime_matrimonial`. Two owners: two entries in `proprietaires`, `etat_civil` and `situation_familiale`, in the same order.
 
 Values of `statut_saisie`:
 

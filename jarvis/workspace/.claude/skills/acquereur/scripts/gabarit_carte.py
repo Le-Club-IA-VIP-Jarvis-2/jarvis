@@ -14,7 +14,18 @@ Les textes visibles n'ont ni tiret long ni point-virgule (règle de l'équipe).
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import html
+import pathlib
+
+# Photos d'illustration par type de bien (fictives, générées par IA, sans marque ni personne).
+# Proposition de Cindy : les cartes d'estimation et de mandat n'ont pas de photo du bien,
+# elles prennent ici une photo du même type. Nom des fichiers : <type>-<n>.jpg.
+PHOTOS_TYPES = pathlib.Path(__file__).resolve().parents[6] / "data" / "acquereurs" / "docs" / "exemples" / "photos-types"
+# Villa avec piscine, maison alsacienne, maison de ville, corps de ferme : réservées aux annonces de ce
+# sous-type (generer_flux_demo.py), jamais prises au hasard pour une maison ordinaire.
+PHOTOS_SOUS_TYPES = {"maison-4", "maison-5", "maison-6", "maison-7"}
 
 # À reprendre par Daniel : couleurs, tailles et espacements de toutes les cartes.
 # Palette, police et lumière reprises de l'univers de l'orbe de Daniel
@@ -190,6 +201,82 @@ def picto(type_bien: str | None) -> str:
     return PICTO.get(type_bien or "", PICTO["autre"])
 
 
+def photo_illustration(type_bien: str | None, cle: str = "") -> str | None:
+    """Une photo d'illustration du type de bien, en data URI, toujours la même pour une même clé.
+
+    None si aucune photo de ce type n'existe : la carte garde alors son pictogramme.
+    """
+    nom = {"local_commercial": "immeuble", "autre": "maison"}.get(type_bien or "", type_bien or "")
+    photos = sorted(p for p in PHOTOS_TYPES.glob(f"{nom}-*.jpg") if p.stem not in PHOTOS_SOUS_TYPES) if nom else []
+    if not photos:
+        return None
+    choix = photos[int(hashlib.sha1(cle.encode("utf-8")).hexdigest(), 16) % len(photos)]
+    return "data:image/jpeg;base64," + base64.b64encode(choix.read_bytes()).decode("ascii")
+
+
+# Étiquette DPE posée sur la photo : la lettre dans la couleur officielle de l'étiquette énergie.
+DPE_COULEURS = {"A": ("#009c6d", "#fff"), "B": ("#52b153", "#fff"), "C": ("#78bd76", "#0b1a0f"),
+                "D": ("#f4e70f", "#1d1a00"), "E": ("#f0b50f", "#1d1400"), "F": ("#eb8235", "#1d0d00"),
+                "G": ("#d7221f", "#fff")}
+STYLE_DPE = """
+.dpe { position: absolute; z-index: 1; display: inline-flex; align-items: center; gap: 1px; padding: 3px 5px;
+       border-radius: 6px; background: rgba(5,7,13,.62); backdrop-filter: blur(4px); line-height: 1; }
+.dpe .titre-dpe { font-size: 8.5px; font-weight: 700; letter-spacing: .1em; color: var(--texte-doux); margin-right: 4px; }
+.dpe i { display: block; width: 5px; height: 8px; border-radius: 1px; font-size: 0; font-style: normal; opacity: .55; }
+.dpe i.classe { display: grid; place-items: center; width: 15px; height: 15px; font-size: 10px; font-weight: 700;
+                opacity: 1; border-radius: 3px; margin: 0 1px; }
+"""
+
+
+def badge_dpe(lettre, position: str = "right: var(--esp-2); bottom: var(--esp-2);") -> str:
+    """L'étiquette énergie sur la photo, discrète : une fine bande des sept couleurs A à G, la classe du bien en lettre.
+
+    Rien si la classe n'est pas une lettre de A à G.
+    """
+    lettre = str(lettre or "").strip().upper()
+    if lettre not in DPE_COULEURS:
+        return ""
+    cases = "".join(f'<i class="{"classe" if x == lettre else ""}" style="background:{fond};color:{texte}">{x}</i>'
+                    for x, (fond, texte) in DPE_COULEURS.items())
+    return (f'<span class="dpe" style="{position}" role="img" aria-label="Classe énergie {lettre}">'
+            f'<span class="titre-dpe">DPE</span>{cases}</span>')
+
+
+# Étiquette énergie verticale, comme sur une annonce : les sept barres de A à G, de plus en plus
+# longues, et la classe du bien repérée par une flèche (demande du président, 06/11).
+STYLE_DPE_V = """
+.dpe-v { margin: 0; min-width: 0; }
+.dpe-v figcaption { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .16em;
+                    margin-bottom: var(--esp-2); }
+.dpe-v .bornes { font-size: 10px; color: var(--dim); margin: 2px 0; }
+.dpe-v ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.dpe-v li { display: flex; align-items: center; gap: 8px; height: 20px; }
+.dpe-v .barre { height: 100%; display: flex; align-items: center; padding-left: 7px; font-size: 12px; font-weight: 700;
+                clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 50%, calc(100% - 9px) 100%, 0 100%); opacity: .82; }
+.dpe-v li.actif { height: 26px; }
+.dpe-v li.actif .barre { opacity: 1; font-size: 14px; }
+.dpe-v .fleche { display: flex; align-items: center; height: 26px; padding: 0 10px 0 14px; font-size: 15px; font-weight: 800;
+                 color: var(--blanc); background: var(--panel2); border: 1px solid var(--filet);
+                 clip-path: polygon(10px 0, 100% 0, 100% 100%, 10px 100%, 0 50%); }
+"""
+DPE_LARGEURS = {"A": 34, "B": 45, "C": 56, "D": 67, "E": 78, "F": 89, "G": 100}
+
+
+def dpe_vertical(lettre) -> str:
+    """L'étiquette énergie verticale, la classe du bien fléchée. Rien si la classe n'est pas une lettre de A à G."""
+    lettre = str(lettre or "").strip().upper()
+    if lettre not in DPE_COULEURS:
+        return ""
+    lignes = "".join(
+        f'<li class="{"actif" if x == lettre else ""}"><span class="barre" style="width:{DPE_LARGEURS[x] * 0.62:.0f}%;'
+        f'background:{fond};color:{texte}">{x}</span>'
+        f'{f"<span class=fleche>{x}</span>" if x == lettre else ""}</li>'
+        for x, (fond, texte) in DPE_COULEURS.items())
+    return (f'<figure class="dpe-v" role="img" aria-label="Diagnostic de performance énergétique : classe {lettre}">'
+            f'<figcaption>Étiquette énergie</figcaption><div class="bornes">Logement économe</div>'
+            f'<ol aria-hidden="true">{lignes}</ol><div class="bornes">Logement énergivore</div></figure>')
+
+
 def badge_origine(origine: str) -> str:
     """« Nouveau mandat », « Mandat du jour » ou « Stock agence » en badge."""
     if not origine:
@@ -202,5 +289,5 @@ def page(titre: str, corps: str, style: str = "", boutons: bool = False) -> str:
     """Une page de carte complète. Avec boutons=True, le script du pont est ajouté."""
     return (f'<!doctype html>\n<html lang="fr"><head><meta charset="utf-8">\n'
             f'<meta name="viewport" content="width=device-width, initial-scale=1">\n'
-            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{style}</style></head>\n'
+            f'<title>{e(titre)}</title>\n<style>{VARIABLES}{BASE}{STYLE_PICTO}{STYLE_DPE}{STYLE_DPE_V}{style}</style></head>\n'
             f'<body>\n{corps}\n{SCRIPT_PONT if boutons else ""}\n{SCRIPT_HAUTEUR}\n</body></html>\n')

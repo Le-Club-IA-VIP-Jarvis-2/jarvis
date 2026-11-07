@@ -1,0 +1,219 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-06",
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "monsieur"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Keller"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Antoine"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0611223344"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "antoine.keller@gmail.com"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "12 rue des Vignerons, 68000 Colmar"
+      }
+    },
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "madame"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Keller"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Claire"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0611223345"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "claire.keller@gmail.com"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "12 rue des Vignerons, 68000 Colmar"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "12 rue des Vignerons"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "68000"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Colmar"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "maison"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "C"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 134
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 6
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 4
+    },
+    "surface_terrain_m2": {
+      "etat": "renseigne",
+      "valeur": 620
+    },
+    "etage": {
+      "etat": "sans_objet"
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 395000
+    }
+  },
+  "feature": {
+    "type_mandat": {
+      "etat": "renseigne",
+      "valeur": "simple"
+    },
+    "numero_mandat": {
+      "etat": "renseigne",
+      "valeur": 2
+    },
+    "lieu_signature": {
+      "etat": "renseigne",
+      "valeur": "Colmar"
+    },
+    "complement_adresse": {
+      "etat": "sans_objet"
+    },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "date_naissance": "1974-03-12",
+          "lieu_naissance": "Colmar",
+          "nationalite": "française"
+        },
+        {
+          "date_naissance": "1976-09-02",
+          "lieu_naissance": "Strasbourg",
+          "nationalite": "française"
+        }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "situation": "marie",
+          "regime_matrimonial": "communauté réduite aux acquêts",
+          "date_mariage": "2001-07-07",
+          "mairie_mariage": "Colmar"
+        },
+        {
+          "situation": "marie",
+          "regime_matrimonial": "communauté réduite aux acquêts",
+          "date_mariage": "2001-07-07",
+          "mairie_mariage": "Colmar"
+        }
+      ]
+    },
+    "residence_fiscale": {
+      "etat": "renseigne",
+      "valeur": "France"
+    },
+    "copropriete": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "lots": {
+      "etat": "sans_objet"
+    },
+    "occupation": {
+      "etat": "renseigne",
+      "valeur": "libre"
+    },
+    "estimation_agent_eur": {
+      "etat": "sans_objet"
+    },
+    "honoraires_ttc_eur": {
+      "etat": "renseigne",
+      "valeur": 19800
+    },
+    "honoraires_charge": {
+      "etat": "renseigne",
+      "valeur": "vendeur"
+    },
+    "detail_prix": {
+      "etat": "renseigne",
+      "valeur": "Maison familiale avec jardin et garage double"
+    },
+    "duree_initiale_mois": {
+      "etat": "renseigne",
+      "valeur": 6
+    },
+    "duree_maximale_mois": {
+      "etat": "renseigne",
+      "valeur": 24
+    },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": [
+        "dossier de présentation",
+        "photos",
+        "vitrine",
+        "site de l'agence",
+        "sites immobiliers"
+      ]
+    },
+    "duree_vitrine_jours": {
+      "etat": "renseigne",
+      "valeur": 30
+    },
+    "frequence_compte_rendu": {
+      "etat": "renseigne",
+      "valeur": "une fois par semaine"
+    },
+    "statut_mandat": {
+      "etat": "renseigne",
+      "valeur": "valide"
+    },
+    "valide_le": {
+      "etat": "renseigne",
+      "valeur": "2026-11-06"
+    }
+  },
+  "modifie_le": "2026-11-06"
+}

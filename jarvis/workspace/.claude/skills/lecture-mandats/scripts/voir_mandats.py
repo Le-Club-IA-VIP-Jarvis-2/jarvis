@@ -6,6 +6,7 @@ Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     python .claude/skills/lecture-mandats/scripts/voir_mandats.py --nom Morel
     python .claude/skills/lecture-mandats/scripts/voir_mandats.py --numero 3
     python .claude/skills/lecture-mandats/scripts/voir_mandats.py --tous
+    python .claude/skills/lecture-mandats/scripts/voir_mandats.py --actifs
 
 Ne fait que LIRE mandats/ (les fiches et les PDF du skill mandat d'Amine). La
 carte est écrite à part, dans lecture_mandats/cartes/mandats.html, jamais
@@ -26,7 +27,11 @@ SKILLS = ICI.parents[1]
 sys.path.insert(0, str(SKILLS / "acquereur" / "scripts"))
 
 from commun import WORKSPACE, euros, euros_oral, lire_json, normaliser, repondre, sortie_utf8, valeur  # noqa: E402
-from gabarit_carte import e, page  # noqa: E402
+import base64  # noqa: E402
+import hashlib  # noqa: E402
+
+import gabarit_carte  # noqa: E402
+from gabarit_carte import badge_dpe, e, page, picto  # noqa: E402
 
 sys.path.insert(0, str(SKILLS / "agence" / "scripts"))
 import agence  # noqa: E402  (dossier de l'agence et mémoire de l'AI OS)
@@ -44,34 +49,43 @@ MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août
 TYPES = {"appartement": "Appartement", "maison": "Maison", "terrain": "Terrain",
          "local_commercial": "Local commercial", "immeuble": "Immeuble"}
 
-# À reprendre par Daniel : mise en page propre à la carte mandat.
+# Carte liste refaite le 06/11 (demande du président) : un résumé du portefeuille, puis une
+# grille de fiches avec photo, une colonne au téléphone.
 STYLE = """
-ol { list-style: none; display: grid; gap: var(--esp-5); }
-li.mandat { display: grid; grid-template-columns: 148px 1fr; border: 1px solid var(--filet); border-radius: var(--rayon);
-            overflow: hidden; background: var(--verre), var(--panel); box-shadow: var(--ombre); }
-li.mandat.brouillon { background: rgba(255,255,255,.012); border-style: dashed; border-color: var(--filet-fort); box-shadow: none; }
-.numero { display: grid; place-items: center; align-content: center; gap: var(--esp-2); padding: var(--esp-5) var(--esp-3);
-          border-right: 1px solid var(--filet);
-          background: radial-gradient(circle at 50% 35%, rgba(57,217,138,.16), transparent 70%), rgba(255,255,255,.015); }
-.brouillon .numero { background: radial-gradient(circle at 50% 35%, rgba(255,200,87,.12), transparent 70%); }
-.numero .n { font-size: 46px; font-weight: 700; color: var(--blanc); line-height: 1; letter-spacing: -.02em;
-             text-shadow: 0 0 24px rgba(57,217,138,.35); }
-.brouillon .numero .n { color: var(--warn); font-size: var(--fs-base); text-align: center; }
-.numero .l { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .2em; }
-.corps { display: grid; gap: var(--esp-2); min-width: 0; padding: var(--esp-5) var(--esp-6) var(--esp-5) var(--esp-5); }
+.resume { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--esp-4); margin-bottom: var(--esp-6); }
+.resume .boite { padding: var(--esp-4) var(--esp-5); }
+.resume .valeur { font-size: var(--fs-prix-petit); font-weight: 700; color: var(--blanc); margin-top: var(--esp-1);
+                  letter-spacing: -.01em; white-space: nowrap; }
+.resume .etiquette { font-size: var(--fs-mini); color: var(--dim); text-transform: uppercase; letter-spacing: .14em; }
+ol.mandats { list-style: none; display: grid; gap: var(--esp-5);
+             grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+li.mandat { display: flex; flex-direction: column; border: 1px solid var(--filet); border-radius: var(--rayon);
+            overflow: hidden; background: var(--verre), var(--panel); box-shadow: var(--ombre); min-width: 0; }
+li.mandat.brouillon { border-style: dashed; border-color: var(--filet-fort); box-shadow: none; }
+.photo { position: relative; aspect-ratio: 16 / 9; background: var(--panel2); overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo .picto { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); }
+.photo .picto svg { width: 56px; height: 56px; }
+.photo .num { position: absolute; left: var(--esp-3); top: var(--esp-3); padding: 5px 11px; border-radius: 9px;
+              background: rgba(5,7,13,.78); backdrop-filter: blur(6px); border: 1px solid var(--filet-fort);
+              color: var(--blanc); font-weight: 700; font-size: var(--fs-petit); letter-spacing: .02em; }
+.corps { display: flex; flex-direction: column; gap: var(--esp-2); padding: var(--esp-4) var(--esp-5) var(--esp-5); flex: 1; }
 .haut { display: flex; gap: var(--esp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
-.haut .sous { margin: 0; }
-.prix-ligne { margin-top: var(--esp-2); }
-.adresse { font-size: var(--fs-titre-bien); font-weight: 600; color: var(--blanc); }
+.qui { color: var(--texte-doux); font-size: var(--fs-petit); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.statut { font-size: var(--fs-mini); padding: 4px 11px 4px 9px; }
+.prix-ligne .gros { font-size: var(--fs-prix-petit); }
+.adresse { font-size: var(--fs-base); font-weight: 600; color: var(--blanc); line-height: 1.3; }
 .faits { color: var(--dim); font-size: var(--fs-petit); }
-.chiffres { margin-top: var(--esp-4); padding-top: var(--esp-4); border-top: 1px solid var(--filet); }
+.chiffres { display: grid; grid-template-columns: 1fr 1fr; gap: var(--esp-3) var(--esp-4); margin-top: var(--esp-3);
+            padding-top: var(--esp-3); border-top: 1px solid var(--filet); }
+.chiffres .info .valeur { font-size: var(--fs-petit); }
 .info .valeur small { display: block; font-size: var(--fs-mini); color: var(--dim); font-weight: 400; }
-.pdf { margin-top: var(--esp-3); }
-@media (max-width: 560px) { li.mandat { grid-template-columns: 1fr; }
-  .numero { padding: var(--esp-3) var(--esp-4); grid-auto-flow: column; justify-content: start; border-right: 0;
-            border-bottom: 1px solid var(--filet); }
-  .numero { gap: var(--esp-3); align-items: baseline; }
-  .numero .n { font-size: 30px; }
+.pdf { margin-top: auto; padding-top: var(--esp-4); }
+.pdf .bouton { width: 100%; min-height: 44px; font-size: var(--fs-petit); }
+@media (max-width: 560px) { .resume { gap: var(--esp-2); margin-bottom: var(--esp-5); }
+  .resume .boite { padding: var(--esp-3); border-radius: var(--rayon-petit); }
+  .resume .etiquette { font-size: 10.5px; letter-spacing: .08em; }
+  .resume .valeur { font-size: 16px; }
   .corps { padding: var(--esp-4); } }
 """
 
@@ -96,6 +110,30 @@ def proprietaires(fiche: dict) -> str:
         if sorted(civs) == ["madame", "monsieur"]:
             return f"M. et Mme {familles.pop()}"
     return " et ".join(noms) or "Propriétaire à compléter"
+
+
+def echeance(valide_le: str | None, mois) -> str | None:
+    """La fin de la durée initiale du mandat : la date de validation plus sa durée en mois."""
+    try:
+        d = dt.date.fromisoformat(str(valide_le))
+        n = int(mois)
+    except (TypeError, ValueError):
+        return None
+    a, m = divmod(d.month - 1 + n, 12)
+    annee, mois_ = d.year + a, m + 1
+    jours = [31, 29 if annee % 4 == 0 and (annee % 100 or annee % 400 == 0) else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    return dt.date(annee, mois_, min(d.day, jours[mois_ - 1])).isoformat()
+
+
+def envoye_pour_signature(dossier: pathlib.Path, stem: str) -> bool:
+    """Vrai si le mandat est parti par mail pour signature électronique (envoi-document, mandats/envois/)."""
+    for trace in (dossier / "envois").glob(f"{stem}-*.json") if (dossier / "envois").is_dir() else []:
+        try:
+            if json.loads(trace.read_text("utf-8")).get("envoye"):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def lire_mandats(workspace: pathlib.Path) -> list[dict]:
@@ -138,6 +176,9 @@ def lire_mandats(workspace: pathlib.Path) -> list[dict]:
             "charge": valeur(f, "honoraires_charge", "vendeur"),
             "net_vendeur": calcul.get("net_vendeur_eur"),
             "duree": valeur(f, "duree_initiale_mois"),
+            "echeance": echeance(valeur(f, "valide_le") if valide else None, valeur(f, "duree_initiale_mois")),
+            "dpe": valeur(b, "dpe"),
+            "signature": envoye_pour_signature(dossier, chemin.stem),
             "pdf": f"mandats/{pdf.name}" if pdf and pdf.is_file() else None,
         })
     return mandats
@@ -151,37 +192,79 @@ def _info(etiquette: str, v, detail: str = "") -> str:
     return f'<div class="info"><div class="etiquette">{e(etiquette)}</div><div class="valeur">{e(v)}{sous}</div></div>'
 
 
-def _tuile(m: dict) -> str:
+def photos_de_la_liste(mandats: list[dict]) -> dict[str, str]:
+    """Une photo par mandat, sans doublon dans la liste quand il y a assez de photos du type.
+
+    Le premier choix est celui de la carte du mandat et de la couverture de son PDF (même
+    calcul que gabarit_carte.photo_illustration, clé = nom de la fiche). Si la photo est déjà
+    prise par un mandat plus ancien, on passe à la suivante du même type.
+    """
+    prises, choix = set(), {}
+    # Les plus anciens choisissent d'abord : ils gardent la photo de leur carte et de leur PDF.
+    for m in sorted(mandats, key=lambda m: (m["numero"] is None, m["numero"] or 0, m["fiche"])):
+        nom = {"local_commercial": "immeuble", "autre": "maison"}.get(m["type_bien"] or "", m["type_bien"] or "")
+        photos = sorted(x for x in gabarit_carte.PHOTOS_TYPES.glob(f"{nom}-*.jpg")
+                        if x.stem not in gabarit_carte.PHOTOS_SOUS_TYPES) if nom else []
+        if not photos:
+            continue
+        depart = int(hashlib.sha1(m["fiche"].encode("utf-8")).hexdigest(), 16) % len(photos)
+        ordre = photos[depart:] + photos[:depart]
+        retenue = next((x for x in ordre if x not in prises), ordre[0])
+        prises.add(retenue)
+        choix[m["fiche"]] = "data:image/jpeg;base64," + base64.b64encode(retenue.read_bytes()).decode("ascii")
+    return choix
+
+
+def _tuile(m: dict, photo: str | None = None) -> str:
     faits = " · ".join(x for x in (TYPES.get(m["type_bien"], ""),
                                    f"{m['pieces']} pièces" if m["pieces"] else "",
                                    f"{m['surface']:g} m²" if m["surface"] else "") if x)
-    numero = (f'<div class="numero"><span class="l">Mandat</span><span class="n">n° {m["numero"]}</span></div>'
-              if m["valide"] else f'<div class="numero"><span class="n">{e(m["statut"])}</span></div>')
+    image = (f'<img src="{photo}" alt="" loading="lazy">' if photo
+             else f'<span class="picto">{picto(m["type_bien"])}</span>')
+    num = f'<span class="num">n° {m["numero"]}</span>' if m["valide"] else ""
+    if not m["valide"]:
+        badge = f'<span class="statut attente">{e(m["statut"])}</span>'
+    elif m["signature"]:
+        badge = '<span class="statut attente">En attente de signature</span>'
+    else:
+        badge = '<span class="statut ok">Actif</span>'
     pdf = (f'<button class="bouton" data-jarvis-document="{e(m["pdf"])}">Voir le PDF du mandat</button>'
            if m["pdf"] else '<span class="sous">PDF disponible après la validation</span>')
-    badge = (f'<span class="statut ok">Validé le {e(date_longue(m["valide_le"]))}</span>' if m["valide"]
-             else f'<span class="statut attente">{e(m["statut"])}</span>')
-    duree = f"{m['duree']} mois" if m["duree"] else None
-    charge = {"vendeur": "à la charge du vendeur", "acquereur": "à la charge de l'acquéreur"}.get(m["charge"], "")
-    return (f'<li class="mandat{"" if m["valide"] else " brouillon"}">{numero}<div class="corps">'
-            f'<div class="haut"><span class="sous">{e(m["proprietaires"])}</span>{badge}</div>'
+    charge = {"vendeur": "charge vendeur", "acquereur": "charge acquéreur"}.get(m["charge"], "")
+    dates = ""
+    if m["valide"]:
+        dates = (_info("Validé le", date_longue(m["valide_le"]))
+                 + _info("Échéance", date_longue(m["echeance"]) if m["echeance"] else None,
+                         f"{m['duree']} mois" if m["duree"] else ""))
+    return (f'<li class="mandat{"" if m["valide"] else " brouillon"}">'
+            f'<div class="photo">{image}{num}{badge_dpe(m["dpe"])}</div><div class="corps">'
+            f'<div class="haut"><span class="qui">{e(m["proprietaires"])}</span>{badge}</div>'
             f'<div class="prix-ligne"><span class="gros">{e(euros(m["prix"])) if m["prix"] else "Prix à compléter"}</span></div>'
             f'<div class="adresse">{e(m["adresse"] or m["ville"] or "Adresse à compléter")}</div>'
             f'<div class="faits">{e(faits)}{(" · " + e(m["complement"])) if m["complement"] else ""}</div>'
-            f'<div class="grille chiffres">'
+            f'<div class="chiffres">'
             f'{_info("Honoraires TTC", euros(m["honoraires"]) if m["honoraires"] is not None else None, charge)}'
             f'{_info("Net vendeur", euros(m["net_vendeur"]) if m["net_vendeur"] is not None else None)}'
-            f'{_info("Durée", duree)}'
-            f'</div><div class="pdf">{pdf}</div></div></li>')
+            f'{dates}</div>'
+            f'<div class="pdf">{pdf}</div></div></li>')
 
 
 def carte(titre: str, sous: str, mandats: list[dict]) -> str:
     corps = (f'<header class="entete"><div><div class="kicker">Mandats</div><h1>{e(titre)}</h1>'
              f'<div class="sous">{e(sous)}</div></div></header>')
-    corps += (f"<ol>{''.join(_tuile(m) for m in mandats)}</ol>" if mandats
+    valides = [m for m in mandats if m["valide"]]
+    photos = photos_de_la_liste(mandats)
+    if len(mandats) > 1:
+        total = sum(m["prix"] or 0 for m in valides)
+        honoraires = sum(m["honoraires"] or 0 for m in valides)
+        corps += ('<div class="resume">'
+                  f'<div class="boite"><div class="etiquette">Mandats</div><div class="valeur">{len(mandats)}</div></div>'
+                  f'<div class="boite"><div class="etiquette">En portefeuille</div><div class="valeur">{e(euros(total))}</div></div>'
+                  f'<div class="boite"><div class="etiquette">Honoraires attendus</div><div class="valeur">{e(euros(honoraires))}</div></div>'
+                  '</div>')
+    corps += (f"<ol class=\"mandats\">{''.join(_tuile(m, photos.get(m['fiche'])) for m in mandats)}</ol>" if mandats
               else '<p class="vide">Aucun mandat à afficher.</p>')
-    corps += ('<footer><span>Lecture seule, les mandats ne sont jamais modifiés ici</span>'
-              '<span>Données fictives de démonstration</span></footer>')
+    corps += '<footer><span>Lecture seule, les mandats ne sont jamais modifiés ici</span></footer>'
     return page(f"Mandats · {titre}", corps, STYLE, boutons=any(m["pdf"] for m in mandats))
 
 
@@ -205,6 +288,7 @@ def main() -> None:
     choix.add_argument("--nom", help="nom d'un propriétaire")
     choix.add_argument("--numero", type=int)
     choix.add_argument("--tous", action="store_true")
+    choix.add_argument("--actifs", action="store_true", help="les mandats validés dont la durée initiale court encore")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     args = parser.parse_args()
     workspace = pathlib.Path(args.workspace).resolve()
@@ -222,6 +306,13 @@ def main() -> None:
     elif args.numero:
         trouves = [m for m in tous if m["numero"] == args.numero]
         titre, sous = f"Mandat n° {args.numero}", ""
+    elif args.actifs:
+        trouves = sorted((m for m in tous if m["valide"] and (m["echeance"] or "9999") > aujourd_hui),
+                         key=lambda m: -(m["numero"] or 0))
+        total = sum(m["prix"] or 0 for m in trouves)
+        titre = "Mandats actifs"
+        sous = (f"{len(trouves)} mandat{'s' if len(trouves) > 1 else ''} en cours · {euros(total)} en portefeuille"
+                if trouves else "Aucun mandat en cours")
     else:
         trouves = sorted(tous, key=lambda m: (not m["valide"], -(m["numero"] or 0)))
         titre, sous = "Tous les mandats", f"{sum(m['valide'] for m in tous)} validés sur {len(tous)}"
@@ -230,7 +321,16 @@ def main() -> None:
     chemin.parent.mkdir(parents=True, exist_ok=True)
     chemin.write_text(carte(titre, sous, trouves), "utf-8")
 
-    if not trouves:
+    if args.actifs and trouves:
+        nb = {1: "Un", 2: "Deux", 3: "Trois", 4: "Quatre", 5: "Cinq", 6: "Six"}.get(len(trouves), str(len(trouves)))
+        attente = sum(m["signature"] for m in trouves)
+        parle = (f"{nb} mandat{'s' if len(trouves) > 1 else ''} actif{'s' if len(trouves) > 1 else ''}, "
+                 f"pour {euros_oral(sum(m['prix'] or 0 for m in trouves))} en portefeuille"
+                 + (f", dont {({1: 'un', 2: 'deux', 3: 'trois', 4: 'quatre'}).get(attente, attente)} en attente de signature"
+                    if attente else "") + ". Le détail est à l'écran.")
+    elif args.actifs:
+        parle = "Aucun mandat n'est actif en ce moment."
+    elif not trouves:
         parle = {True: "Aucun mandat n'a été validé aujourd'hui."}.get(args.jour, "Je ne trouve pas ce mandat.")
     elif len(trouves) == 1:
         parle = oral(trouves[0])[0].upper() + oral(trouves[0])[1:] + ". Le détail est à l'écran."

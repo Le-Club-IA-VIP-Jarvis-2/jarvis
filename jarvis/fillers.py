@@ -17,12 +17,29 @@ SUBJECTS = [
     # Scripts du skill acquereur : avant « acquereur », qui est aussi dans leur chemin.
     ("rapprocher", "les biens", "la recherche des biens"),
     ("envoyer_selection", "les envois", "l'envoi de la sélection"),
+    ("envoyer_document", "les envois", "le mail"),
+    ("voir_mandats", "les mandats", "les mandats"),
     ("estimation", "les estimations", "l'estimation"),
     ("mandat", "les mandats", "le mandat"),
     ("acquereur", "les acquéreurs", "la fiche de l'acquéreur"),
 ]
 
-PROGRESS = ["Je continue, ça avance.", "Encore un petit moment.", "Je suis toujours dessus."]
+# Président, 06/11 : plutôt que « je regarde » ou « je réfléchis », des phrases courtes et
+# naturelles qui meublent, comme le ferait un assistant au téléphone. Toujours vraies :
+# elles décrivent ce qui se passe, sans annoncer un résultat qu'on n'a pas encore.
+PAR_SUJET = {
+    "la recherche des biens": ("Je passe en revue les biens de l'agence.", "Voyons quels biens on a dans ce secteur.",
+                               "Je croise ses critères avec nos biens."),
+    "l'envoi de la sélection": ("Je prépare le mail.", "Je mets la sélection en forme."),
+    "le mail": ("Je prépare le mail.", "Je joins le document au mail."),
+    "les mandats": ("Je sors le portefeuille de mandats.", "Je rassemble les mandats."),
+    "l'estimation": ("Je mets l'estimation au propre.", "Je prépare l'avis de valeur."),
+    "le mandat": ("Je remplis le mandat.", "Je prépare les papiers du mandat."),
+    "la fiche de l'acquéreur": ("Je complète sa fiche.", "Je range ses critères."),
+}
+
+PROGRESS = ["Je suis toujours dessus, ça avance.", "Ça avance, encore un instant.", "Je termine, ça arrive.",
+            "Toujours en cours, j'y suis presque."]
 
 
 @dataclass(frozen=True)
@@ -31,8 +48,9 @@ class Activity:
     phrases: tuple[str, ...]
 
 
-THINKING = Activity("thinking", ("Un instant.", "Je réfléchis.", "Laisse-moi une seconde."))
-WRAPPING_UP = Activity("wrap_up", ("Je prépare ma réponse.", "J'arrive avec la réponse."))
+THINKING = Activity("thinking", ("D'accord, je m'en occupe.", "C'est parti, je lance ça.", "Entendu, je m'y mets.",
+                                 "Je m'en occupe tout de suite.", "Très bien, je travaille dessus."))
+WRAPPING_UP = Activity("wrap_up", ("C'est presque prêt.", "J'ai ce qu'il faut, je prépare la réponse."))
 
 
 def _subject(args: dict) -> tuple[str, str] | None:
@@ -51,20 +69,16 @@ def describe(tool: str, args: dict | None) -> Activity:
     reading = tool in READ_TOOLS or (tool == "Bash" and command[:1]
                                      and command[0] in READ_COMMANDS)
     if tool in WEB_TOOLS:
-        return Activity("web", ("Je cherche sur internet.", "Je regarde ce que je trouve en ligne."))
+        return Activity("web", ("Je vérifie en ligne.", "Petite vérification sur internet."))
+    if reading and subject:
+        return Activity(f"read:{subject[0]}", (f"Je retrouve {subject[0]}.", f"Je sors {subject[0]}."))
+    if subject and subject[1] in PAR_SUJET:
+        return Activity(f"work:{subject[1]}", PAR_SUJET[subject[1]])
     if reading:
-        if subject:
-            return Activity(f"read:{subject[0]}", (f"Je regarde {subject[0]}.",
-                                                   f"Je consulte {subject[0]}."))
-        return Activity("read", ("Je consulte les documents.", "Je regarde dans les dossiers."))
+        return Activity("read", ("Je retrouve le dossier.", "Je sors les éléments."))
     if tool in WRITE_TOOLS:
-        if subject:
-            return Activity(f"write:{subject[1]}", (f"J'enregistre {subject[1]}.",
-                                                    f"Je mets à jour {subject[1]}."))
-        return Activity("write", ("J'enregistre ça.", "Je note ça."))
-    if subject:
-        return Activity(f"work:{subject[1]}", (f"Je travaille sur {subject[1]}.",))
-    return Activity("work", ("Je m'en occupe.", "Je suis dessus."))
+        return Activity("write", ("Je note tout ça.", "C'est noté, j'enregistre."))
+    return Activity("work", ("Je m'en occupe.", "C'est en cours."))
 
 
 def pick(activity: Activity, last_key: str | None, last_phrase: str | None) -> str:

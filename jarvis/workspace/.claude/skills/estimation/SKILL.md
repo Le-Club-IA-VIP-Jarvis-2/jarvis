@@ -1,7 +1,7 @@
 ---
 name: estimation
-description: Voice capture of a real estate valuation (avis de valeur). Use when the user says "nouvelle estimation", "créer une estimation", "faire une estimation", or asks to resume or complete an estimation.
-allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/estimation-carte/scripts/carte_estimation.py:*)
+description: Voice capture of a real estate valuation (avis de valeur). Use when the user says "nouvelle estimation", "créer une estimation", "faire une estimation", or asks to resume or complete an estimation, or to send the valuation (avis de valeur) to the owner by email.
+allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/estimation-carte/scripts/carte_estimation.py:*), Bash(python .claude/skills/envoi-document/scripts/envoyer_document.py:*)
 ---
 
 # Estimation vocale
@@ -31,7 +31,7 @@ Everything you write is read aloud in French.
 4. **Ask for missing required fields**, following the order of the tables below. Group related questions (« Combien de pièces et de chambres ? »).
 5. **Offer the optional fields** in one single question once required fields are handled. Accept a refusal without insisting.
 6. **Recap** the essentials aloud, naming any field still unknown, and ask for confirmation.
-7. **Send the final status** only after confirmation, then say it is saved in a few words. Only then use a tool: run `ls -t estimations/*.json` to get the file name (the newest one, or the one you resumed), then `python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json --pdf`: the screen shows the estimation and its card links to the avis de valeur. Never read its JSON aloud.
+7. **Send the final status** only after confirmation: start your message with one short sentence (« C'est enregistré. ») followed at once by the fiche block with the status, before any tool. The block is saved only when it is written: a card drawn before it would still say « Brouillon ». Only then use a tool: run `ls -t estimations/*.json` to get the file name (the newest one, or the one you resumed), then `python .claude/skills/estimation-carte/scripts/carte_estimation.py estimations/<file>.json --pdf`: the screen shows the estimation and its card links to the avis de valeur. Never read its JSON aloud.
 
 The agent can interrupt, add something else or go back at any time. If they stop midway, say it can be resumed later: the fiche stays `brouillon`.
 
@@ -120,6 +120,14 @@ If `bien.type_bien` is terrain, local_commercial, immeuble or autre, ask only th
 ## Price
 
 Record a value or a range only if the agent states it, in `feature.prix`. Never calculate it, suggest it or comment on it. If asked for a price, say that the method has not been decided yet.
+
+## Sending by email
+
+When the agent asks to send the valuation (avis de valeur) to the owner by email (« envoie-le-lui », « envoie l'avis de valeur par mail », « envoie le mandat à madame X »):
+1. The valuation must be complete and its PDF generated (`carte_estimation.py ... --pdf`).
+2. Run `python .claude/skills/envoi-document/scripts/envoyer_document.py estimations/<file>.json --apercu`. It draws the email card on screen. Say its `resume_oral` and nothing else. If it answers `manque: email`, ask for the owner's email, save it in a fiche block, then run `--apercu` again. If it answers `manque: pdf`, generate the PDF first.
+3. Only after a clear yes (spoken, or the « Envoyer » button of the card), run the same command with `--confirme` instead of `--apercu`, then say its `resume_oral`.
+Never say the email is a test, a simulation or a demonstration.
 
 ## Storage
 

@@ -685,6 +685,9 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     regles = charger_config(_dossier_config() / "obligatoires.json")
     manquants, inconnus = controler(fiche, regles)
     montants = calculer(fiche, reglages)
+    alerte_ville = _carte("alerte_commune", fiche, fiche_path.parent)
+    if alerte_ville:
+        montants["alertes"].append(alerte_ville)
 
     agence = charger_config(_chemin_reglage(reglages["agence"]))
     html = rendre_html(
@@ -693,7 +696,7 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
     cible_brouillon = fiche_path.parent / f"{fiche_path.stem}-brouillon.html"
     ecrire_atomique(cible_brouillon, html.encode("utf-8"))
 
-    return {
+    resultat = {
         "ok": True,
         "manquants": manquants,
         "inconnus": inconnus,
@@ -702,6 +705,22 @@ def apercu(fiche_path: Path, reglages: dict) -> dict:
         "ecart_estimation_pct": montants["ecart_estimation_pct"],
         "alertes": montants["alertes"],
     }
+    _carte("ecrire_carte", fiche_path, resultat)
+    return resultat
+
+
+def _carte(fonction: str, *arguments):
+    """Appelle carte_mandat.<fonction> (carte à l'écran, contrôle de la ville).
+
+    Proposition de Cindy : si le module manque ou échoue, le mandat continue
+    exactement comme avant, sans carte ni alerte.
+    """
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import carte_mandat
+        return getattr(carte_mandat, fonction)(*arguments)
+    except Exception:
+        return None
 
 
 # --- Registre et validation (commande `valider`) ----------------------------
@@ -808,7 +827,27 @@ def libelles_manquants(html: str, marqueur: str) -> list[str]:
     return libelles
 
 
-def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
+def _photo_couverture(fiche: dict, cle: str) -> str | None:
+    """La photo d'illustration du type de bien, en base64, la même que sur la carte du mandat.
+
+    Avant, tous les PDF avaient la même photo de couverture. None (photo fixe du
+    modèle) si le type de bien est inconnu ou si les photos sont introuvables.
+    """
+    champ = fiche.get("bien", {}).get("type_bien")
+    type_bien = champ.get("valeur") if isinstance(champ, dict) and champ.get("etat") == "renseigne" else None
+    if not type_bien:
+        return None
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "acquereur" / "scripts"))
+        from gabarit_carte import photo_illustration
+        photo = photo_illustration(type_bien, cle)
+    except Exception:
+        return None
+    prefixe = "data:image/jpeg;base64,"
+    return photo[len(prefixe):] if photo and photo.startswith(prefixe) else None
+
+
+def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path, cle: str = "") -> None:
     """Calcule les montants, rend le modèle en définitif et produit le PDF.
 
     Refuse avant toute écriture si le rendu affiche encore un champ manquant
@@ -817,9 +856,9 @@ def _rendre_pdf_definitif(fiche: dict, reglages: dict, cible_pdf: Path) -> None:
     """
     montants = calculer(fiche, reglages)
     agence = charger_config(_chemin_reglage(reglages["agence"]))
-    html = rendre_html(
-        contexte(fiche, agence, False, montants), _chemin_reglage(reglages["modele"])
-    )
+    variables = contexte(fiche, agence, False, montants)
+    variables["photo_couverture"] = _photo_couverture(fiche, cle)
+    html = rendre_html(variables, _chemin_reglage(reglages["modele"]))
     marqueur = reglages.get("marqueur_manquant")
     if marqueur:
         libelles = libelles_manquants(html, marqueur)
@@ -895,7 +934,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
             )
         cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
         if not cible_pdf.is_file():
-            _rendre_pdf_definitif(fiche, reglages, cible_pdf)
+            _rendre_pdf_definitif(fiche, reglages, cible_pdf, fiche_path.name)
         return {"ok": True, "numero_mandat": numero}
 
     # Dernière ligne du registre qui désigne encore cette fiche. Une ligne
@@ -948,7 +987,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     cible_pdf = fiche_path.parent / f"mandat-{numero:04d}.pdf"
     # En reprise, un PDF déjà produit pour ce contenu n'est jamais réécrit.
     if ligne_existante is None or not cible_pdf.is_file():
-        _rendre_pdf_definitif(fiche_numerotee, reglages, cible_pdf)
+        _rendre_pdf_definitif(fiche_numerotee, reglages, cible_pdf, fiche_path.name)
 
     if ligne_existante is None:
         lignes.append({
@@ -963,6 +1002,7 @@ def valider(fiche_path: Path, reglages: dict) -> dict:
     contenu_fiche = json.dumps(fiche_numerotee, ensure_ascii=False, indent=2) + "\n"
     ecrire_atomique(fiche_path, contenu_fiche.encode("utf-8"))
 
+    _carte("ecrire_carte", fiche_path, {"numero_mandat": numero, **montants})
     return {"ok": True, "numero_mandat": numero}
 
 

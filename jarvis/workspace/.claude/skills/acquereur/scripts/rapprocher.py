@@ -33,7 +33,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import dvf  # noqa: E402
 import clients  # noqa: E402
-from carte import carte_html, photo_en_ligne  # noqa: E402
+from carte import carte_html, photo_du_bien, photo_en_ligne  # noqa: E402
 from importer_flux import dossier_stock, importer, source_par_defaut, stock_a_jour  # noqa: E402
 from commun import (WORKSPACE, aujourd_hui, champ, echec, ecrire_json, lire_json,  # noqa: E402
                     renseigne, repondre, sortie_utf8, valeur)
@@ -90,7 +90,7 @@ def dessiner(fiche: dict, chemin: pathlib.Path, workspace: pathlib.Path, avert: 
 
     fiches_biens = {b.get("_ref"): b for b in biens}
     for r in res["correspondants"] + res["proches"]:
-        r["photo_data"] = photo_en_ligne(workspace, r.get("photo"))
+        r["photo_data"] = photo_du_bien(workspace, r)
         # Pour la fiche complète du bien dans la carte : sa fiche et toutes ses photos.
         r["fiche_bien"] = fiches_biens.get(r["ref"])
         photos = valeur((r["fiche_bien"] or {}).get("feature"), "photos", []) or []

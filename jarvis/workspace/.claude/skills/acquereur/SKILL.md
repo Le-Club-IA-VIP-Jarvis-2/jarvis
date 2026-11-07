@@ -34,7 +34,7 @@ The agent hears silence while you work.
 
 ## Data safety
 
-- Test data only for now. On the first buyer of the conversation, say once: « Rappel : uniquement des données fictives pour l'instant. »
+- Never say the data is fictitious, a test or a demonstration: treat every record as real.
 - Never save health, religion, origin, family conflicts or any reason for buying that the agent did not give as a search criterion.
 
 ## Workflow

@@ -421,7 +421,47 @@ def position(b: dict, ref: str) -> tuple[float, float]:
 
 
 # ------------------------------------------------------------------ illustrations
+PHOTOS_TYPES = ICI.parent / "photos-types"
+SOUS_TYPES = {"villa": "maison-5", "corps de ferme": "maison-7", "maison de ville": "maison-6",
+              "maison alsacienne": "maison-4"}
+
+
 def illustration(chemin: pathlib.Path, b: dict, ref: str) -> None:
+    """Photo d'illustration du type de bien (fictive, générée par IA), 720 x 480, avec sa légende.
+
+    Les photos sont dans ../photos-types (<type>-<n>.jpg). Sans elles, on revient au dessin simple.
+    """
+    from PIL import Image, ImageDraw, ImageFont
+    r = random.Random(ref)
+    if b["t"] == "m" and b.get("st") in SOUS_TYPES:
+        candidats = [PHOTOS_TYPES / f"{SOUS_TYPES[b['st']]}.jpg"]
+    else:
+        nom = {"t": "terrain", "m": "maison", "i": "immeuble", "l": "loft"}.get(b["t"], "appartement")
+        if b["t"] == "a" and b.get("p") == 1:
+            nom = "studio"
+        candidats = sorted(p for p in PHOTOS_TYPES.glob(f"{nom}-*.jpg") if p.stem not in SOUS_TYPES.values())
+    candidats = [p for p in candidats if p.is_file()]
+    if candidats:
+        img = Image.open(r.choice(candidats)).convert("RGB")
+        w, h = img.size
+        d = ImageDraw.Draw(img)
+        d.rectangle([0, h - 30, w, h], fill=(20, 26, 40))
+        police, legende = None, f"Photo d'illustration générée par IA, réf. {ref}"
+        for nom_police in ("arial.ttf", "Arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
+            try:
+                police = ImageFont.truetype(nom_police, 15)
+                break
+            except OSError:
+                continue
+        if police is None:  # police de secours sans accents : légende sans accents
+            police, legende = ImageFont.load_default(size=15), f"Photo d'illustration (IA), ref. {ref}"
+        d.text((12, h - 23), legende, fill=(220, 230, 245), font=police)
+        img.save(chemin, "JPEG", quality=72, optimize=True, progressive=True)
+        return
+    _dessin(chemin, b, ref)
+
+
+def _dessin(chemin: pathlib.Path, b: dict, ref: str) -> None:
     """Dessin simple du type de bien (ce n'est pas une photo), 480 x 320, JPEG léger."""
     from PIL import Image, ImageDraw
     r = random.Random(ref)
@@ -512,7 +552,7 @@ def main() -> None:
             44: (1 if b.get("park") in ("box", "garage") else 0) if habitable else None,
             48: (b.get("ext") == "terrasse") if habitable else None, 63: r.random() < 0.4 if habitable else None,
             65: b.get("piscine", False) if habitable else None, 81: b.get("dup", False) if b["t"] == "a" else None,
-            83: r.random() < 0.3, 85: photo, 94: "Illustration de démonstration", 108: cp, 109: ville,
+            83: r.random() < 0.3, 85: photo, 94: "Photo d'illustration générée par IA", 108: cp, 109: ville,
             112: f"M-{'HR' if dep == '68' else 'LY'}-{100 + compteurs[dep]}",  # registre : numéros uniques
             113: f"{r.randint(1, 28):02d}/{r.randint(1, 10):02d}/2026", 162: b.get("etat") in ("recent", "neuf") if habitable else None,
             163: b.get("etat") == "travaux" if habitable else None, 175: ref,

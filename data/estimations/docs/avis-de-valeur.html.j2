@@ -59,7 +59,7 @@
   .manque { color: #b3261e; font-style: italic; }
   #pied { font-size: 7pt; color: #777; text-align: center; }
 </style></head><body>
-<div id="pied">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · avis de valeur, document de démonstration, données fictives · {{ date }} · page <pdf:pagenumber> sur <pdf:pagecount></div>
+<div id="pied">{{ agence.nom_commercial }} · {{ agence.adresse_siege }} · avis de valeur · {{ date }} · page <pdf:pagenumber> sur <pdf:pagecount></div>
 
 {#- En-tête : marque de l'agence, « Avis de valeur », adresse encadrée. -#}
 <table><tr>
@@ -159,6 +159,19 @@
   </td></tr></table>
   <p class="etiq" style="text-align:center;font-style:italic;margin:2pt 0 0"><span class="souligne">Commentaire</span></p>
   <p class="val" style="text-align:center;margin:1pt 0 0">{{ v(f.commentaire) }}</p>
+  {#- Étiquette énergie verticale (président, 06/11) : barres A à G de plus en plus longues, la classe du bien fléchée.
+      xhtml2pdf : un tableau par barre, couleurs pleines. -#}
+  {%- set classe_dpe = (bien.dpe.valeur|string|upper) if bien.dpe is defined and bien.dpe.etat == 'renseigne' else '' %}
+  {%- if classe_dpe in ['A', 'B', 'C', 'D', 'E', 'F', 'G'] %}
+  <table style="margin-top:5pt"><tr><td style="width:12%"></td><td class="etiq">Étiquette énergie</td></tr></table>
+  {%- for x, fond, texte, larg, borne in [('A', '#009c6d', '#ffffff', 22, 'Logement économe'), ('B', '#52b153', '#ffffff', 29, ''), ('C', '#78bd76', '#0b1a0f', 36, ''), ('D', '#f4e70f', '#1d1a00', 43, ''), ('E', '#f0b50f', '#1d1400', 50, ''), ('F', '#eb8235', '#1d0d00', 57, ''), ('G', '#d7221f', '#ffffff', 64, 'Logement énergivore')] %}
+  <table style="margin-top:1pt"><tr>
+    <td style="width:12%"></td>
+    <td style="width:{{ larg }}%;background-color:{{ fond }};color:{{ texte }};font-weight:bold;padding:{{ '1pt 4pt' if x == classe_dpe else '0 4pt' }};font-size:{{ '8.5pt' if x == classe_dpe else '6pt' }}">{{ x }}</td>
+    <td style="padding-left:4pt;font-size:6pt;color:#5a5a6e">{% if x == classe_dpe %}<span style="background-color:#1f2a44;color:#ffffff;font-weight:bold;font-size:8pt;padding:1pt 4pt">Classe {{ x }}</span>{% else %}{{ borne }}{% endif %}</td>
+  </tr></table>
+  {%- endfor %}
+  {%- endif %}
 </td>
 </tr></table>
 

@@ -1,0 +1,179 @@
+{
+  "version_schema": 1,
+  "type_fiche": "mandat",
+  "statut_saisie": "complete",
+  "cree_le": "2026-11-06",
+  "proprietaires": [
+    {
+      "civilite": {
+        "etat": "renseigne",
+        "valeur": "monsieur"
+      },
+      "nom": {
+        "etat": "renseigne",
+        "valeur": "Schmitt"
+      },
+      "prenom": {
+        "etat": "renseigne",
+        "valeur": "Julien"
+      },
+      "telephone": {
+        "etat": "renseigne",
+        "valeur": "0633445566"
+      },
+      "email": {
+        "etat": "renseigne",
+        "valeur": "julien.schmitt@orange.fr"
+      },
+      "adresse_personnelle": {
+        "etat": "renseigne",
+        "valeur": "7 rue du Werkhof, 68100 Mulhouse"
+      }
+    }
+  ],
+  "bien": {
+    "voie": {
+      "etat": "renseigne",
+      "valeur": "7 rue du Werkhof"
+    },
+    "code_postal": {
+      "etat": "renseigne",
+      "valeur": "68100"
+    },
+    "ville": {
+      "etat": "renseigne",
+      "valeur": "Mulhouse"
+    },
+    "type_bien": {
+      "etat": "renseigne",
+      "valeur": "maison"
+    },
+    "dpe": {
+      "etat": "renseigne",
+      "valeur": "E"
+    },
+    "surface_habitable_m2": {
+      "etat": "renseigne",
+      "valeur": 88
+    },
+    "pieces": {
+      "etat": "renseigne",
+      "valeur": 4
+    },
+    "chambres": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "surface_terrain_m2": {
+      "etat": "renseigne",
+      "valeur": 240
+    },
+    "etage": {
+      "etat": "sans_objet"
+    },
+    "prix_vente_eur": {
+      "etat": "renseigne",
+      "valeur": 185000
+    }
+  },
+  "feature": {
+    "type_mandat": {
+      "etat": "renseigne",
+      "valeur": "simple"
+    },
+    "numero_mandat": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "lieu_signature": {
+      "etat": "renseigne",
+      "valeur": "Mulhouse"
+    },
+    "complement_adresse": {
+      "etat": "sans_objet"
+    },
+    "etat_civil": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "date_naissance": "1965-11-08",
+          "lieu_naissance": "Mulhouse",
+          "nationalite": "française"
+        }
+      ]
+    },
+    "situation_familiale": {
+      "etat": "renseigne",
+      "valeur": [
+        {
+          "situation": "divorce"
+        }
+      ]
+    },
+    "residence_fiscale": {
+      "etat": "renseigne",
+      "valeur": "France"
+    },
+    "copropriete": {
+      "etat": "renseigne",
+      "valeur": false
+    },
+    "lots": {
+      "etat": "sans_objet"
+    },
+    "occupation": {
+      "etat": "renseigne",
+      "valeur": "libre"
+    },
+    "estimation_agent_eur": {
+      "etat": "sans_objet"
+    },
+    "honoraires_ttc_eur": {
+      "etat": "renseigne",
+      "valeur": 11100
+    },
+    "honoraires_charge": {
+      "etat": "renseigne",
+      "valeur": "acquereur"
+    },
+    "detail_prix": {
+      "etat": "renseigne",
+      "valeur": "Maison de ville avec cour, travaux de rafraîchissement"
+    },
+    "duree_initiale_mois": {
+      "etat": "renseigne",
+      "valeur": 3
+    },
+    "duree_maximale_mois": {
+      "etat": "renseigne",
+      "valeur": 24
+    },
+    "actions_commerciales": {
+      "etat": "renseigne",
+      "valeur": [
+        "dossier de présentation",
+        "photos",
+        "vitrine",
+        "site de l'agence",
+        "sites immobiliers"
+      ]
+    },
+    "duree_vitrine_jours": {
+      "etat": "renseigne",
+      "valeur": 30
+    },
+    "frequence_compte_rendu": {
+      "etat": "renseigne",
+      "valeur": "une fois par semaine"
+    },
+    "statut_mandat": {
+      "etat": "renseigne",
+      "valeur": "valide"
+    },
+    "valide_le": {
+      "etat": "renseigne",
+      "valeur": "2026-11-06"
+    }
+  },
+  "modifie_le": "2026-11-06"
+}
