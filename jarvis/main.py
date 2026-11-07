@@ -40,6 +40,7 @@ _BIN = os.path.dirname(sys.executable)
 if os.environ.get("PATH", "").split(os.pathsep)[0] != _BIN:
     os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
 
+import aiohttp  # noqa: E402
 import fastapi  # noqa: E402
 import gradium  # noqa: E402
 from fastapi.responses import FileResponse  # noqa: E402
@@ -806,6 +807,33 @@ async def ws_endpoint(ws: fastapi.WebSocket):
     finally:
         if HUB.session is session:
             HUB.session = None
+
+
+@app.post("/api/cle-gradium")
+async def verifier_cle_gradium(request: fastapi.Request):
+    """Demande à Gradium si la clé collée dans les paramètres marche et ce qu'il lui
+    reste, avant que la page ne l'enregistre. La clé n'est ni gardée ni journalisée."""
+    if not allowed_origin(request.headers.get("origin")):
+        raise fastapi.HTTPException(status_code=403)
+    try:
+        cle = cle_gradium(await request.json())
+    except (ValueError, json.JSONDecodeError):
+        return {"ok": False, "raison": "Ce n'est pas une clé Gradium : vérifie le copier-coller"}
+    if cle is None:
+        return {"ok": False, "raison": "Colle une clé Gradium"}
+    client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL, api_key=cle)
+    try:
+        credits = await asyncio.wait_for(client.credits(), timeout=10)
+    except aiohttp.ClientResponseError as exc:
+        if exc.status in (401, 403):
+            return {"ok": False, "raison": "Gradium refuse cette clé (invalide ou expirée)"}
+        return {"ok": False, "raison": f"Gradium a répondu une erreur ({exc.status}), réessaie"}
+    except (aiohttp.ClientError, asyncio.TimeoutError):
+        return {"ok": False, "raison": "Gradium injoignable, réessaie dans un instant"}
+    restants = credits.get("remaining_credits")
+    if isinstance(restants, (int, float)) and restants <= 0:
+        return {"ok": False, "raison": "Cette clé n'a plus de crédits"}
+    return {"ok": True, "restants": restants}
 
 
 @app.get("/api/info")

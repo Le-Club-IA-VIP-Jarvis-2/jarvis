@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="static/pulse-inner.css">
-<link rel="stylesheet" href="static/cartes.css?v=9">
+<link rel="stylesheet" href="static/cartes.css?v=12">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -94,6 +94,17 @@
   /* ---------------------------------------------------------------- fiche */
   #fiche { width: 330px; flex-shrink: 0; border-right: 1px solid var(--line); background: rgba(11,16,28,.85); display: flex; flex-direction: column; min-height: 0; }
   #fiche[hidden] { display: none; }
+  /* Le panneau apparaît en fondu ; ses cartes tombent ensuite une à une sur la pile
+     (« translate » s'ajoute à l'inclinaison de chaque carte, posée par « transform »). */
+  #fiche:not([hidden]) { animation: ficheFondu .45s ease both; }
+  @keyframes ficheFondu { from { opacity: 0; } }
+  .fcard.tombe { animation: carteTombe .6s cubic-bezier(.3,.7,.4,1) both; animation-delay: var(--delai, 0s); }
+  @keyframes carteTombe {
+    from { translate: 0 -160px; opacity: 0; }
+    65% { translate: 0 6px; opacity: 1; }
+    82% { translate: 0 -2px; }
+    to { translate: 0 0; opacity: 1; }
+  }
   #ficheHead { padding: 16px; border-bottom: 1px solid var(--line); }
   #ficheHead h2 { font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
   #ficheCount { color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: .05em; }
@@ -127,7 +138,7 @@
   .fitem.new .box { animation: tick .45s ease; }
   @keyframes tick { 40% { transform: scale(1.45); } }
   @media (prefers-reduced-motion: reduce) {
-    .fitem.new .box, .fcard.pop { animation: none; }
+    .fitem.new .box, .fcard.pop, .fcard.tombe, #fiche:not([hidden]) { animation: none; }
     #ficheBar i, .fcard { transition: none; }
   }
 
@@ -161,7 +172,8 @@
         <h2>Paramètres</h2>
         <label class="reglage">Voix de Jarvis <select id="voice"></select></label>
         <label class="reglage" title="Gardée dans ce navigateur seulement. Vide : la clé par défaut de Jarvis">Clé Gradium (si la clé par défaut n'a plus de crédits)
-          <input type="password" id="cleGradium" autocomplete="off" spellcheck="false" placeholder="Clé par défaut"></label>
+          <span id="cleGradiumChamp"><input type="password" id="cleGradium" autocomplete="off" spellcheck="false" placeholder="Clé par défaut"><span class="cle-icone" aria-hidden="true"><svg class="cle-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="cle-ko" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></span></label>
+        <p id="cleGradiumEtat" class="reglage-etat" role="status" aria-live="polite"></p>
         <button id="cleGradiumRetirer" class="reglage-bouton" type="button" hidden>Revenir à la clé par défaut</button>
         <label class="reglage case" title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho (sans casque)</label>
         <label class="reglage case" title="Montre ou cache le texte de la conversation à l'écran"><input type="checkbox" id="transcriptCase" checked> Afficher la conversation écrite</label>
@@ -359,18 +371,65 @@ const CLE_GRADIUM = "jarvis.cleGradium";
 function cleGradium() {
   try { return localStorage.getItem(CLE_GRADIUM) || ""; } catch { return ""; }
 }
-function afficherCleGradium() {
+function afficherCleGradium(message = "") {
   const cle = cleGradium();
   $("cleGradium").value = "";
   $("cleGradium").placeholder = cle ? `Clé perso active (…${cle.slice(-4)})` : "Clé par défaut";
   $("cleGradiumRetirer").hidden = !cle;
+  $("cleGradiumChamp").classList.remove("mauvaise");
+  $("cleGradiumEtat").textContent = message;
+  $("cleGradiumEtat").classList.remove("erreur");
 }
-function changerCleGradium(cle) {
+function changerCleGradium(cle, message = "") {
   try { cle ? localStorage.setItem(CLE_GRADIUM, cle) : localStorage.removeItem(CLE_GRADIUM); } catch { /* navigation privée */ }
-  afficherCleGradium();
+  afficherCleGradium(message);
   if (running && voiceMode) setStatus("nouvelle clé Gradium : arrête puis relance la voix pour l'utiliser");
 }
-$("cleGradium").addEventListener("change", (e) => { const cle = e.target.value.trim(); if (cle) changerCleGradium(cle); });
+// Retour visuel sur le champ (cartes.css) : fond vert et coche 2 s si la clé est acceptée ;
+// secousse et croix si elle est refusée, fond rouge jusqu'à la frappe suivante.
+let signalCleTimer;
+function signalerCleGradium(resultat) {
+  const champ = $("cleGradiumChamp");
+  clearTimeout(signalCleTimer);
+  champ.classList.remove("acceptee", "refusee");
+  void champ.offsetWidth;  // relance l'animation si on recolle tout de suite
+  champ.classList.add(resultat);
+  signalCleTimer = setTimeout(() => champ.classList.remove(resultat), 2000);
+}
+// La clé n'est gardée qu'une fois acceptée par Gradium (le serveur lui demande ses crédits).
+async function verifierCleGradium(cle) {
+  const champ = $("cleGradium"), etat = $("cleGradiumEtat");
+  champ.readOnly = true;  // pas disabled : le champ garderait pas le focus pour la frappe suivante
+  etat.classList.remove("erreur");
+  etat.textContent = "";
+  let reponse;
+  try {
+    reponse = await fetch("api/cle-gradium", { method: "POST", headers: { "Content-Type": "application/json" },
+                                               body: JSON.stringify({ gradium_key: cle }) }).then((r) => r.json());
+  } catch {
+    reponse = { ok: false, raison: "Serveur injoignable, réessaie" };
+  }
+  champ.readOnly = false;
+  if (reponse.ok) {
+    const restants = typeof reponse.restants === "number" ? ` : ${reponse.restants.toLocaleString("fr-FR")} crédits restants` : "";
+    changerCleGradium(cle, `Clé acceptée${restants}`);
+    signalerCleGradium("acceptee");
+  } else {
+    etat.textContent = `${reponse.raison || "Clé refusée"}. Clé non enregistrée.`;
+    etat.classList.add("erreur");
+    $("cleGradiumChamp").classList.add("mauvaise");  // la mauvaise clé reste affichée, en rouge
+    signalerCleGradium("refusee");
+  }
+}
+// Première frappe après un refus : la mauvaise clé s'efface, puis le caractère s'écrit.
+$("cleGradium").addEventListener("beforeinput", (e) => {
+  if (!$("cleGradiumChamp").classList.contains("mauvaise")) return;
+  $("cleGradiumChamp").classList.remove("mauvaise");
+  $("cleGradiumEtat").textContent = "";
+  e.target.value = "";
+  if (e.inputType.startsWith("delete")) e.preventDefault();  // effacer : le champ est déjà vide
+});
+$("cleGradium").addEventListener("change", (e) => { const cle = e.target.value.trim(); if (cle) verifierCleGradium(cle); });
 $("cleGradiumRetirer").onclick = () => changerCleGradium("");
 afficherCleGradium();
 
@@ -494,17 +553,34 @@ let ficheStates = null;  // ce qui était affiché, pour repérer ce qui vient d
 const ficheNodes = new Map();  // titre de la carte -> son élément
 let ficheOrder = [];           // de la carte la plus au fond à celle de devant
 
+// La pile se recalcule quand le panneau change de hauteur (fenêtre redimensionnée).
+new ResizeObserver(() => stackCards()).observe($("ficheCards"));
 function stackCards() {
   const list = $("ficheCards"), nodes = [...ficheNodes.values()];
   if (!nodes.length) return;
-  // Les cartes gardent leur place dans la pile : chacune laisse voir le haut de la précédente.
-  const tallest = Math.max(...nodes.map((n) => n.offsetHeight));
-  const room = list.clientHeight - tallest - 20;
-  const step = Math.min(120, Math.max(34, room / Math.max(1, nodes.length - 1)));
-  nodes.forEach((node, i) => {
-    const top = Math.min(10 + i * step, list.clientHeight - node.offsetHeight - 10);
-    node.style.top = `${Math.max(4, top)}px`;
-  });
+  // Les cartes couvrent toute la hauteur du panneau, avec le moins de trous possible.
+  const MARGE = 10, ECART = 6, TITRE = 34;
+  nodes.forEach((n) => { n.style.minHeight = ""; });
+  const heights = nodes.map((n) => n.offsetHeight);
+  const room = list.clientHeight - 2 * MARGE;
+  const total = heights.reduce((a, b) => a + b, 0) + ECART * (nodes.length - 1);
+  let y = MARGE;
+  if (total <= room) {
+    // De la place : elles se suivent sans se chevaucher et s'allongent toutes un peu.
+    const extra = (room - total) / nodes.length;
+    nodes.forEach((node, i) => {
+      node.style.minHeight = `${heights[i] + extra}px`;
+      node.style.top = `${y}px`;
+      y += heights[i] + extra + ECART;
+    });
+  } else {
+    // Trop peu de place : elles se chevauchent toutes autant, chacune garde son titre visible.
+    const overlap = (total - room) / Math.max(1, nodes.length - 1);
+    nodes.forEach((node, i) => {
+      node.style.top = `${Math.max(4, Math.min(y, list.clientHeight - heights[i] - MARGE))}px`;
+      y += Math.max(TITRE, heights[i] - overlap) + ECART;
+    });
+  }
   ficheOrder.forEach((title, i) => {
     const node = ficheNodes.get(title);
     node.style.zIndex = i + 1;
@@ -516,6 +592,7 @@ function bringToFront(title) {
   ficheOrder = [...ficheOrder.filter((t) => t !== title), title];
   stackCards();
   const node = ficheNodes.get(title);
+  if (node.classList.contains("tombe")) return;  // elle tombe encore : pas de rebond par-dessus
   node.classList.remove("pop");
   void node.offsetWidth;  // relance l'animation
   node.classList.add("pop");
@@ -542,10 +619,14 @@ function renderFiche(fiche) {
   }
   ficheOrder = ficheOrder.filter((t) => titles.includes(t));
   if (fiche.faits === 0) ficheOrder = [];  // nouvelle fiche : la pile repart de zéro
+  let chutes = 0;  // cartes nouvelles de ce rendu : elles tombent l'une après l'autre
   fiche.cartes.forEach((card, index) => {
     let box = ficheNodes.get(card.titre);
     if (!box) {
       box = el("section");
+      box.classList.add("tombe");
+      box.style.setProperty("--delai", `${0.15 + chutes++ * 0.12}s`);
+      box.addEventListener("animationend", (e) => { if (e.animationName === "carteTombe") box.classList.remove("tombe"); });
       box.tabIndex = 0;
       const [x, r] = TILTS[index % TILTS.length];
       box.style.setProperty("--x", x);

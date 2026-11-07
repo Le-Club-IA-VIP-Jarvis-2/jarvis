@@ -74,6 +74,37 @@
 #reglages .reglage.case { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 #reglages select#voice { display: block; max-width: none; width: 100%; min-height: 40px; }
 #reglages .reglage-bouton { min-height: 40px; text-align: left; padding: 0 12px; }
+#reglages #cleGradium { width: 100%; min-height: 40px; padding: 0 38px 0 12px; }
+/* Clé Gradium vérifiée : fond vert et coche 2 s ; refusée : secousse 1 s, croix 2 s, et
+   fond rouge gardé jusqu'à la frappe suivante (.mauvaise, retirée par index.html). */
+#cleGradiumChamp { position: relative; display: block; }
+#cleGradiumChamp .cle-icone { position: absolute; right: 10px; top: 50%; width: 20px; height: 20px;
+                              margin-top: -10px; pointer-events: none; }
+#cleGradiumChamp .cle-icone svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+#cleGradiumChamp .cle-ok { color: var(--ok); }
+#cleGradiumChamp .cle-ko { color: var(--err); }
+#cleGradiumChamp.acceptee #cleGradium { animation: cle-fond-ok 2s ease; }
+#cleGradiumChamp.mauvaise #cleGradium { background-color: rgba(255,107,107,.22); border-color: var(--err); }
+#cleGradiumChamp.refusee #cleGradium { animation: cle-secousse 1s ease; }
+#cleGradiumChamp.acceptee .cle-ok, #cleGradiumChamp.refusee .cle-ko { animation: cle-icone 2s ease; }
+@keyframes cle-fond-ok { from, 70% { background-color: rgba(57,217,138,.22); border-color: var(--ok); } }
+@keyframes cle-secousse {
+  10%, 90% { transform: translateX(-2px); }
+  20%, 80% { transform: translateX(4px); }
+  30%, 50%, 70% { transform: translateX(-6px); }
+  40%, 60% { transform: translateX(6px); }
+}
+@keyframes cle-icone {
+  0% { opacity: 0; transform: scale(.5); }
+  12%, 85% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #cleGradiumChamp.refusee #cleGradium { animation: none; }
+}
+#reglages .reglage-etat { margin-top: -6px; font-size: 12px; color: var(--ok); }
+#reglages .reglage-etat:empty { display: none; }
+#reglages .reglage-etat.erreur { color: var(--err); }
 @media (max-width: 860px) { #top { position: relative; } #top button.icone { width: 44px; height: 44px; } }
 /* Président, 06/11 : la conversation écrite peut être masquée depuis les paramètres. */
 body.sans-transcript #transcript { display: none !important; }
