@@ -944,6 +944,31 @@ $("resetBtn").onclick = async () => {
     $("resetBtn").disabled = false;
   }
 };
+// Historique des messages écrits : flèche haut / bas dans le champ, comme un terminal.
+// Gardé pour cet onglet seulement (sessionStorage) : les messages parlent souvent de clients.
+const HISTORIQUE = "jarvis.historique", HISTORIQUE_MAX = 50;
+let historique = [], historiquePos = null, historiqueBrouillon = "";
+try { historique = JSON.parse(sessionStorage.getItem(HISTORIQUE)) || []; } catch { historique = []; }
+function noterHistorique(text) {
+  if (historique.at(-1) !== text) historique.push(text);
+  historique = historique.slice(-HISTORIQUE_MAX);
+  historiquePos = null;
+  try { sessionStorage.setItem(HISTORIQUE, JSON.stringify(historique)); } catch { /* navigation privée */ }
+}
+$("sayText").addEventListener("keydown", (e) => {
+  if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.isComposing || !historique.length) return;
+  if (e.key === "ArrowDown" && historiquePos === null) return;  // déjà sur le texte en cours
+  e.preventDefault();
+  const input = e.target;
+  if (historiquePos === null) { historiqueBrouillon = input.value; historiquePos = historique.length; }
+  historiquePos = Math.max(0, Math.min(historique.length, historiquePos + (e.key === "ArrowUp" ? -1 : 1)));
+  // Après le plus récent, on retrouve le texte qu'on était en train d'écrire.
+  input.value = historiquePos === historique.length ? historiqueBrouillon : historique[historiquePos];
+  if (historiquePos === historique.length) historiquePos = null;
+  input.setSelectionRange(input.value.length, input.value.length);
+});
+$("sayText").addEventListener("input", () => { historiquePos = null; });
+
 $("say").onsubmit = async (e) => {
   e.preventDefault();
   const input = $("sayText");
@@ -957,6 +982,7 @@ $("say").onsubmit = async (e) => {
   try {
     if (!(await connect()) || !send({ type: "say", text })) return;
     userText(text); userLine = null;
+    noterHistorique(text);
     if (input.value === draft) input.value = "";
   } catch {
     showOrbError("Impossible d’envoyer le message à Jarvis.");
