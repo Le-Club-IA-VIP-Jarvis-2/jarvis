@@ -1020,6 +1020,8 @@ function connect(withVoice = false, takeover = false) {
     if (ws !== socket || stopPending) return;
     outLevel = Math.min(1, e.data.level * 4);
     if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
+      // Mesure du temps de réaction (latence.py) : début réel de la voix de Jarvis.
+      if (e.data.playing && e.data.phase === "voice" && !(playing && playbackPhase === "voice")) send({ type: "latence", evenement: "lecture" });
       playing = e.data.playing;
       playbackPhase = e.data.phase;
       refreshOrb();

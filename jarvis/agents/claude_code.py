@@ -18,6 +18,8 @@ import os
 import pathlib
 import uuid
 
+from latence import CHRONO
+
 from .base import Agent, AgentEvent, find_executable, kill_tree, popen_kwargs, short
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -153,6 +155,7 @@ class ClaudeCodeAgent(Agent):
     async def send(self, text: str) -> None:
         self.emit(AgentEvent("turn_start", text=text))
         await self._send_user(text)
+        CHRONO.marque("envoi_agent")
 
     async def _send_user(self, text: str) -> None:
         self._pending += 1
@@ -267,9 +270,12 @@ class ClaudeCodeAgent(Agent):
             etype, idx = ev.get("type"), ev.get("index", 0)
             if etype == "content_block_start":
                 self._blocks[idx] = ev.get("content_block", {}).get("type", "")
+                if self._blocks[idx] == "tool_use":
+                    CHRONO.marque("debut_outil")
             elif etype == "content_block_delta":
                 delta = ev.get("delta", {})
                 if delta.get("type") == "text_delta" and delta.get("text"):
+                    CHRONO.marque("premier_jeton")
                     self.emit(AgentEvent("text_delta", text=delta["text"]))
             elif etype == "content_block_stop":
                 if self._blocks.pop(idx, "") == "text":
@@ -278,6 +284,7 @@ class ClaudeCodeAgent(Agent):
         elif kind == "assistant":
             for block in msg.get("message", {}).get("content", []):
                 if block.get("type") == "tool_use":
+                    CHRONO.marque("outil_signale")
                     self.emit(AgentEvent(
                         "tool_start", tool_id=block.get("id", ""),
                         tool_name=block.get("name", "?"),

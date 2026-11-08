@@ -49,6 +49,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
+from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
 # ------------------------------------------------------------------ config
@@ -119,7 +120,7 @@ def resolve_voice(name_or_id: str | None) -> str:
 
 
 logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
-                    format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
+                    format="%(asctime)s.%(msecs)03d %(name)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
@@ -537,6 +538,7 @@ class VoiceSession:
 
     async def shut_up(self) -> None:
         """Coupe la voix de Jarvis, tout de suite."""
+        log.debug("voix : coupure")
         if self.speaker:
             await self.speaker.cancel()
         self.playback_end = 0.0
@@ -633,6 +635,7 @@ class VoiceSession:
             if FILLER_DELAY > 0 and FILLER_MAX > 0:
                 self._filler_task = asyncio.create_task(self._filler_loop())
         elif ev.kind == "turn_done":
+            CHRONO.marque("fin_tour")
             self.text_open = False
             self._stop_fillers()
 
@@ -704,11 +707,15 @@ class VoiceSession:
                 return
             await self.send_json({"type": "transcript", "role": "user",
                                   "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
+            CHRONO.debut("saisie")
             await self.on_user_turn(phrase)
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
+                CHRONO.debut("saisie")
                 await self.on_user_turn(text)
+        elif kind == "latence" and cmd.get("evenement") == "lecture":
+            CHRONO.marque("lecture")   # la page a commencé à jouer la voix
 
 # ------------------------------------------------------------------ serveur
 

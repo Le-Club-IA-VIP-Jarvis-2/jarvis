@@ -19,6 +19,8 @@ from typing import Awaitable, Callable
 
 import gradium
 
+from latence import CHRONO
+
 log = logging.getLogger("jarvis.voice")
 
 SAMPLE_RATE = 24000          # micro et haut-parleur : PCM 16 bits mono 24 kHz
@@ -202,6 +204,7 @@ class Listener:
             if kind == "text":
                 text = msg.get("text", "").strip()
                 if text:
+                    log.debug("voix : stt texte %r (start_s=%s)", text, msg.get("start_s"))
                     self._words.append(text)
                     await self.on_text(text)
             elif kind in ("step", "vad"):
@@ -216,6 +219,8 @@ class Listener:
                 if self._quiet >= 2:
                     # Tu as fini de parler : on demande à Gradium de livrer
                     # tout de suite les derniers mots en attente.
+                    CHRONO.debut("fin_parole")
+                    log.debug("voix : stt fin de parole")
                     self._flush_id += 1
                     self._flush_owner = stt
                     await stt.send_flush(flush_id=self._flush_id)
@@ -226,6 +231,8 @@ class Listener:
                 phrase = " ".join(self._words).strip()
                 self._words = []
                 if phrase:
+                    CHRONO.marque("fin_phrase_stt")
+                    log.debug("voix : stt fin de phrase %r", phrase)
                     await self.on_turn(phrase)
             elif kind == "end_of_stream":
                 return
@@ -336,8 +343,13 @@ class Speaker:
         ) as tts:
 
             async def pump_audio():
+                premier = True
                 async for msg in tts:
                     if msg.get("type") == "audio":
+                        if premier:
+                            premier = False
+                            log.debug("voix : tts début (%s)", phase)
+                            CHRONO.marque("premier_son" if phase == "voice" else "premiere_attente")
                         await self.on_audio(msg["audio"], phase)
                     elif msg.get("type") == "end_of_stream":
                         return
