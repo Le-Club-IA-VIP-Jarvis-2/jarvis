@@ -52,7 +52,7 @@
   #stage.avec-carte #transcript { grid-area: conv; width: auto; max-height: none; min-height: 0; margin: 16px 0 0;
                                   padding: 0 20px; text-align: left; }
   #stage.avec-carte #say { grid-area: saisie; position: static; width: auto; margin: 12px 16px 16px;
-                           padding: 10px 12px 10px 20px; }
+                           padding: 6px 10px 6px 20px; }
 }
 /* Président, 06/11 : la zone d'écriture est légèrement transparente, on voit à travers.
    Elle redevient pleine dès qu'on clique dedans. */
