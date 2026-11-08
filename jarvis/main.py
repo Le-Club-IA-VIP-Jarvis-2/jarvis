@@ -48,6 +48,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
+from anticipation import Anticipateur  # noqa: E402
 from adresse import FENETRE_CONVERSATION_S, classer, coupe_jarvis, est_echo, normalize  # noqa: E402
 from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
@@ -497,6 +498,7 @@ class VoiceSession:
         # « monde » (par défaut) : une phrase sans indice n'est pas envoyée ; « seul » : elle l'est.
         self.entourage = entourage_valide(entourage)
         self.volume_bas = False
+        self.anticipe = Anticipateur(WORKDIR)  # cartes préparées avant d'être demandées
         self.listener = self.speaker = None
         self.cle_perso = api_key is not None  # clé collée dans les paramètres de la page
         if not text_only:
@@ -608,6 +610,21 @@ class VoiceSession:
             if (not est_echo(debut, self.dit_par_jarvis(), pendant_lecture=True)
                     and classer(debut, fenetre_ouverte=False)[0] != "adresse"):
                 await self.volume(True)
+        # Un client connu cité : sa carte se prépare en silence pendant que tu finis ta phrase.
+        debut = " ".join(self.mots_en_cours)
+        devine = self.anticipe.deviner(debut)
+        if devine and classer(debut, fenetre_ouverte=self.fenetre_ouverte())[0] != "pas_adresse":
+            self.anticipe.precharger(devine[0])
+
+    async def suggerer(self, phrase: str) -> None:
+        """Propose la carte d'un client cité, dans une pastille ; jamais affichée d'office."""
+        devine = self.anticipe.deviner(phrase)
+        if not devine:
+            return
+        entite, confiance = devine
+        ident = self.anticipe.precharger(entite)
+        log.info("anticipation : %s proposé (confiance %.1f)", entite.type, confiance)
+        await self.send_json({"type": "suggestion", "id": ident, "titre": entite.titre})
 
     async def on_voice_turn(self, phrase: str) -> None:
         """Fin d'une phrase dite au micro : l'écho de Jarvis est jeté sans bruit."""
@@ -629,6 +646,7 @@ class VoiceSession:
             return
         if retenus:
             await self.send_json({"type": "transcript", "role": "user", "text": " ".join(retenus)})
+        await self.suggerer(phrase)
         await self.on_user_turn(phrase)
 
     async def on_user_turn(self, phrase: str) -> None:
@@ -783,7 +801,14 @@ class VoiceSession:
             text = str(cmd.get("text", "")).strip()
             if text:
                 CHRONO.debut("saisie")
+                await self.suggerer(text)
                 await self.on_user_turn(text)
+        elif kind == "suggestion_ok":      # clic sur « Afficher » d'une pastille
+            chemin = await self.anticipe.accepter(cmd.get("id"))
+            if chemin:
+                await HUB._check_cartes()      # affichée par le chemin habituel des cartes
+            else:
+                await self.send_json({"type": "suggestion_perimee"})
         elif kind == "entourage":          # interrupteur « Seul / Avec du monde »
             self.entourage = entourage_valide(cmd.get("valeur"))
         elif kind == "lecture":            # la page commence ou finit de jouer la voix

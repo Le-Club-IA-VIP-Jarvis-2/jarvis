@@ -53,9 +53,10 @@ class Speaker(FauxSpeaker):
 
 
 @pytest.fixture
-def jarvis(session, monkeypatch):  # noqa: F811
+def jarvis(session, monkeypatch, tmp_path):  # noqa: F811
     m, s = session
     s.speaker = Speaker(DIT)
+    s.anticipe = m.Anticipateur(tmp_path)  # aucun client connu : pas de carte préparée
     envoyes, page = [], []
 
     class Agent:

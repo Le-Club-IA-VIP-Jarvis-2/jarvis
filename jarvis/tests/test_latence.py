@@ -78,8 +78,9 @@ def test_etapes_de_l_agent(tmp_path, monkeypatch, caplog):
     assert etapes == ["fin_parole", "premier_jeton", "debut_outil", "outil_signale"]
 
 
-def test_message_tape_et_lecture_sans_le_texte(session, monkeypatch, caplog):  # noqa: F811
+def test_message_tape_et_lecture_sans_le_texte(session, monkeypatch, caplog, tmp_path):  # noqa: F811
     m, s = session
+    s.anticipe = m.Anticipateur(tmp_path)
     caplog.set_level(logging.INFO)
     chrono = Chrono()
     monkeypatch.setattr(m, "CHRONO", chrono)
