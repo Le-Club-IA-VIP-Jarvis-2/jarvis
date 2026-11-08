@@ -100,7 +100,7 @@ def test_message_tape_et_lecture_sans_le_texte(session, monkeypatch, caplog):  #
 
     async def scenario():
         await s.on_command({"type": "say", "text": "estimation maison Keller secrète"})
-        await s.on_command({"type": "latence", "evenement": "lecture"})
+        await s.on_command({"type": "lecture", "en_cours": True, "phase": "voice"})
         await s.on_agent_event(AgentEvent("turn_done", text="ok", data={"is_error": False}))
 
     asyncio.run(scenario())

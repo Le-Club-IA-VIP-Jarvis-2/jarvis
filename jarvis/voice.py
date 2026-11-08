@@ -11,6 +11,7 @@ Doc : https://docs.gradium.ai/guides/recipes/turn-taking
 """
 
 import asyncio
+import collections
 import contextlib
 import logging
 import re
@@ -262,6 +263,12 @@ class Speaker:
         self._buffer = ""
         self._in_code = False
         self._worker: asyncio.Task | None = None
+        # Ce que Jarvis a dit récemment (heure, texte) : sert à reconnaître son écho.
+        self.dits: collections.deque[tuple[float, str]] = collections.deque(maxlen=200)
+
+    def dit_recemment(self, secondes: float = 15.0) -> str:
+        limite = time.monotonic() - secondes
+        return " ".join(texte for heure, texte in self.dits if heure >= limite)
 
     def start(self) -> None:
         self._worker = asyncio.create_task(self._work())
@@ -358,6 +365,7 @@ class Speaker:
             try:
                 text = first
                 while text is not None:
+                    self.dits.append((time.monotonic(), text))
                     await tts.send_text(text)
                     text = await self._queue.get()
                 await tts.send_text("<flush>")

@@ -327,7 +327,7 @@
           <span id="cleGradiumChamp"><input type="password" id="cleGradium" autocomplete="off" spellcheck="false" placeholder="Clé par défaut"><span class="cle-icone" aria-hidden="true"><svg class="cle-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg><svg class="cle-ko" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></span></span></label>
         <p id="cleGradiumEtat" class="reglage-etat" role="status" aria-live="polite"></p>
         <button id="cleGradiumRetirer" class="reglage-bouton" type="button" hidden>Revenir à la clé par défaut</button>
-        <label class="reglage case" title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Anti-écho (sans casque)</label>
+        <label class="reglage case" title="Laisse coché si tu n'as pas de casque"><input type="checkbox" id="echo" checked> Sans casque : pour couper Jarvis, dis « stop » ou « Jarvis »</label>
         <label class="reglage case" title="Montre ou cache le texte de la conversation à l'écran"><input type="checkbox" id="transcriptCase" checked> Afficher la conversation écrite</label>
         <button id="journalBtn" class="reglage-bouton" aria-controls="side" aria-expanded="false" title="Ce que fait Jarvis, action par action">Afficher l'activité</button>
         <button id="stopBtn" class="reglage-bouton" disabled title="Arrête la discussion et le microphone">Stop</button>
@@ -571,6 +571,12 @@ for (const type of ["resize", "scroll"]) {
 placeOrb(false, false);
 
 /* ------------------------------------------------------------ config */
+// Casque ou haut-parleur : gardé dans ce navigateur (coché par défaut : sans casque).
+const SANS_CASQUE = "jarvis.sansCasque";
+try { $("echo").checked = localStorage.getItem(SANS_CASQUE) !== "non"; } catch { /* navigation privée */ }
+$("echo").addEventListener("change", () => {
+  try { localStorage.setItem(SANS_CASQUE, $("echo").checked ? "oui" : "non"); } catch { /* navigation privée */ }
+});
 // Clé Gradium de remplacement (paramètres) : gardée dans ce navigateur seulement,
 // envoyée au démarrage de la voix. Vide : la clé du .env du serveur.
 const CLE_GRADIUM = "jarvis.cleGradium";
@@ -1020,8 +1026,10 @@ function connect(withVoice = false, takeover = false) {
     if (ws !== socket || stopPending) return;
     outLevel = Math.min(1, e.data.level * 4);
     if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
-      // Mesure du temps de réaction (latence.py) : début réel de la voix de Jarvis.
-      if (e.data.playing && e.data.phase === "voice" && !(playing && playbackPhase === "voice")) send({ type: "latence", evenement: "lecture" });
+      // Le serveur sait quand la voix joue vraiment (anti-écho) et mesure le temps de réaction.
+      if (e.data.playing !== playing || (e.data.playing && e.data.phase === "voice" && playbackPhase !== "voice")) {
+        send({ type: "lecture", en_cours: e.data.playing, phase: e.data.phase });
+      }
       playing = e.data.playing;
       playbackPhase = e.data.phase;
       refreshOrb();
@@ -1031,6 +1039,7 @@ function connect(withVoice = false, takeover = false) {
   socket.onopen = () => {
     if (ws !== socket) return;
     socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover,
+                                 haut_parleur: $("echo").checked,
                                  gradium_key: cleGradium() || null,
                                  carte: previous ? cartes.courante() : null }));
   };
