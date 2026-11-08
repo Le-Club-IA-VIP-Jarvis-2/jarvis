@@ -61,6 +61,12 @@
   #say.editing input { padding-left: 48px; }
   #sayBtn { position: relative; z-index: 4; flex-shrink: 0; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid #514367; border-radius: 13px; background: #21192f; color: #e0cafa; }
   #sayBtn svg { width: 19px; height: 19px; }
+  #entourage { position: relative; z-index: 4; flex-shrink: 0; min-height: 32px; padding: 0 10px; border-radius: 10px;
+               font-size: 11px; color: var(--dim); background: transparent; white-space: nowrap; }
+  #entourage[aria-pressed="true"] { color: var(--text); border-color: color-mix(in srgb, var(--etat-c) 60%, var(--line2)); }
+  /* Phrase entendue mais pas pour Jarvis : en gris, renvoyable d'un clic pendant 60 s. */
+  .line.ignoree { color: var(--dim); opacity: .75; }
+  .line.ignoree .renvoyer { margin-left: 8px; padding: 2px 8px; font-size: 11px; border-radius: 8px; vertical-align: 1px; }
   #orbDock { position: absolute; left: 4px; top: 50%; width: 54px; height: 54px; transform: translateY(-50%); pointer-events: none; }
   @media (prefers-reduced-motion: reduce) { #say input { transition: none; } }
 
@@ -349,6 +355,7 @@
       <span data-beam-bloom aria-hidden="true"></span>
       <div id="orbDock" aria-hidden="true"></div>
       <input id="sayText" aria-label="Message à Jarvis" placeholder="Écris à Jarvis…">
+      <button id="entourage" type="button" aria-pressed="false" title="Avec du monde : Jarvis ne répond qu'aux phrases qui lui sont clairement adressées. Seul : il répond aussi aux autres.">Avec du monde</button>
       <button id="sayBtn" type="submit" aria-label="Envoyer" title="Envoyer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button>
     </form>
   </main>
@@ -571,6 +578,22 @@ for (const type of ["resize", "scroll"]) {
 placeOrb(false, false);
 
 /* ------------------------------------------------------------ config */
+// Seul ou avec du monde : gardé dans ce navigateur (par défaut : avec du monde).
+const ENTOURAGE = "jarvis.entourage";
+function entourage() {
+  try { return localStorage.getItem(ENTOURAGE) === "seul" ? "seul" : "monde"; } catch { return "monde"; }
+}
+function afficherEntourage() {
+  const seul = entourage() === "seul";
+  $("entourage").textContent = seul ? "Seul" : "Avec du monde";
+  $("entourage").setAttribute("aria-pressed", String(seul));
+}
+$("entourage").addEventListener("click", () => {
+  try { localStorage.setItem(ENTOURAGE, entourage() === "seul" ? "monde" : "seul"); } catch { /* navigation privée */ }
+  afficherEntourage();
+  send({ type: "entourage", valeur: entourage() });
+});
+afficherEntourage();
 // Casque ou haut-parleur : gardé dans ce navigateur (coché par défaut : sans casque).
 const SANS_CASQUE = "jarvis.sansCasque";
 try { $("echo").checked = localStorage.getItem(SANS_CASQUE) !== "non"; } catch { /* navigation privée */ }
@@ -681,6 +704,31 @@ function userText(text) {
   if (!userLine) { userLine = addLine("user", ""); jarvisLine = null; }
   userLine.textContent += (userLine.textContent ? " " : "") + text;
   transcriptEl.scrollTop = transcriptEl.scrollHeight;
+}
+
+const IGNOREE_EXPIRE_MS = 60000;
+function phraseIgnoree(text) {
+  const line = userLine ?? addLine("user", "");
+  userLine = null;
+  line.textContent = text;
+  line.classList.add("ignoree");
+  const bouton = document.createElement("button");
+  bouton.type = "button";
+  bouton.className = "renvoyer";
+  bouton.textContent = "Envoyer à Jarvis";
+  const expire = setTimeout(() => line.remove(), IGNOREE_EXPIRE_MS);
+  bouton.onclick = () => {
+    if (!send({ type: "say", text })) return;
+    clearTimeout(expire);
+    line.classList.remove("ignoree");
+    bouton.remove();
+  };
+  line.append(bouton);
+  // L'orbe frémit : Jarvis a entendu, mais pense que ce n'était pas pour lui.
+  if (!reducedMotion.matches) {
+    $("orb").animate([{ translate: "0 0" }, { translate: "-3px 0" }, { translate: "3px 0" }, { translate: "0 0" }],
+                     { duration: 300, easing: "ease-in-out" });
+  }
 }
 
 function jarvisText(text) {
@@ -892,10 +940,15 @@ function onServerMessage(msg) {
     case "fiche": renderFiche(msg.fiche); break;
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
+    case "ignoree": phraseIgnoree(msg.text); break;
+    case "volume": player?.port.postMessage({ gain: msg.bas ? 0.35 : 1 }); break;
     case "audio_phase":
       incomingAudioPhase = ["thinking", "searching", "working"].includes(msg.phase) ? msg.phase : "voice";
       break;
-    case "clear_audio": player?.port.postMessage("clear"); playing = false; playbackPhase = null; break;
+    case "clear_audio":
+      player?.port.postMessage("clear"); player?.port.postMessage({ gain: 1 });
+      playing = false; playbackPhase = null;
+      break;
     case "voice_changed": $("voice").value = msg.voice_id; break;
     case "interrupted":
       if (stopPending) {
@@ -976,7 +1029,7 @@ async function start() {
       audio: { echoCancellation: $("echo").checked, noiseSuppression: true, autoGainControl: true },
     });
     audioContext = new AudioContext();
-    await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=2");
+    await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=3");
     const micNode = new AudioWorkletNode(audioContext, "mic");
     const playerNode = new AudioWorkletNode(audioContext, "player", { outputChannelCount: [2] });
     audioContext.createMediaStreamSource(stream).connect(micNode);
@@ -1039,7 +1092,7 @@ function connect(withVoice = false, takeover = false) {
   socket.onopen = () => {
     if (ws !== socket) return;
     socket.send(JSON.stringify({ type: "start", voice_id: $("voice").value, text_only: !withVoice, takeover,
-                                 haut_parleur: $("echo").checked,
+                                 haut_parleur: $("echo").checked, entourage: entourage(),
                                  gradium_key: cleGradium() || null,
                                  carte: previous ? cartes.courante() : null }));
   };

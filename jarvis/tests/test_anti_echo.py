@@ -140,9 +140,9 @@ def test_vraie_phrase_apres_la_lecture_envoyee(jarvis):
 def test_vraie_phrase_pendant_la_lecture_affichee_a_la_fin(jarvis):
     s, envoyes, page = jarvis
     s.playback_end = time.monotonic() + 5
-    dire(s, "Colmar", "signé", "Keller", "mandat")
-    assert envoyes == ["Colmar signé Keller mandat"]
-    assert [p["text"] for p in page if p["type"] == "transcript"] == ["Colmar signé Keller mandat"]
+    dire(s, "affiche", "Colmar", "signé")
+    assert envoyes == ["affiche Colmar signé"]
+    assert [p["text"] for p in page if p["type"] == "transcript"] == ["affiche Colmar signé"]
 
 
 def test_etat_reel_de_la_lecture(jarvis):

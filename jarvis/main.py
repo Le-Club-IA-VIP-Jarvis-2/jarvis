@@ -48,7 +48,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
-from adresse import coupe_jarvis, est_echo, normalize  # noqa: E402
+from adresse import FENETRE_CONVERSATION_S, classer, coupe_jarvis, est_echo, normalize  # noqa: E402
 from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
@@ -482,14 +482,21 @@ def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
     return "working"
 
 
+def entourage_valide(valeur) -> str:
+    return "seul" if valeur == "seul" else "monde"
+
+
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
     def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False,
-                 api_key: str | None = None, haut_parleur: bool = True):
+                 api_key: str | None = None, haut_parleur: bool = True, entourage: str | None = None):
         self.ws = ws
         # Sans casque, le micro entend la voix de Jarvis : seuls « stop » et « Jarvis » le coupent.
         self.haut_parleur = haut_parleur
+        # « monde » (par défaut) : une phrase sans indice n'est pas envoyée ; « seul » : elle l'est.
+        self.entourage = entourage_valide(entourage)
+        self.volume_bas = False
         self.listener = self.speaker = None
         self.cle_perso = api_key is not None  # clé collée dans les paramètres de la page
         if not text_only:
@@ -540,6 +547,17 @@ class VoiceSession:
         return self.speaking or time.monotonic() < max(self.playback_end,
                                                        self.fin_lecture_page) + TRAINE_ECHO_S
 
+    def fenetre_ouverte(self) -> bool:
+        """Jarvis vient de finir de parler : ce que tu dis maintenant lui répond."""
+        fin = max(self.playback_end, self.fin_lecture_page)
+        return not self.speaking and fin > 0 and time.monotonic() - fin < FENETRE_CONVERSATION_S
+
+    async def volume(self, bas: bool) -> None:
+        """Baisse la voix de Jarvis pendant que tu parles à quelqu'un d'autre."""
+        if bas != self.volume_bas:
+            self.volume_bas = bas
+            await self.send_json({"type": "volume", "bas": bas})
+
     def dit_par_jarvis(self) -> str:
         return self.speaker.dit_recemment() if self.speaker else ""
 
@@ -551,6 +569,7 @@ class VoiceSession:
     async def shut_up(self) -> None:
         """Coupe la voix de Jarvis, tout de suite."""
         log.debug("voix : coupure")
+        self.volume_bas = False
         if self.speaker:
             await self.speaker.cancel()
         self.playback_end = 0.0
@@ -583,14 +602,30 @@ class VoiceSession:
             # sur la suite de sa réponse en cours.
             self.muted = True
             await self.shut_up()
+        elif self.speaking and not self.volume_bas:
+            # Ni son écho, ni une phrase pour lui : il continue, moins fort.
+            debut = " ".join(self.mots_en_cours)
+            if (not est_echo(debut, self.dit_par_jarvis(), pendant_lecture=True)
+                    and classer(debut, fenetre_ouverte=False)[0] != "adresse"):
+                await self.volume(True)
 
     async def on_voice_turn(self, phrase: str) -> None:
         """Fin d'une phrase dite au micro : l'écho de Jarvis est jeté sans bruit."""
         retenus, self.retenus, self.mots_en_cours = self.retenus, [], []
         # Des mots retenus : la phrase a commencé pendant la voix de Jarvis ou sa traîne.
+        await self.volume(False)
         if retenus and est_echo(phrase, self.dit_par_jarvis(), pendant_lecture=True):
             log.info("voix : phrase rejetée (écho)")
             log.debug("voix : écho %r", phrase)
+            return
+        decision, raison = classer(phrase, fenetre_ouverte=self.fenetre_ouverte())
+        # Jamais le texte entendu hors DEBUG : on peut capter la conversation d'un tiers.
+        log.info("voix : phrase %s (%s)", decision, raison)
+        if decision != "adresse" and not (decision == "incertain" and self.entourage == "seul"
+                                          and not self.speaking):
+            # Pas pour Jarvis : affichée en gris, à renvoyer d'un clic si c'était pour lui.
+            log.debug("voix : ignorée %r", phrase)
+            await self.send_json({"type": "ignoree", "text": arobases(phrase)})
             return
         if retenus:
             await self.send_json({"type": "transcript", "role": "user", "text": " ".join(retenus)})
@@ -749,6 +784,8 @@ class VoiceSession:
             if text:
                 CHRONO.debut("saisie")
                 await self.on_user_turn(text)
+        elif kind == "entourage":          # interrupteur « Seul / Avec du monde »
+            self.entourage = entourage_valide(cmd.get("valeur"))
         elif kind == "lecture":            # la page commence ou finit de jouer la voix
             if cmd.get("en_cours") is True:
                 self.lecture_page = True
@@ -838,7 +875,8 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         with contextlib.suppress(Exception):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only,
-                           api_key=api_key, haut_parleur=start.get("haut_parleur") is not False)
+                           api_key=api_key, haut_parleur=start.get("haut_parleur") is not False,
+                           entourage=start.get("entourage"))
     HUB.session = session
     # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
     # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la

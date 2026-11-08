@@ -1,8 +1,9 @@
 """D'où vient ce que le micro entend : de la voix de Jarvis (l'écho, sans casque) ou de toi.
 
-Règles pures, sans modèle ni réseau, testées seules (tests/test_anti_echo.py).
+Règles pures, sans modèle ni réseau, testées seules (tests/test_anti_echo.py, tests/test_adresse.py).
 """
 
+import re
 import unicodedata
 
 # Mots trop courants pour reconnaître un écho : on ne compare que les mots pleins.
@@ -68,3 +69,57 @@ def coupe_jarvis(debut_phrase: str, dit_par_jarvis: str, haut_parleur: bool) -> 
     if haut_parleur:
         return False
     return sum(1 for m in mots_pleins(debut_phrase) if m not in dits) >= MOTS_POUR_COUPER
+
+
+# ------------------------------------------------------------------ à qui tu parles
+
+# Pendant ce temps après la fin d'une réponse de Jarvis, tu lui réponds : c'est adressé.
+FENETRE_CONVERSATION_S = 8.0
+# Un ordre en tête de phrase : c'est à Jarvis que tu parles.
+VERBES_ORDRE = {
+    "fais", "fait", "affiche", "afficher", "montre", "montrer", "montre moi", "ouvre", "ferme",
+    "envoie", "envoyer", "prepare", "preparer", "cherche", "chercher", "trouve", "imprime", "lance",
+    "cree", "creer", "ajoute", "rajoute", "retire", "note", "enregistre", "lis", "relis", "dis",
+    "donne", "calcule", "estime", "rappelle", "modifie", "change", "mets", "remplis", "complete",
+    "genere", "redige", "ecris", "annule", "recommence", "continue", "reprends", "verifie",
+    "compare", "liste", "resume", "explique", "rapproche", "passe", "va", "regarde", "corrige",
+}
+# Tournures polies avant l'ordre : « tu peux afficher… », « est-ce que tu peux… ».
+POLITESSES = ("est ce que tu peux", "est ce que tu pourrais", "tu peux", "tu pourrais",
+              "peux tu", "pourrais tu", "s il te plait", "alors", "maintenant")
+REMPLISSAGE = {"euh", "heu", "hum", "hmm", "mh", "bah", "ben", "ah", "oh"}
+# Réponses courtes : adressées pendant la fenêtre de conversation (Jarvis vient de demander), sinon non.
+REPONSES = {"oui", "non", "ouais", "ouai", "ok", "okay", "d", "accord", "daccord", "merci", "super",
+            "voila", "bon", "parfait", "exact", "exactement", "vas", "y"}
+# « Muriel, tu… » : un prénom suivi d'une virgule, en tête de phrase.
+TIERS_EN_TETE = re.compile(r"^\s*([A-ZÀ-Ý][a-zà-ÿ'-]+)\s*,")
+
+
+def classer(phrase: str, *, fenetre_ouverte: bool) -> tuple[str, str]:
+    """(« adresse » | « pas_adresse » | « incertain », raison). Le texte tapé ne passe pas ici :
+    il est toujours adressé. L'écho de Jarvis est jeté avant (est_echo)."""
+    texte = normalize(phrase)
+    mots = texte.split()
+    if not mots:
+        return "pas_adresse", "vide"
+    if "jarvis" in mots:
+        return "adresse", "nom de Jarvis"
+    if any(m in MOTS_COUPURE for m in mots):
+        return "adresse", "mot d'arrêt"
+    tiers = TIERS_EN_TETE.match(phrase)
+    if tiers and normalize(tiers[1]) not in VERBES_ORDRE:
+        return "pas_adresse", "prénom d'un tiers en tête"
+    if all(m in REMPLISSAGE for m in mots):
+        return "pas_adresse", "remplissage"
+    debut = texte
+    for politesse in POLITESSES:
+        if debut.startswith(politesse + " "):
+            debut = debut[len(politesse) + 1:]
+    tete = debut.split()[:2]
+    if tete and (tete[0] in VERBES_ORDRE or " ".join(tete) in VERBES_ORDRE):
+        return "adresse", "ordre en tête"
+    if fenetre_ouverte:
+        return "adresse", "réponse à Jarvis"
+    if len(mots) <= 2 or all(m in REPONSES | REMPLISSAGE for m in mots):
+        return "pas_adresse", "trop court hors conversation"
+    return "incertain", "sans indice"
