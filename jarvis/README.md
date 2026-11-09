@@ -189,6 +189,18 @@ Pour brancher un autre CLI, crée une classe dans `agents/` :
 | `JARVIS_HOST` | `127.0.0.1` | Adresse d'écoute. `0.0.0.0` seulement dans le conteneur du VPS, derrière Traefik et son mot de passe |
 | `JARVIS_OPEN_BROWSER` | `true` | Ouvrir la page au démarrage |
 | `DEBUG` | `false` | Logs détaillés dans le terminal |
+| `JARVIS_TRAINE_ECHO_S` | `0.8` | Secondes après la fin de la voix de Jarvis pendant lesquelles ce que le micro entend peut être son écho |
+| `JEV_ACTIF` | `false` | `true` : Jev (TypeSafe) tranche les phrases incertaines et affiche les cartes connues sans tour d'agent (voir ci-dessous) |
+| `TYPESAFE_API_KEY` | (vide) | Clé TypeSafe. Sans elle, Jev reste éteint même avec `JEV_ACTIF=true` |
+| `JEV_MODELE` | `jev-latest` | Modèle Jev |
+
+### Jev (TypeSafe), éteint par défaut
+
+Jev choisit seulement parmi des options écrites dans `jev.py`, avec 400 ms au plus. Au moindre souci (délai, erreur, réponse hors liste), les règles locales s'appliquent.
+- **Tri** : seulement les phrases que les règles jugent « incertaines », quand Jarvis ne parle pas. Retenu avec une confiance d'au moins 0,6.
+- **Chemin rapide** : « affiche le mandat de monsieur X », l'estimation d'un client, la liste des mandats. Jev ne donne que l'intention (confiance d'au moins 0,8). Le client vient des fiches, avec une seule fiche possible. La carte s'affiche sans tour d'agent, et l'agent en est prévenu au tour suivant. Mails, fiches et rapprochements passent toujours par l'agent.
+- **Ce qui part chez TypeSafe (serveurs aux États-Unis)** : la phrase masquée (noms, prénoms, villes et numéros des fiches remplacés par `[NOM]`, `[VILLE]`, `[NUMERO]`), la liste des options et le nom du modèle. Jamais le son, une fiche ou la clé Gradium. Les phrases « pas adressées » ne partent jamais.
+- **Comparer** les règles et Jev sur des phrases étiquetées (gardées hors du dépôt, dans `.tmp/`) : `python jev_comparer.py .tmp/corpus.jsonl`. L'option `--appel-reel` interroge le vrai Jev.
 
 ## Bon à savoir
 

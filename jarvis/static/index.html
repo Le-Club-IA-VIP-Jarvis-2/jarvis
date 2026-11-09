@@ -979,6 +979,7 @@ function onServerMessage(msg) {
     case "transcript": userText(msg.text); break;
     case "turn_end": userLine = null; break;
     case "ignoree": phraseIgnoree(msg.text); break;
+    case "dit": jarvisText(msg.text); jarvisLine = null; break;   // carte affichée sans l'agent
     case "suggestion": montrerSuggestion(msg); break;
     case "suggestion_perimee": case "carte": cacherSuggestion(); break;
     case "volume": player?.port.postMessage({ gain: msg.bas ? 0.35 : 1 }); break;

@@ -48,9 +48,13 @@ class Entite:
     @property
     def carte(self) -> str:
         """Où la feature range cette carte (même chemin que ses scripts)."""
-        if self.type == "mandat":
+        if self.type in ("mandat", "liste"):
             return "lecture_mandats/cartes/mandats.html"
         return f"estimations/cartes/{pathlib.Path(self.fiche).stem}.html"
+
+
+# Tous les mandats : rendu par le chemin rapide de Jev (jamais proposé en pastille).
+LISTE_MANDATS = Entite("liste", "mandats", (), (), "", None, "Tous les mandats")
 
 
 def _valeur(bloc, cle):
@@ -159,6 +163,9 @@ class Anticipateur:
 
     def _mtime(self, entite: Entite) -> int | None:
         with contextlib.suppress(OSError):
+            if entite.type == "liste":   # la plus récente des fiches de mandat, et leur nombre
+                fiches = list((self.workdir / "mandats").glob("*.json"))
+                return hash((len(fiches), max((f.stat().st_mtime_ns for f in fiches), default=0)))
             return (self.workdir / entite.fiche).stat().st_mtime_ns
         return None
 
@@ -223,3 +230,7 @@ class Anticipateur:
         shutil.copyfile(self.workdir / r["sortie"], temporaire)
         temporaire.replace(cible)
         return entite.carte
+
+    async def afficher(self, entite: Entite) -> str | None:
+        """Rend la carte (ou reprend le rendu préparé) et la met à sa place habituelle."""
+        return await self.accepter(self.precharger(entite))

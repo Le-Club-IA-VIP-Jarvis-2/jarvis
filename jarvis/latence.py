@@ -13,7 +13,7 @@ log = logging.getLogger("jarvis.latence")
 
 # Ordre des colonnes du rapport.
 ETAPES = ("fin_parole", "fin_phrase_stt", "saisie", "envoi_agent", "premier_jeton",
-          "debut_outil", "outil_signale", "premiere_attente", "premier_son", "lecture",
+          "debut_outil", "outil_signale", "chemin_rapide", "premiere_attente", "premier_son", "lecture",
           "fin_tour")
 
 

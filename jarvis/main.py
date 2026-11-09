@@ -48,8 +48,9 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
-from anticipation import Anticipateur  # noqa: E402
+from anticipation import LISTE_MANDATS, Anticipateur  # noqa: E402
 from adresse import FENETRE_CONVERSATION_S, classer, coupe_jarvis, est_echo, normalize  # noqa: E402
+from jev import SEUIL_INTENTION, SEUIL_TRI, depuis_env, masquer  # noqa: E402
 from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
@@ -91,6 +92,8 @@ DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
 # Après la fin réelle de la voix de Jarvis, ce que le micro entend peut encore être son
 # écho : le STT a environ 560 ms de retard.
 TRAINE_ECHO_S = float(os.environ.get("JARVIS_TRAINE_ECHO_S", "0.8"))
+# Jev (TypeSafe) : éteint sans JEV_ACTIF=true et TYPESAFE_API_KEY (voir jev.py).
+JEV = depuis_env()
 
 # Phrases qui arrêtent la tâche en cours au lieu d'être envoyées à l'agent.
 STOP_WORDS = {"stop", "stoppe", "arrete", "arrete tout", "annule", "annule tout",
@@ -516,6 +519,7 @@ class VoiceSession:
         self.fin_lecture_page = 0.0
         self.mots_en_cours: list[str] = []  # mots de la phrase que tu es en train de dire
         self.retenus: list[str] = []        # mots entendus près de la voix de Jarvis, pas encore affichés
+        self.note_agent: str | None = None  # dite à l'agent au tour suivant (carte affichée sans lui)
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
         self._send_lock = asyncio.Lock()
@@ -636,6 +640,11 @@ class VoiceSession:
             log.debug("voix : écho %r", phrase)
             return
         decision, raison = classer(phrase, fenetre_ouverte=self.fenetre_ouverte())
+        if decision == "incertain" and JEV and not self.speaking:
+            # Jev tranche seulement le doute des règles ; les phrases évidentes ne l'attendent pas.
+            avis = await JEV.trier(masquer(phrase, self.anticipe.index.entites()))
+            if avis and avis[1] >= SEUIL_TRI:
+                decision, raison = avis[0], f"Jev, confiance {avis[1]:.2f}"
         # Jamais le texte entendu hors DEBUG : on peut capter la conversation d'un tiers.
         log.info("voix : phrase %s (%s)", decision, raison)
         if decision != "adresse" and not (decision == "incertain" and self.entourage == "seul"
@@ -649,7 +658,43 @@ class VoiceSession:
         await self.suggerer(phrase)
         await self.on_user_turn(phrase)
 
-    async def on_user_turn(self, phrase: str) -> None:
+    async def chemin_rapide(self, phrase: str) -> bool:
+        """Un affichage connu, reconnu par Jev : la carte s'affiche sans tour d'agent.
+
+        Jev ne choisit que l'intention, dans une liste fixe ; le client vient de l'index des
+        fiches (une seule fiche, confiance d'au moins 0,8), jamais de Jev. Seuls des rendus
+        en lecture seule : mails, fiches et rapprochements passent toujours par l'agent.
+        """
+        if JEV is None or HUB.agent is None or HUB.agent.busy:
+            return False
+        devine = self.anticipe.deviner(phrase)
+        if devine is None and "mandats" not in normalize(phrase).split():
+            return False  # rien d'affichable : inutile d'attendre Jev
+        avis = await JEV.intention(masquer(phrase, self.anticipe.index.entites()))
+        if avis is None or avis[1] < SEUIL_INTENTION or HUB.agent.busy:
+            return False
+        client = devine[0] if devine else None
+        entite = {"afficher_mandat": client if client and client.type == "mandat" else None,
+                  "afficher_estimation": client if client and client.type == "estimation" else None,
+                  "liste_mandats": LISTE_MANDATS}.get(avis[0])
+        if entite is None or not await self.anticipe.afficher(entite):
+            return False
+        CHRONO.marque("chemin_rapide")
+        log.info("jev : chemin rapide (%s, confiance %.2f)", avis[0], avis[1])
+        await HUB._check_cartes()
+        qui = " et ".join(n.title() for n in dict.fromkeys(entite.noms))
+        dit = {"mandat": f"Voici le mandat de {qui}." if qui else "Voici le mandat.",
+               "estimation": f"Voici l'estimation de {qui}." if qui else "Voici l'estimation.",
+               "liste": "Voici la liste des mandats."}[entite.type]
+        self.note_agent = (f"[Note de Jarvis : la carte « {entite.titre} » vient d'être affichée "
+                           "sans toi, à la demande de l'utilisateur.]")
+        await self.send_json({"type": "dit", "text": dit})
+        if self.speaker:
+            self.speaker.say(dit + " ")
+            self.speaker.end()
+        return True
+
+    async def on_user_turn(self, phrase: str, *, rapide: bool = True) -> None:
         phrase = arobases(phrase)
         await self.send_json({"type": "turn_end", "text": phrase})
         if not normalize(phrase):
@@ -657,8 +702,13 @@ class VoiceSession:
         if normalize(phrase) in STOP_WORDS:
             await self.interrupt()
             return
+        if rapide and await self.chemin_rapide(phrase):
+            return
+        pour_agent = phrase
+        if self.note_agent:
+            pour_agent, self.note_agent = f"{self.note_agent}\n\n{phrase}", None
         try:
-            await HUB.agent.send(phrase)
+            await HUB.agent.send(pour_agent)
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
@@ -796,7 +846,7 @@ class VoiceSession:
             await self.send_json({"type": "transcript", "role": "user",
                                   "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
             CHRONO.debut("saisie")
-            await self.on_user_turn(phrase)
+            await self.on_user_turn(phrase, rapide=False)
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
@@ -827,6 +877,8 @@ async def lifespan(_app):
     yield
     if HUB.agent:
         await HUB.agent.stop()
+    if JEV:
+        await JEV.close()
 
 
 app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
