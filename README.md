@@ -49,6 +49,8 @@ Le tableau ci-dessous dit ce qui est **réellement présent aujourd'hui**.
 
 ## Lancer Jarvis
 
+Pour les mails fictifs ou la connexion d'une messagerie réelle avec Claude ou Codex, consulter le [guide de configuration des mails](jarvis/docs/configurer-mails.md). Aucun compte personnel n'est fourni ; la configuration exemple reste en simulation.
+
 ### Ce qu'il te faut
 
 1. **Python 3.10 ou plus récent** : [python.org/downloads](https://www.python.org/downloads/)

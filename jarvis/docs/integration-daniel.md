@@ -26,6 +26,8 @@ Pour Claude : conserver `JARVIS_AGENT=claude`, son adaptateur et un modèle comp
 
 ## Envoi des mails
 
+Voir le [guide de configuration des mails](configurer-mails.md) pour la simulation sans envoi, le premier test SMTP et la connexion de son propre compte, avec Claude ou Codex, en local ou sur un serveur.
+
 Par défaut, conserver le mode fichier/simulation. Pour SMTP, renseigner son propre compte et ses propres identifiants dans `.env` ; aucun compte personnel n’est livré.
 
 - Mode test : `JARVIS_ENVOI_DESTINATAIRES_REELS=false` et `JARVIS_ENVOI_DESTINATAIRE_TEST` ; tout part vers l’adresse de test.
