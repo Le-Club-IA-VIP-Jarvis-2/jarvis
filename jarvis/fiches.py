@@ -19,6 +19,7 @@ Clés d'un bloc :
 """
 
 import datetime
+import copy
 import json
 import os
 import pathlib
@@ -143,9 +144,10 @@ class StreamFilter:
 class FicheStore:
     """Écrit les fiches dans le dossier de travail de l'agent."""
 
-    def __init__(self, workdir: pathlib.Path, current: str | None = None):
+    def __init__(self, workdir: pathlib.Path, current: str | None = None, data_dir: pathlib.Path | None = None):
         self.workdir = pathlib.Path(workdir)
         self.current = current  # chemin relatif de la fiche en cours
+        self.data_dir = pathlib.Path(data_dir) if data_dir is not None else None
 
     def apply(self, block: str) -> str:
         """Applique un bloc et renvoie le chemin relatif de la fiche écrite."""
@@ -166,8 +168,31 @@ class FicheStore:
             raise FicheError("champs illisibles")
 
         path, fiche = self._open(kind, order)
+        numero = fiche.get("feature", {}).get("numero_mandat", {}) if kind == "mandat" else {}
+        if (isinstance(numero, dict) and numero.get("etat") == "renseigne"
+                and isinstance(numero.get("valeur"), int) and numero["valeur"] > 0
+                and (champs or statut or order.get("reprendre") is not None)):
+            raise FicheError("mandat validé : créer une copie pour le corriger")
         for key, value in champs.items():
             self._set(fiche, key, value)
+        if kind == "estimation" and champs and not statut and fiche.get("statut_saisie") == "complete":
+            fiche["statut_saisie"] = "brouillon"  # une modification doit être confirmée à nouveau
+        if kind == "estimation" and statut == "complete" and self.data_dir is not None:
+            prix = _field(fiche, "feature.prix")
+            v = prix.get("valeur") if prix.get("etat") == "renseigne" else None
+            def positif(x):
+                return isinstance(x, (int, float)) and not isinstance(x, bool) and 0 < x < float("inf")
+            valide = positif(v) or (isinstance(v, dict) and positif(v.get("minimum"))
+                                    and positif(v.get("maximum")) and v["minimum"] <= v["maximum"])
+            if not valide:
+                raise FicheError("valeur de vente manquante : demander un prix avant de finaliser")
+            try:
+                spec = json.loads((self.data_dir / "estimations" / "docs" / "obligatoires.json").read_text("utf-8"))
+                controles = checklist(fiche, spec)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise FicheError("impossible de vérifier les champs obligatoires") from exc
+            if controles["faits"] != controles["total"]:
+                raise FicheError("champs obligatoires manquants ou inconnus : fiche non finalisée")
         if statut:
             fiche["statut_saisie"] = statut
         elif order.get("reprendre") is not None:
@@ -204,6 +229,9 @@ class FicheStore:
             spec = json.loads((data_dir / str(folder) / "docs" / "obligatoires.json").read_text("utf-8"))
         except (OSError, ValueError):
             return None
+        if folder == "mandats" and "champs" in spec:
+            from mandat_progress import checklist_mandat
+            return checklist_mandat(fiche, spec)
         if "cartes" not in spec:
             return None
         return checklist(fiche, spec)
@@ -211,6 +239,27 @@ class FicheStore:
     def _open(self, kind: str, order: dict) -> tuple[pathlib.Path, dict]:
         folder = self.workdir / FOLDERS[kind]
         folder.mkdir(parents=True, exist_ok=True)
+        copie = order.get("copie_de")
+        if copie is not None:
+            if kind != "mandat" or not isinstance(copie, str) or not FICHE_ID.fullmatch(copie):
+                raise FicheError("mandat à copier invalide")
+            source = (folder / f"{copie}.json").resolve()
+            if source.parent != folder.resolve() or not source.is_file():
+                raise FicheError("mandat à copier introuvable")
+            original = self._read(source)
+            numero = original.get("feature", {}).get("numero_mandat", {})
+            if (original.get("type_fiche") != "mandat" or not isinstance(numero, dict)
+                    or numero.get("etat") != "renseigne" or isinstance(numero.get("valeur"), bool)
+                    or not isinstance(numero.get("valeur"), int) or numero["valeur"] < 1):
+                raise FicheError("seul un mandat validé peut être copié")
+            path, _ = self._create(folder, kind)
+            fiche = copy.deepcopy(original)
+            fiche["statut_saisie"] = "brouillon"
+            fiche["cree_le"] = datetime.date.today().isoformat()
+            fiche["feature"]["numero_mandat"] = {"etat": "sans_objet"}
+            fiche["feature"].pop("statut_mandat", None)
+            fiche["feature"].pop("valide_le", None)
+            return path, fiche
         resume = order.get("reprendre")
         if resume is not None:
             if not isinstance(resume, str) or not FICHE_ID.match(resume):

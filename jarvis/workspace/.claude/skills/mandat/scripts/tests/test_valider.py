@@ -368,7 +368,9 @@ def test_main_valider_renvoie_le_code_0_sur_fiche_complete(mandat, monkeypatch, 
 
     resultat = json.loads(capsys.readouterr().out)
     assert code == 0
-    assert resultat == {"ok": True, "numero_mandat": 1}
+    assert resultat["ok"] is True
+    assert resultat["numero_mandat"] == 1
+    assert resultat["rangement"]["range"] is True
 
 
 # --- sortie JSON illisible (revue tâche 5, Minor 1) ----------------------------

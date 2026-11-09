@@ -118,7 +118,9 @@ class Apercu(Base):
         code, ap = lancer(self.ws, SCRIPTS / "envoyer_selection.py", res["fiche"], "--apercu", "--retirer", "2")
         self.assertEqual(code, 0, ap)
         self.assertTrue(ap["resume_oral"].endswith("Je l'envoie ?"))
-        self.assertFalse((self.ws / "acquereurs" / "envois").exists())   # rien n'est parti
+        # Le brouillon conserve désormais le destinataire séparément ; aucun
+        # fichier de mail envoyé ne doit être créé pendant l'aperçu.
+        self.assertFalse(list((self.ws / "acquereurs" / "envois").glob('*.eml')))
         carte = (self.ws / ap["carte"]).read_text("utf-8")
         for attendu in ('data-jarvis-action="envoyer"', 'data-jarvis-action="modifier"', "<script",
                         "Votre sélection de 5 biens", "acquereur.exemple@demo.invalid", "rien ne part"):
@@ -161,6 +163,8 @@ class Pdf(Base):
         code, sortie = lancer(self.ws, SCRIPTS / "fiche_pdf.py", res["fiche"])
         self.assertEqual(code, 0, sortie)
         self.assertTrue((self.ws / sortie["pdf"]).read_bytes().startswith(b"%PDF"))
+        carte = (self.ws / sortie["carte"]).read_text("utf-8")
+        self.assertIn('data-jarvis-document="' + sortie["pdf"] + '"', carte)
 
     def test_modeles_declares_dans_data(self):
         reglages = lire_json(PROJET / "data" / "acquereurs" / "docs" / "reglages.json")

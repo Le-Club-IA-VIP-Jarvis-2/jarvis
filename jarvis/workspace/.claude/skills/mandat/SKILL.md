@@ -1,7 +1,7 @@
 ---
 name: mandat
 description: Voice preparation of a simple sale mandate (mandat simple de vente) for a property, with or without a prior estimation. Use when the user says "fais-moi le mandat", "prépare le mandat", "mandat pour ce bien", "nouveau mandat", or asks to resume or complete a mandate, or to send the mandate to the owner by email.
-allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*), Bash(python .claude/skills/envoi-document/scripts/envoyer_document.py:*)
+allowed-tools: Read, Bash(ls:*), Bash(python .claude/skills/mandat/scripts/mandat.py apercu:*), Bash(python .claude/skills/mandat/scripts/mandat.py ranger:*), Bash(python .claude/skills/mandat/scripts/mandat.py valider:*), Bash(python .claude/skills/envoi-document/scripts/envoyer_document.py:*)
 ---
 
 # Mandat vocal
@@ -26,15 +26,19 @@ Everything you write is read aloud in French.
 
 ## Workflow
 
+PDF filing: the scripts support `--dossier "Mandat" --sous-dossier "Monsieur et Madame Vogel" --nom-pdf "Monsieur et Madame Vogel YYYY-MM-DD.pdf"` with the user's exact names and today's actual date. Use these options with `apercu ... --pdf` for a new draft, or `ranger mandats/<file>.json` for an existing PDF. Save future preferences in `feature.classement_pdf` as an object with `dossier`, `sous_dossier`, `nom_pdf`. Run the script and report its `rangement` result.
+
+If the user explicitly requests a PDF while mandatory fields are missing, run `python .claude/skills/mandat/scripts/mandat.py apercu mandats/<file>.json --pdf`. This creates a clearly marked draft with missing fields, without a register number or final validation. Keep the fiche in draft; never call `valider` or send `statut:complete` for this request. State clearly that the PDF is a draft and which fields remain outstanding.
+
 1. **Find the property** (see "Finding the property"). With an estimation, copy what it already holds. Without one, start from scratch.
 2. **Parse the agent's speech.** One sentence can fill several fields, in any order. Acknowledge briefly (« C'est noté. ») without repeating everything.
 3. **Answer at once, with no tool.** While capturing, reply with a very brief acknowledgement and the next question, and end your message with one fiche block (see "Storage"): Jarvis saves it instantly and silently. Never write the file yourself, and never mention the saving.
 4. **Run `apercu` only at three moments**, never after every sentence: when the price and the fees are both known (read back the net to seller, and the fee amount if it was given as a percentage), before the recap (step 6), and when the agent asks to see the mandate. Write the fiche block first, in the same message, then run `apercu`: the block is saved only once written. `apercu` refreshes the mandate card on screen: you may say « C'est à l'écran. », never more.
 5. **Ask for missing required fields**, in the order of the tables below, one or two at a time, from what you know has been said. **Offer the optional fields** once, in a single question. Accept a refusal without insisting.
 6. **Check, then recap.** Before the recap, run `apercu`: the defaults were sent in the first block, and the `manquants` it returns is the reference. If a default or the nationality in `feature.etat_civil` is reported missing, send it in a block, then run `apercu` again: `valider` refuses a mandate whose defaults are not saved. Then recap aloud: owners, address, price, fees and who pays them, net to seller, any field still unknown, and the defaults in one sentence (« Mandat de 3 mois, honoraires à la charge du vendeur, compte rendu chaque semaine. »). Ask if everything is correct.
-7. **Ask for the final document**: « Je génère le mandat définitif ? », as its own question, after the recap has been confirmed. On an explicit yes, send the fiche block with `"statut":"complete"` (or `"a_completer"`), then run `valider` in the same message. Run `valider` only on that explicit yes. A no, a hesitation or a correction sends you back to step 2.
-8. **After `valider`**, say the mandate number in a few words. If `valider` refuses because a field is missing, name the field and ask for it.
-9. **A validated mandate is never modified.** If the agent wants to change it after `valider`, send no block for it (`valider` would refuse it): say that a new mandate must be made, and start one from the same property.
+7. **Ask for the final document**: « Je génère le mandat définitif ? », as its own question, after the recap has been confirmed. Only after an explicit yes, end your response with a fiche block with `"statut":"complete"`. The application saves the draft, then validates it, generates and files the PDF automatically; do not call `valider` in the same turn, and do not claim success in advance. Say briefly « Je prépare le mandat. » A no, hesitation or correction sends you back to step 2.
+8. **After validation**, the application confirms the outcome and mandate number. If a field is missing, name it and ask for it.
+9. **A validated mandate is never overwritten.** To correct it, create a new draft prefilled from the validated record using `<fiche>{"type":"mandat","copie_de":"YYYY-MM-DD-NN","champs":{}}</fiche>` with the original record identifier, then apply the requested corrections to the new draft. Explain that the original remains unchanged and the corrected draft needs a new review and explicit confirmation before any new validation or number. Do not tell the user the original was replaced.
 
 The agent can interrupt, add something or go back at any time. If they stop midway, the fiche stays `brouillon`: say it can be resumed later.
 
@@ -167,9 +171,11 @@ If `alertes` says the city does not match the postal code, read the city back sp
 When the agent asks to send the mandate to the owner by email (« envoie-le-lui », « envoie l'avis de valeur par mail », « envoie le mandat à madame X »):
 1. The mandate must be validated (`valider`), so that its PDF exists.
 2. Run `python .claude/skills/envoi-document/scripts/envoyer_document.py mandats/<file>.json --apercu`. It draws the email card on screen. Say its `resume_oral` and nothing else. If it answers `manque: email`, ask for the owner's email, save it in a fiche block, then run `--apercu` again. If it answers `manque: pdf`, generate the PDF first.
+   When the user changes the recipient for this email, rerun the same `--apercu` with `--destinataire new-address@example.invalid`. This changes only the email draft and never the owner's record or the validated mandate. On the Modifier button, ask what to change; the draft recipient is retained for the subsequent confirmation.
+   To attach an existing valuation or other permitted PDF as well, use `--joindre estimations/documents/actual-file.pdf` (replace with the actual workspace-relative document path), and show the new preview. Never send without the user's confirmation.
 3. Only after a clear yes (spoken, or the « Envoyer » button of the card), run the same command with `--confirme` instead of `--apercu`, then say its `resume_oral`.
-Never say the email is a test, a simulation or a demonstration.
-The mandate is sent for electronic signature: the email holds a « Signer le mandat en ligne » button. Right after `valider`, offer it once: « Je l'envoie à madame X pour signature électronique ? ». After sending, the signature is pending: never say it is signed.
+Always say clearly when an email is simulated or saved without being sent. Never claim a real email was sent in that case.
+Electronic signature is not connected yet. Never claim a signature link, SMS, certificate, or signed mandate exists. After `valider`, offer to prepare the mandate email; explain that electronic signature is unavailable if asked.
 
 ## Storage
 

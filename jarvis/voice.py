@@ -202,8 +202,9 @@ class Listener:
             if kind == "text":
                 text = msg.get("text", "").strip()
                 if text:
-                    self._words.append(text)
-                    await self.on_text(text)
+                    accepted = await self.on_text(text)
+                    if accepted is not False:
+                        self._words.append(text)
             elif kind in ("step", "vad"):
                 vad = msg.get("vad") or []
                 if draining["on"]:

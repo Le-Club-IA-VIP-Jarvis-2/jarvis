@@ -15,6 +15,7 @@ Lancer :  python main.py   puis ouvrir http://127.0.0.1:8000
 import asyncio
 import contextlib
 import json
+import io
 import logging
 import os
 import pathlib
@@ -43,7 +44,7 @@ if os.environ.get("PATH", "").split(os.pathsep)[0] != _BIN:
 import aiohttp  # noqa: E402
 import fastapi  # noqa: E402
 import gradium  # noqa: E402
-from fastapi.responses import FileResponse  # noqa: E402
+from fastapi.responses import FileResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 
 import fillers  # noqa: E402
@@ -74,7 +75,7 @@ KEYWORDS = list(dict.fromkeys(
     + os.environ.get("JARVIS_KEYWORDS", "").replace(",", " ").split()
 ))[:500]
 # Secondes de silence avant une phrase d'attente (0 : désactivé), puis entre deux phrases.
-FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "2"))
+FILLER_DELAY = float(os.environ.get("JARVIS_FILLER_DELAY", "0"))
 FILLER_REPEAT = float(os.environ.get("JARVIS_FILLER_REPEAT", "8"))
 # Président, 06/11 : dès que Jarvis passe à une nouvelle tâche, il le dit vite.
 FILLER_NOUVELLE = float(os.environ.get("JARVIS_FILLER_NOUVELLE", "1.5"))
@@ -127,6 +128,8 @@ DATA_DIR = ROOT.parent / "data"            # les listes d'obligatoires des featu
 # Carte du mandat rafraîchie à chaque bloc de fiche de mandat (voir _rafraichir_carte_mandat).
 MANDAT_FICHE = re.compile(r"^mandats/[A-Za-z0-9_.-]+\.json$")
 MANDAT_SCRIPT = WORKDIR / ".claude" / "skills" / "mandat" / "scripts" / "mandat.py"
+ESTIMATION_FICHE = re.compile(r"^estimations/\d{4}-\d{2}-\d{2}-\d{2}\.json$")
+ESTIMATION_SCRIPT = WORKDIR / ".claude" / "skills" / "estimation-carte" / "scripts" / "carte_estimation.py"
 
 
 def load_state() -> dict:
@@ -208,6 +211,23 @@ def normalize(text: str) -> str:
     text = "".join(c for c in text if unicodedata.category(c) != "Mn")
     return " ".join("".join(c if c.isalnum() else " " for c in text).split())
 
+
+def accord_envoi_mail(demande: str, dernier_recap: str) -> bool:
+    """Accord vocal sur un aperçu ; aucune action SMTP n'est faite ici."""
+    sans_passe = re.sub(r'\b(?:je|j) (?:l )?ai (?:bien |deja )?(?:change|modifie|corrige)\b', '', demande)
+    if re.search(r'\b(?:non|pas|jamais|attends|attendez|stop|annule|annuler|modifie|modifier|change|changer|corrige|corriger|si|quand|lorsque|pourquoi|comment|savoir)\b|\b(?:ne|n) (?:l )?(?:envoie|envoies|envoyez|envoyer|expedie|expediez|expedier)\b', sans_passe):
+        return False
+    sujet_mail = r'\b(?:envoi|envoyer|envoye|mail|courriel|expedier)\b'
+    if re.search(r'\b(?:envoie|envoies|envoyez|expedie|expedies|expediez)\b', demande):
+        return True
+    if re.search(r'\b(?:peux tu|pouvez vous|tu peux|vous pouvez|merci de|je veux|je voudrais|je souhaite|je demande)\b.*\b(?:envoyer|expedier)\b', demande):
+        return True
+    if re.search(r'\b(?:je (?:te |vous )?confirme|j autorise)\b', demande) and re.search(sujet_mail, demande):
+        return True
+    oui = re.match(r'^(?:oui|ouais|ok|d accord|je confirme|confirme|vas y)\b', demande)
+    question_mail = re.search(r'\b(?:envoi|envoie|envoyer|envoyez|expedie|expedier)\b', dernier_recap)
+    return bool(oui and (re.search(sujet_mail, demande) or question_mail))
+
 # Adresses mail dictées (président, 06/11) : la transcription écrit « arobase » comme un
 # tiret (« marie.j-gmail.com »). On remet l'arobase avant de passer la phrase à l'agent,
 # seulement devant un fournisseur de messagerie connu : « jean-pierre » ne bouge pas.
@@ -240,9 +260,15 @@ class Hub:
         self._pump: asyncio.Task | None = None
         self._perm_timers: dict[str, asyncio.Task] = {}
         self._filter = StreamFilter()
+        self._fiche_block_echec = False
         self._mandat_tache: asyncio.Task | None = None
+        self._finalisation_mandat_tache: asyncio.Task | None = None
+        self._mandat_confirmation: str | None = None
         self._mandat_a_rafraichir: str | None = None
-        self.fiches = FicheStore(WORKDIR)
+        self._estimation_tache: asyncio.Task | None = None
+        self._mail_tache: asyncio.Task | None = None
+        self._estimations_a_rafraichir: set[str] = set()
+        self.fiches = FicheStore(WORKDIR, data_dir=DATA_DIR)
         self.carte: dict | None = None     # dernière carte affichée
         self._cartes_vues = time.time()    # les cartes d'avant le démarrage ne s'affichent pas
 
@@ -251,7 +277,7 @@ class Hub:
         if state.get("agent") != AGENT_NAME:
             state = {}
         self._filter = StreamFilter()
-        self.fiches = FicheStore(WORKDIR, state.get("fiche"))
+        self.fiches = FicheStore(WORKDIR, state.get("fiche"), data_dir=DATA_DIR)
         self.agent = create_agent(AGENT_NAME, AgentConfig(
             workdir=WORKDIR,
             system_prompt=(ROOT / "jarvis.md").read_text("utf-8"),
@@ -306,16 +332,123 @@ class Hub:
             self.session.speaker.end()
             await self.session.on_error(f"Fiche non enregistrée : {reason}")
 
-    async def _apply_block(self, block: str) -> None:
+    async def _apply_block(self, block: str) -> bool:
+        demande_validation = False
         try:
+            ordre = json.loads(block)
+            if isinstance(ordre, dict) and ordre.get('type') == 'mandat' and ordre.get('champs'):
+                # Le nom ou le dossier du PDF ne change pas les termes confirmés.
+                changements = set(ordre['champs'])
+                classement_seul = all(k == 'feature.classement_pdf' or k.startswith('feature.classement_pdf.') for k in changements)
+                if not classement_seul and ordre.get('statut') != 'complete':
+                    self._mandat_confirmation = None
+            if isinstance(ordre, dict) and ordre.get("type") == "mandat" and ordre.get("statut") == "complete":
+                if self._finalisation_mandat_tache and not self._finalisation_mandat_tache.done():
+                    raise FicheError("une validation de mandat est déjà en cours")
+                dernier = normalize(self.activity[-1].get("prompt", "")) if self.activity else ""
+                avant = normalize(self.activity[-2].get("reply", "")) if len(self.activity) >= 2 else ""
+                accord = bool(re.search(r"\b(?:oui|ouais|confirme|confirmer|valide|valider)\b", dernier))
+                refus = bool(re.search(r"\b(?:non|pas|attends|annule|corrige|modifie)\b", dernier))
+                question = bool(re.search(r"\b(?:mandat|document|pdf)\b", avant) and re.search(r"\b(?:genere|generer|creer|cree|final|definitif|valider|valide)\b", avant))
+                question = question or bool(re.search(r'\b(?:recapitulatif|recapitule|recapitulons)\b', avant) and re.search(r'\b(?:confirme|confirmez|confirmer|correct|validez|valider)\b', avant))
+                question = question or self._mandat_confirmation == self.fiches.current
+                if not (accord and not refus and question):
+                    raise FicheError("le mandat exige une confirmation explicite après la question sur le document définitif")
+                ordre["statut"] = "brouillon"
+                block = json.dumps(ordre, ensure_ascii=False)
+                demande_validation = True
             chemin = self.fiches.apply(block)
-        except (FicheError, OSError) as exc:
+        except (FicheError, OSError, ValueError) as exc:
             await self._warn_fiche(exc)
-            return
+            return False
         self._save_state(self.agent.session_id)
         await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
         if MANDAT_FICHE.match(chemin):
             self._rafraichir_carte_mandat(chemin)
+            if demande_validation:
+                self._finalisation_mandat_tache = asyncio.create_task(self._finaliser_mandat(chemin))
+        elif ESTIMATION_FICHE.fullmatch(chemin):
+            try:
+                fiche = json.loads((WORKDIR / chemin).read_text("utf-8"))
+            except (OSError, ValueError):
+                return False
+            if fiche.get("statut_saisie") in ("complete", "a_completer"):
+                self._rafraichir_estimation(chemin)
+        return True
+
+    async def _finaliser_mandat(self, chemin: str) -> None:
+        """Valide après l'accord, sans court-circuiter les règles du moteur de mandat."""
+        try:
+            if self._mandat_tache and not self._mandat_tache.done():
+                await self._mandat_tache
+            env = {**os.environ, "MANDAT_WORKSPACE": str(WORKDIR)}
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable, str(MANDAT_SCRIPT), "valider", chemin, cwd=str(WORKDIR), env=env,
+                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+            out, err = await asyncio.wait_for(proc.communicate(), timeout=90)
+            resultat = json.loads(out.decode("utf-8")) if out else {}
+            if proc.returncode or not resultat.get("ok"):
+                from mandat_progress import NOMS
+                manques = resultat.get('manquants', []) + resultat.get('inconnus', [])
+                libelles = list(dict.fromkeys(NOMS.get(re.sub(r'\[\d+\]', '', x).split('.')[-1], x) for x in manques))
+                raise ValueError(('Il reste à préciser : ' + ', '.join(libelles) + '.') if libelles else resultat.get('erreur', 'Le moteur de mandat a refusé la validation.'))
+            numero = resultat.get("numero_mandat")
+            if not isinstance(numero, int) or isinstance(numero, bool) or numero < 1:
+                raise ValueError("Le numéro du mandat n'a pas pu être vérifié.")
+            fiche = json.loads((WORKDIR / chemin).read_text("utf-8"))
+            pdf = WORKDIR / "mandats" / f"mandat-{numero:04d}.pdf"
+            if not pdf.is_file():
+                raise ValueError("Le mandat a été validé, mais son PDF est introuvable.")
+            from mandat_classement import ranger
+            try:
+                ranger(WORKDIR, fiche, pdf, pathlib.PurePosixPath(chemin).stem)
+                message = f"Le mandat numéro {numero} est validé et son PDF est rangé dans le dossier du propriétaire."
+            except (OSError, ValueError) as exc:
+                log.warning("Rangement du mandat impossible : %s", exc)
+                message = f"Le mandat numéro {numero} est validé, mais son PDF n'a pas pu être rangé dans le dossier du propriétaire."
+            await self.broadcast({"type": "fiche", "fiche": self.fiches.view(DATA_DIR)})
+            self._mandat_confirmation = None
+            await self._check_cartes()
+            demande = normalize(self.activity[-1].get('prompt', '')) if self.activity else ''
+            if (re.search(r'\b(?:affiche|afficher|montre|montrer|ouvre|ouvrir)\b', demande)
+                    and re.search(r'\b(?:pdf|document)\b', demande)):
+                await self.broadcast({'type': 'document_afficher', 'chemin': f'mandats/mandat-{numero:04d}.pdf'})
+            await self._dispatch(AgentEvent("text_delta", text=message))
+            await self._dispatch(AgentEvent("text_break"))
+        except (OSError, ValueError, asyncio.TimeoutError) as exc:
+            log.warning("Mandat non finalisé : %s", exc)
+            message = "Le mandat n'est pas finalisé. " + str(exc)
+            await self._dispatch(AgentEvent("text_delta", text=message))
+            await self._dispatch(AgentEvent("text_break"))
+
+    def _rafraichir_estimation(self, chemin: str) -> None:
+        """Recrée la carte et le PDF seulement après l'enregistrement du statut confirmé."""
+        self._estimations_a_rafraichir.add(chemin)
+        if self._estimation_tache and not self._estimation_tache.done():
+            return
+
+        async def tourner() -> None:
+            while self._estimations_a_rafraichir:
+                cible = self._estimations_a_rafraichir.pop()
+                try:
+                    proc = await asyncio.create_subprocess_exec(
+                        sys.executable, str(ESTIMATION_SCRIPT), cible, "--pdf", "--workspace", str(WORKDIR), cwd=str(WORKDIR),
+                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+                    out, err = await asyncio.wait_for(proc.communicate(), timeout=60)
+                    resultat = json.loads(out.decode("utf-8")) if out else {}
+                    if proc.returncode or not resultat.get("pdf"):
+                        raise RuntimeError("Le PDF n'a pas pu être actualisé.")
+                    await self._check_cartes()
+                except (OSError, ValueError, RuntimeError, asyncio.TimeoutError) as exc:
+                    log.warning("Estimation non actualisée : %s", exc)
+                    message = "La fiche est enregistrée, mais je n'ai pas pu actualiser son PDF."
+                    if self.session and self.session.speaker:
+                        self.session.speaker.say(message + " ")
+                        self.session.speaker.end()
+                    if self.session:
+                        await self.session.on_error(message)
+
+        self._estimation_tache = asyncio.create_task(tourner())
 
     def _rafraichir_carte_mandat(self, chemin: str) -> None:
         """Met la carte du mandat à jour dès qu'un bloc est enregistré (06/11).
@@ -336,6 +469,7 @@ class Hub:
                 try:
                     proc = await asyncio.create_subprocess_exec(
                         sys.executable, str(MANDAT_SCRIPT), "apercu", cible, cwd=str(WORKDIR),
+                        env={**os.environ, "MANDAT_WORKSPACE": str(WORKDIR)},
                         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
                     _, err = await asyncio.wait_for(proc.communicate(), timeout=30)
                     if proc.returncode not in (0, 1):
@@ -347,6 +481,8 @@ class Hub:
         self._mandat_tache = asyncio.create_task(tourner())
 
     async def _on_event(self, ev: AgentEvent) -> None:
+        if ev.kind == "turn_start":
+            self._fiche_block_echec = False
         if ev.kind == "session":
             self._save_state(ev.data["session_id"])
             return
@@ -355,12 +491,15 @@ class Hub:
         if ev.kind == "text_delta":
             spoken, blocks, opened = self._filter.feed(ev.text)
             ev.text = spoken
+            for block in blocks:
+                if not await self._apply_block(block):
+                    self._fiche_block_echec = True
+            if self._fiche_block_echec:
+                return
             if spoken:
                 await self._dispatch(ev)
             if opened:  # la phrase est finie : la voix n'attend pas la fin du bloc
                 await self._dispatch(AgentEvent("text_break"))
-            for block in blocks:
-                await self._apply_block(block)
             return
         if ev.kind in ("text_break", "turn_done"):
             rest, broken = self._filter.flush()
@@ -369,7 +508,12 @@ class Hub:
             if broken:
                 await self._warn_fiche("bloc incomplet")
             if ev.kind == "turn_done":
-                ev.text = strip_blocks(ev.text)
+                ev.text = "La fiche n'a pas pu être finalisée ; vérifie les informations demandées." if self._fiche_block_echec else strip_blocks(ev.text)
+                texte = normalize(ev.text)
+                question_mandat = re.search(r'\b(?:mandat|pdf|document)\b', texte) and re.search(r'\b(?:genere|generer|definitif|valider|confirme|confirmez|correct)\b', texte)
+                question_recap = re.search(r'\b(?:recapitulatif|recapitule|recapitulons)\b', texte) and re.search(r'\b(?:confirme|confirmez|confirmer|correct|validez|valider)\b', texte)
+                if MANDAT_FICHE.fullmatch(self.fiches.current or '') and '?' in ev.text and (question_mandat or question_recap):
+                    self._mandat_confirmation = self.fiches.current
         await self._dispatch(ev)
 
     async def _dispatch(self, ev: AgentEvent) -> None:
@@ -435,6 +579,18 @@ class Hub:
             await self.session.on_agent_event(ev)
         if ev.kind in ("tool_end", "turn_done"):
             await self._check_cartes()
+        if ev.kind == 'tool_end' and ev.tool_name == 'jarvis.show_document' and not ev.data.get('is_error'):
+            chemin = (ev.data.get('input') or {}).get('path','')
+            fichier = (WORKDIR / chemin).resolve()
+            if DOCUMENT_CHEMIN.fullmatch(chemin) and WORKDIR in fichier.parents and fichier.is_file():
+                await self.broadcast({'type':'document_afficher','chemin':chemin})
+        fermeture = re.search(r'\b(?:ferme|fermer|masque|masquer|cache|cacher)\b[^.;!?]{0,100}?\b(?:fenetres?|cartes?)\b', normalize(turn.get('prompt','')))
+        suite = normalize(turn.get('prompt',''))[fermeture.end():] if fermeture else ''
+        nouvelle_vue = re.search(r'\b(?:affiche|afficher|montre|montrer|ouvre|ouvrir|retrouve|retrouver|reprends|reprendre|recommence|recommencer|commence|commencer|demarre|demarrer|lance|lancer|cree|creer|prepare|preparer|corrige|corriger|modifie|modifier)\b', suite)
+        if ev.kind == 'turn_done' and fermeture and not nouvelle_vue:
+            self.carte = None
+            await self.broadcast({'type':'carte_masquer'})
+            await self.broadcast({'type':'fiche','fiche':None})
 
     async def _check_cartes(self) -> None:
         """Une feature a écrit ou mis à jour une carte : on l'affiche."""
@@ -502,6 +658,10 @@ class VoiceSession:
         self._audio_phase = "voice"
         self.phase_now = "thinking"   # état de l'orbe pendant une phrase d'attente
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
+        self.client_playing = False  # lecture effectivement signalée par le navigateur
+        self._human_interrupt_until = 0.0
+        self._echo_until = 0.0
+        self._spoken_text = ''
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
         self._send_lock = asyncio.Lock()
@@ -517,8 +677,11 @@ class VoiceSession:
                 await self.ws.send_json(payload)
 
     async def on_audio(self, pcm: bytes, phase: str) -> None:
+        if self.muted:
+            return
         now = time.monotonic()
         self.playback_end = max(now, self.playback_end) + len(pcm) / 2 / SAMPLE_RATE
+        self._echo_until = self.playback_end + 1.0
         with contextlib.suppress(Exception):
             async with self._send_lock:
                 if phase != self._audio_phase:
@@ -528,7 +691,7 @@ class VoiceSession:
 
     @property
     def speaking(self) -> bool:
-        return time.monotonic() < self.playback_end
+        return self.client_playing or time.monotonic() < self.playback_end
 
     async def on_error(self, message: str) -> None:
         if self.cle_perso and "Gradium" in message:
@@ -537,10 +700,11 @@ class VoiceSession:
 
     async def shut_up(self) -> None:
         """Coupe la voix de Jarvis, tout de suite."""
+        self.playback_end = 0.0
+        self.client_playing = False
+        await self.send_json({"type": "clear_audio"})
         if self.speaker:
             await self.speaker.cancel()
-        self.playback_end = 0.0
-        await self.send_json({"type": "clear_audio"})
 
     async def interrupt(self) -> None:
         self.muted = True
@@ -550,6 +714,21 @@ class VoiceSession:
 
     # -- ce que tu dis
     async def on_user_text(self, text: str) -> None:
+        parole = normalize(text)
+        # Le son des haut-parleurs n'est jamais une nouvelle demande.
+        # Une interruption détectée localement rouvre immédiatement l'entrée.
+        now = time.monotonic()
+        if self.speaking and now > self._human_interrupt_until:
+            return False
+        mots = parole.split()
+        if now < self._echo_until and len(mots) >= 3:
+            from difflib import SequenceMatcher
+            reference = normalize(self._spoken_text).split()
+            n = len(mots)
+            if any(SequenceMatcher(None, mots, reference[i:i+n]).ratio() >= .75 for i in range(max(0,len(reference)-n+1))):
+                return False
+        if normalize(text):
+            await self.send_json({"type": "speech_activity", "active": True})
         await self.send_json({"type": "transcript", "role": "user", "text": text})
         self.last_activity = time.monotonic()  # ne pas parler par-dessus l'utilisateur
         if BARGE_IN and self.speaking and normalize(text):
@@ -558,13 +737,132 @@ class VoiceSession:
             # sur la suite de sa réponse en cours.
             self.muted = True
             await self.shut_up()
+            await HUB.agent.interrupt()
 
-    async def on_user_turn(self, phrase: str) -> None:
+    async def on_user_turn(self, phrase: str, confirmation_carte: bool = False) -> None:
         phrase = arobases(phrase)
         await self.send_json({"type": "turn_end", "text": phrase})
         if not normalize(phrase):
             return  # que de la ponctuation (un « ? » transcrit en retard...)
-        if normalize(phrase) in STOP_WORDS:
+        demande = normalize(phrase)
+        # En mode réel, seul le serveur peut envoyer, après un accord sur le mail affiché.
+        mail_reel = os.environ.get('JARVIS_ENVOI_DESTINATAIRES_REELS', '').lower() in {'1', 'true', 'oui', 'yes'}
+        carte = (getattr(HUB, 'carte', None) or {}).get('chemin', '')
+        correspondance = re.fullmatch(r'(estimations|mandats|acquereurs)/cartes/([A-Za-z0-9_.-]+)-mail\.html', carte)
+        historique = getattr(HUB, 'activity', [])
+        dernier_recap = normalize(historique[-1].get('reply', '')) if historique else ''
+        demande_envoi = confirmation_carte or accord_envoi_mail(demande, dernier_recap)
+        # Une reconnexion vocale ou l'ouverture d'un PDF peut vider la carte
+        # courante. Retrouver seulement l'aperçu de la fiche active, encore en
+        # attente d'accord, plutôt que transmettre cet accord au modèle.
+        if mail_reel and not correspondance and demande_envoi:
+            fiche_active = getattr(HUB.fiches, 'current', None) or ''
+            fiche_mail = re.fullmatch(r'(estimations|mandats|acquereurs)/([A-Za-z0-9_.-]+)\.json', fiche_active)
+            if fiche_mail:
+                genre_mail, ident_mail = fiche_mail.groups()
+                chemin_mail = f'{genre_mail}/cartes/{ident_mail}-mail.html'
+                try:
+                    contenu_mail = (WORKDIR / chemin_mail).read_text('utf-8')
+                    if 'data-jarvis-action="envoyer"' in contenu_mail:
+                        carte = chemin_mail
+                        correspondance = re.fullmatch(r'(estimations|mandats|acquereurs)/cartes/([A-Za-z0-9_.-]+)-mail\.html', carte)
+                except OSError:
+                    pass
+        if mail_reel and correspondance and demande_envoi:
+            if HUB._mail_tache and not HUB._mail_tache.done():
+                return
+            genre, ident = correspondance.groups()
+            script = (WORKDIR / '.claude/skills/acquereur/scripts/envoyer_selection.py' if genre == 'acquereurs'
+                      else WORKDIR / '.claude/skills/envoi-document/scripts/envoyer_document.py')
+            async def envoyer_confirme():
+                # L'utilisateur peut confirmer pendant la fin du tour de
+                # préparation. Garder son accord jusqu'à la libération de
+                # l'agent au lieu de le perdre dans une réponse du modèle.
+                limite = time.monotonic() + 15
+                while HUB.agent.busy and time.monotonic() < limite:
+                    await asyncio.sleep(.05)
+                if HUB.agent.busy:
+                    await self.send_json({'type': 'error', 'message': "Le mail n'a pas été envoyé : la préparation est encore en cours. Réessaie après sa fin."})
+                    return
+                await HUB._dispatch(AgentEvent('turn_start', text=phrase))
+                await HUB._dispatch(AgentEvent('tool_start', tool_id='envoi-mail', tool_name='envoi_mail', text='Envoyer le mail confirmé'))
+                try:
+                    proc = await asyncio.create_subprocess_exec(sys.executable, str(script), f'{genre}/{ident}.json', '--confirme',
+                        cwd=str(WORKDIR), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+                        env={**os.environ, 'PYTHONIOENCODING': 'utf-8'})
+                    sortie, _ = await asyncio.wait_for(proc.communicate(), timeout=90)
+                    resultat = json.loads(sortie.decode('utf-8')) if sortie else {}
+                    message = resultat.get('resume_oral') or resultat.get('erreur') or "Le mail n'a pas pu être envoyé."
+                    if proc.returncode and not resultat.get('resume_oral'):
+                        message = "Le mail n'a pas été envoyé. " + message
+                except (OSError, ValueError, asyncio.TimeoutError):
+                    message = "Le résultat de l'envoi n'a pas pu être vérifié. Consulte la messagerie avant de réessayer."
+                await HUB._dispatch(AgentEvent('tool_end', tool_id='envoi-mail', tool_name='envoi_mail'))
+                await HUB._dispatch(AgentEvent('text_delta', text=message))
+                await HUB._dispatch(AgentEvent('text_break'))
+                await HUB._dispatch(AgentEvent('turn_done', text=message))
+            HUB._mail_tache = asyncio.create_task(envoyer_confirme())
+            return
+        if (HUB._mandat_confirmation == HUB.fiches.current and HUB._mandat_confirmation
+                and not HUB.agent.busy
+                and re.fullmatch(r'(?:oui|ouais|je confirme|confirme|tu peux valider|valide|vas y)(?: s il te plait)?', demande)
+                and not re.search(r'\b(?:non|pas|attends|annule|corrige|modifie)\b', demande)):
+            if not HUB._finalisation_mandat_tache or HUB._finalisation_mandat_tache.done():
+                cible = HUB._mandat_confirmation
+                HUB._mandat_confirmation = None
+                async def finaliser():
+                    await HUB._dispatch(AgentEvent('turn_start', text=phrase))
+                    await HUB._dispatch(AgentEvent('tool_start', tool_id='validation-mandat', tool_name='mandat_validation', text='Vérifier et générer le mandat'))
+                    await HUB._finaliser_mandat(cible)
+                    await HUB._dispatch(AgentEvent('tool_end', tool_id='validation-mandat', tool_name='mandat_validation'))
+                    await HUB._dispatch(AgentEvent('turn_done'))
+                HUB._finalisation_mandat_tache = asyncio.create_task(finaliser())
+            return
+        demande = normalize(phrase)
+        # Un mail préparé est une carte Jarvis, pas une application Windows.
+        if (re.search(r'\b(?:ouvre|ouvrir|affiche|afficher|montre|montrer|rouvre|retrouve)\b', demande)
+                and re.search(r'\b(?:mail|courriel|email)\b', demande) and not HUB.agent.busy):
+            candidats = []
+            for carte_mail in (WORKDIR / 'acquereurs' / 'cartes').glob('*-mail.html'):
+                fiche_mail = WORKDIR / 'acquereurs' / (carte_mail.name[:-10] + '.json')
+                try:
+                    contact = json.loads(fiche_mail.read_text(encoding='utf-8')).get('contact', {})
+                    noms = [normalize(str((contact.get(k) or {}).get('valeur') or '')) for k in ('prenom', 'nom')]
+                    noms = [n for n in noms if len(n) > 1]
+                    if noms and all(re.search(r'\b' + re.escape(n) + r'\b', demande) for n in noms):
+                        candidats.append(carte_mail)
+                except (OSError, ValueError, AttributeError):
+                    continue
+            if len(candidats) == 1:
+                fichier = candidats[0]
+                chemin = fichier.relative_to(WORKDIR).as_posix()
+                HUB.carte = {'url': f'cartes/{chemin}?v={int(fichier.stat().st_mtime * 1000)}', 'chemin': chemin}
+                await HUB.broadcast({'type': 'carte', **HUB.carte})
+                await HUB._dispatch(AgentEvent('turn_start', text=phrase))
+                message = "Voici l'aperçu du mail. Vérifie le destinataire avant de confirmer l'envoi."
+                await HUB._dispatch(AgentEvent('text_delta', text=message))
+                await HUB._dispatch(AgentEvent('text_break'))
+                await HUB._dispatch(AgentEvent('turn_done', text=message))
+                return
+        ouvrir_pdf = re.fullmatch(r"(?:(?:jarvis|s il te plait|est ce que tu peux|peux tu|tu peux) )*(?:montre|montre moi|affiche|affiche moi|ouvre|ouvre moi|voir) (?:moi )?(?:le |mon |l )?(?:pdf|avis de valeur)(?: de l estimation| de cette estimation)?(?: s il te plait)?", demande)
+        courant = HUB.fiches.current or ""
+        if ouvrir_pdf and re.fullmatch(r"estimations/\d{4}-\d{2}-\d{2}-\d{2}\.json", courant) and not HUB.agent.busy:
+            chemin = f"estimations/documents/{pathlib.PurePosixPath(courant).stem}-avis-de-valeur.pdf"
+            if (WORKDIR / chemin).is_file():
+                await HUB.broadcast({"type": "document_afficher", "chemin": chemin})
+                HUB.agent.emit(AgentEvent("turn_start", text=phrase))
+                HUB.agent.emit(AgentEvent("text_delta", text="Voici le PDF de l'estimation."))
+                HUB.agent.emit(AgentEvent("text_break"))
+                HUB.agent.emit(AgentEvent("turn_done", text="Voici le PDF de l'estimation."))
+                return
+        # Masquer l'interface ne supprime jamais les fiches et ne change aucun droit.
+        if re.search(r"\b(?:ferme|fermer|masque|masquer|cache|cacher)\b.{0,80}\b(?:fenetres?|cartes?)\b", normalize(phrase)):
+            HUB.carte = None
+            await HUB.broadcast({"type": "carte_masquer"})
+            await HUB.broadcast({"type": "fiche", "fiche": None})
+        if (demande in STOP_WORDS or
+                (re.search(r'\b(?:stop|stoppe|arrete de parler|tais toi)\b', demande)
+                 and not re.search(r'\b(?:ne|n)\s+(?:t\s+)?arrete\s+pas\b', demande))):
             await self.interrupt()
             return
         try:
@@ -637,6 +935,7 @@ class VoiceSession:
             self._stop_fillers()
 
         if ev.kind == "text_delta" and not self.muted:
+            self._spoken_text = (self._spoken_text + ' ' + ev.text)[-10000:]
             self.spoke_this_turn = True
             self.speaker.say(ev.text)
         elif ev.kind == "text_break" and not self.muted:
@@ -687,6 +986,14 @@ class VoiceSession:
         kind = cmd.get("type")
         if kind == "interrupt":            # bouton « Stop »
             await self.interrupt()
+        elif kind == "speech_start" and BARGE_IN and self.speaking:
+            self._human_interrupt_until = time.monotonic() + 3.0
+            self.muted = True
+            self._stop_fillers()
+            await self.shut_up()
+            await HUB.agent.interrupt()
+        elif kind == "playback":
+            self.client_playing = cmd.get("playing") is True
         elif kind == "voice":
             voice_id = cmd.get("voice_id")
             if self.speaker and (voice_id in VOICES.values() or voice_id == resolve_voice(VOICE)):
@@ -704,7 +1011,7 @@ class VoiceSession:
                 return
             await self.send_json({"type": "transcript", "role": "user",
                                   "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
-            await self.on_user_turn(phrase)
+            await self.on_user_turn(phrase, confirmation_carte=cmd.get('action') == 'envoyer')
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
@@ -873,6 +1180,31 @@ async def document(chemin: str):
     return FileResponse(fichier, media_type="application/pdf", headers={
         "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store", "Content-Disposition": f'inline; filename="{fichier.name}"'})
+
+
+@app.get("/apercu-pdf/{chemin:path}")
+async def apercu_pdf(chemin: str, page: int = 0):
+    """Aperçu du seul PDF autorisé, rendu localement sans modifier le document."""
+    fichier = (WORKDIR / chemin).resolve()
+    if not DOCUMENT_CHEMIN.fullmatch(chemin) or WORKDIR not in fichier.parents or not fichier.is_file():
+        raise fastapi.HTTPException(status_code=404)
+    try:
+        import pypdfium2 as pdfium
+        with pdfium.PdfDocument(str(fichier)) as pdf:
+            if page == 0:
+                return {"pages": len(pdf)}
+            if page < 1 or page > len(pdf):
+                raise fastapi.HTTPException(status_code=404)
+            feuille = pdf[page - 1]
+            try:
+                image = feuille.render(scale=1.3).to_pil()
+                tampon = io.BytesIO()
+                image.save(tampon, format="PNG")
+                return Response(tampon.getvalue(), media_type="image/png", headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+            finally:
+                feuille.close()
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise fastapi.HTTPException(status_code=500, detail="Impossible d'afficher le PDF.") from exc
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

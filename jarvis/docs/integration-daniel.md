@@ -1,61 +1,59 @@
-# Version complète et corrections de Daniel
+# Corrections Daniel — Jarvis 4
 
-Cette branche part de la version de l'équipe au commit `de6dd3b8e1dcef5e9716bee01232ceb7c46cc54f`. Elle contient tout le projet et les corrections décrites ici, pas seulement les ressources graphiques. Elle ne contient ni les réglages personnels, ni les fiches créées pendant la recette, ni les pages de comparaison des essais. Les exemples fictifs fournis par l'équipe sont conservés : ils servent aux fonctionnalités et aux tests.
+Cette livraison part de la version de l’équipe `cccc7741d69254c38a1adb63bf26fa915dcd85a2`. Elle conserve le projet complet et ajoute les corrections locales sur **Daniel**, sans mise à jour de `main`.
 
-## Où trouver le travail
+## Où trouver les corrections
 
-Les chemins ci-dessous sont relatifs à la racine du dépôt.
-
-| Fichiers | Rôle et corrections |
+| Sujet | Fichiers et comportement |
 | --- | --- |
-| [living-orb.mjs](../static/vendor/ai-orb/living-orb.mjs), [licence](../static/vendor/ai-orb/LICENSE) | Moteur graphique final et six états : repos, voix, réflexion, recherche, travail, erreur. Déjà présents dans la base de l'équipe. |
-| [index.html](../static/index.html) | Interface finale, déplacement de l'orbe dans la saisie et retour à la voix. Correction de superposition : `#orbWrap` passe au-dessus de la saisie. Une recherche rapide reste visible au moins 1,2 seconde à partir de son démarrage, sans retarder l'outil ou la voix. Un travail réel, Stop et une erreur gardent leur priorité. |
-| [pulse-inner.css](../static/pulse-inner.css), [pulse-inner.mjs](../static/pulse-inner.mjs) | Effet lumineux final du champ de saisie, déjà présent dans la base. Conserver les deux fichiers et les crédits. |
-| [fillers.py](../fillers.py), [main.py](../main.py) | `file_search` est aussi classé comme recherche pendant les phrases d'attente. Protection contre un accès à un haut-parleur absent en mode texte. Pour Codex seulement : une ancienne session avec les anciennes restrictions n'est pas reprise ; les fiches restent conservées. |
-| [agents/codex.py](../agents/codex.py), [codex_tools.py](../codex_tools.py) | Codex utilise réellement les outils de lecture, recherche, écriture et les scripts autorisés par l'équipe. Les appels MCP sont traduits en événements `Read`, `Glob`, `Grep`, `Write`, `Edit`, `Bash` pour Jarvis et son orbe. |
-| [agents/oneshot.py](../agents/oneshot.py) | Codex reçoit le prompt par l'entrée standard pour éviter la limite de longueur des commandes Windows. Ce mode est optionnel pour les autres adaptateurs. |
-| [voice.py](../voice.py), [agents/claude_code.py](../agents/claude_code.py) | Fichiers de l'équipe conservés sans modification dans cet envoi. L'élimination des phrases d'attente périmées et l'adaptateur Claude restent ceux de la base. |
+| Interface et orbe | [index.html](../static/index.html), [cartes.js](../static/cartes.js), [cartes.css](../static/cartes.css), [main.py](../main.py) : contour de saisie, superposition de l’orbe, fermeture des cartes, retour au mail après lecture d’un PDF, détection de voix et états d’activité. |
+| Voix | [voice.py](../voice.py), [main.py](../main.py), [jarvis.md](../jarvis.md), [agents/codex.py](../agents/codex.py) : interruption, réduction des reprises de la propre voix de Jarvis, réponses directes et annonces limitées. À retester sur chaque microphone et haut-parleur. |
+| Estimation | [fiches.py](../fiches.py), [skill](../workspace/.claude/skills/estimation/SKILL.md), [carte_estimation.py](../workspace/.claude/skills/estimation-carte/scripts/carte_estimation.py) : statut, génération après enregistrement, réouverture et classement du PDF. Proposition de prix indicative à faire valider ou corriger par l’agent immobilier. |
+| Mandat | [main.py](../main.py), [mandat_progress.py](../mandat_progress.py), [skill](../workspace/.claude/skills/mandat/SKILL.md), [mandat.py](../workspace/.claude/skills/mandat/scripts/mandat.py) : suivi des champs par cartes, confirmation, validation et génération. Le brouillon reste distinct du définitif. |
+| Classement des PDF | [classement_pdf.py](../classement_pdf.py), [mandat_classement.py](../mandat_classement.py), [fiche_pdf.py](../workspace/.claude/skills/acquereur/scripts/fiche_pdf.py) : dossier, sous-dossier et nom choisis. Les chemins techniques restent valables ; le classement utilise des liens vers les mêmes données. |
+| Mails estimation et mandat | [envoyer_document.py](../workspace/.claude/skills/envoi-document/scripts/envoyer_document.py) : destinataire indépendant de la fiche, plusieurs PDF joints, aperçu avant accord. |
+| Mails acquéreur | [envoyer_selection.py](../workspace/.claude/skills/acquereur/scripts/envoyer_selection.py), [carte_mail.py](../workspace/.claude/skills/acquereur/scripts/carte_mail.py), [skill](../workspace/.claude/skills/acquereur/SKILL.md) : destinataire propre au brouillon, sélection et fiche dans un même mail, deux PDF visibles et ouvrables. |
+| Envoi et accord vocal | [envoi.py](../workspace/.claude/skills/acquereur/scripts/envoi.py), [main.py](../main.py) : destinataire choisi en mode réel explicite, contrôle de l’aperçu et des pièces, formulations naturelles de confirmation et attente de fin de préparation. |
+| Codex | [agents/codex.py](../agents/codex.py), [codex_tools.py](../codex_tools.py) : outils métier autorisés, événements pour l’orbe et lecture des guides de la racine depuis le workspace. Les garde-fous restent protégés. |
 
-Le [guide graphique](graphisme-orbe.md) complète cette liste. Les ressources du moteur, du champ lumineux et de la voix sont incluses même lorsqu'elles ne changent pas dans le dernier commit.
+## Configuration sur un autre ordinateur
 
-## États à conserver avec Claude comme avec Codex
+Installer les dépendances de [requirements.txt](../requirements.txt), puis lancer [start.bat](../start.bat) sous Windows ou [start.sh](../start.sh) sous Linux/macOS. Créer son fichier personnel `jarvis/.env` depuis [.env.example](../.env.example), renseigner sa propre clé Gradium et redémarrer Jarvis après modification.
 
-- **Repos** : écoute active sans son. Le microphone n'a pas besoin d'être coupé pour montrer le repos.
-- **Voix** : parole détectée au microphone ou réponse audio de Jarvis.
-- **Réflexion** : traitement sans outil actif, notamment après les résultats d'une recherche.
-- **Recherche** : Internet, fichiers, base de données, lecture des mandats et rapprochement des biens. `Read`, `Glob`, `Grep` et `file_search` comptent comme recherche ; compter des fiches reste une recherche.
-- **Travail** : création ou modification d'une fiche, préparation des documents et génération des PDF.
-- **Erreur** : erreur réellement transmise par le serveur, avec le graphisme rouge et le rebond.
+Pour Codex : installer le CLI, s’y connecter avec son propre compte, définir `JARVIS_AGENT=codex`, `JARVIS_MODEL=` et éventuellement `JARVIS_REASONING_EFFORT=low`. Choisir ensuite un modèle disponible sur son compte. Aucun modèle ni identifiant personnel de Daniel n’est nécessaire.
 
-Le petit orbe déposé dans la saisie conserve son aspect repos. L'interface doit recevoir les vrais événements de début et de fin des outils : une phrase « je recherche » ne remplace pas un événement d'outil.
+Pour Claude : conserver `JARVIS_AGENT=claude`, son adaptateur et un modèle compatible avec ce compte. Les changements métier sont dans les scripts et SKILL.md communs : conserver ces corrections lors d’une reprise avec Claude.
 
-## Consignes pour une reprise avec Claude
+## Envoi des mails
 
-Conserver `jarvis/agents/claude_code.py`, `jarvis/jarvis.md`, les SKILL.md de `jarvis/workspace/.claude/skills/`, ainsi que `settings.json` et le hook `rester_dans_le_projet.py`. Ces règles et scripts métier de l'équipe n'ont pas été modifiés dans cet envoi.
+Par défaut, conserver le mode fichier/simulation. Pour SMTP, renseigner son propre compte et ses propres identifiants dans `.env` ; aucun compte personnel n’est livré.
 
-Pour utiliser Claude, garder `JARVIS_AGENT=claude` dans le fichier personnel `jarvis/.env` et un modèle Claude adapté au compte. Il n'est pas nécessaire d'activer Codex ni d'ajouter `codex_tools.py` dans le `mcp.json` de Claude : ce serveur est lancé uniquement par l'adaptateur Codex.
+- Mode test : `JARVIS_ENVOI_DESTINATAIRES_REELS=false` et `JARVIS_ENVOI_DESTINATAIRE_TEST` ; tout part vers l’adresse de test.
+- Destinataire de l’aperçu : `JARVIS_ENVOI=smtp`, `JARVIS_DEMO_ENVOI_SIMULE=false`, `JARVIS_ENVOI_DESTINATAIRES_REELS=true`. Le compte SMTP reste l’expéditeur.
+- Préparer le brouillon avec `--apercu`, éventuellement `--destinataire` et `--joindre` suivi des PDF supplémentaires. Pour un acquéreur, la sélection est jointe automatiquement ; ajouter sa fiche avec `--joindre acquereurs/documents/IDENTIFIANT-fiche.pdf`.
+- En mode réel, laisser le serveur traiter l’accord vocal ou le bouton Envoyer : l’adaptateur Codex empêche le modèle de lancer lui-même `--confirme`.
+- Le destinataire, le contenu et les pièces sont couverts par l’empreinte de l’aperçu. Après changement, montrer un nouvel aperçu et demander l’accord. Une réussite SMTP indique une acceptation par le serveur mail, pas une garantie de réception finale.
 
-Pour examiner les corrections, comparer cette branche à `de6dd3b`, puis vérifier surtout `toolPhase`, `trackToolPhase` et `refreshOrb` dans `static/index.html`, `phase_orbe` dans `main.py`, et `READ_TOOLS` dans `fillers.py`. Ne pas remplacer l'interface de l'équipe par une ancienne page de prototype. Préserver le branchement de ses cartes et fiches.
+## Indications pour l’équipe avec Claude
 
-## Démarrer sur un autre ordinateur
+Comparer aux fichiers de la base `cccc774`. Examiner surtout `VoiceSession.on_user_turn`, le suivi de validation dans `Hub`, et les nouvelles options des scripts. Une phrase « je l’envoie » ne vaut pas une exécution : attendre le résultat du serveur. Pour un mandat, réutiliser la validation serveur après récapitulatif et accord, en conservant les contrôles de champs et d’empreinte.
 
-1. Installer Python, les dépendances du projet et le CLI du moteur choisi. Lancer `jarvis/start.bat` sous Windows ou `jarvis/start.sh` sous Mac/Linux. Le lanceur Windows à la racine appelle également `start.bat`.
-2. Au premier lancement, un `jarvis/.env` personnel est créé depuis `jarvis/.env.example`. Y mettre sa propre clé Gradium ; ne jamais la publier.
-3. Pour Claude, utiliser sa configuration habituelle. Pour Codex, installer `@openai/codex` avec npm, lancer `codex login`, puis définir `JARVIS_AGENT=codex` et laisser `JARVIS_MODEL=` vide. Ne pas utiliser `haiku` avec Codex. Le serveur MCP local est lancé automatiquement, sans dépendance MCP Python supplémentaire.
-4. Le port par défaut est `8000`. `JARVIS_PORT=8001` permet de garder une autre copie locale sur 8000. Ouvrir l'adresse locale correspondante dans Edge ou le navigateur de ChatGPT, autoriser le micro et cliquer sur l'orbe. Redémarrer le serveur après un changement de configuration Python ou `.env`, et recharger la page après une correction de l'interface.
+Préserver les événements d’outils : lecture de fichiers, fiches, rapprochement et Internet = recherche ; écritures et génération = travail. La parole détectée déclenche voix ; l’écoute silencieuse revient au repos. Les erreurs réelles gardent l’orbe rouge.
 
-La clé Gradium, le choix personnel de voix, le modèle, les journaux, les fiches saisies et la mémoire des clients ne sont pas exportés. Les réglages d'envoi et les confirmations restent ceux de l'équipe : les outils Codex ne forcent pas un mode d'envoi différent.
+## Références conservées, essais exclus
+
+Les [modèles d’estimation](../../data/estimations/docs/), [modèles acquéreur](../../data/acquereurs/docs/modeles/), [références de mandat](../../data/mandats/docs/), schémas et exemples de l’équipe restent inclus. Les 105 annonces de biens (106 fichiers JSON avec les métadonnées d'import) peuvent être réimportées depuis le [flux fourni](../../data/acquereurs/docs/exemples/flux/). Les cinq mandats de départ restent dans `data/mandats/docs/portefeuille/`.
+
+Les fiches saisies, PDF générés, mails, classements personnels, mémoire clients, journaux, captures, secrets et pages d’étapes sont exclus. Les tests automatisés sont inclus : ils servent à vérifier les corrections avec des données fictives et une messagerie locale simulée.
 
 ## Vérifier
 
-Depuis `jarvis/`, avec les dépendances de développement installées :
+Depuis `jarvis/`, installer `pytest` et `pytest-subtests`, puis :
 
 ```text
-python -m pip install pytest pytest-subtests
-python -m pytest tests -q
+python -m pytest tests test_fiches.py workspace/.claude/skills/acquereur/tests workspace/.claude/skills/mandat/scripts/tests -q
 node tests/test-orb-ui.cjs
+node tests/test-mic-activity.cjs
 ```
 
-Les tests Codex sont dans `tests/test_codex_team_tools.py`. Les tests d'états sont dans `tests/test_etats_orbe.py` et `tests/test-orb-ui.cjs` : ils vérifient notamment une lecture de 10 ms suivie de la réflexion et de la voix, ainsi que les priorités travail et Stop. Un faux lanceur Claude POSIX est ignoré sous Windows ; il reste exécuté sur les plateformes compatibles.
-
-Les essais réels de cette adaptation ont utilisé Codex : fiche acquéreur, recherche de biens et modification du budget, PDF acquéreur, estimation, brouillon de mandat, recherche Internet et affichage des mandats. Ils ne remplacent pas une recette orale avec Claude sur la machine de l'équipe. La validation définitive d'un mandat et l'envoi complet restent à retester avec ce raccordement.
+[conftest.py](../conftest.py) retire les paramètres de messagerie hérités pendant les tests. Les vérifications couvrent notamment le destinataire SMTP, les pièces jointes, l’accord et l’absence d’envoi après modification non confirmée. La voix et la réception distante restent à tester avec les propres comptes de l’équipe.

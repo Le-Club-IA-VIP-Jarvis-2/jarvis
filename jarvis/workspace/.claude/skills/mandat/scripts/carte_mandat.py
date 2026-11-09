@@ -124,7 +124,7 @@ def carte_html(fiche: dict, nom_fiche: str, resultat: dict, pdf: str | None) -> 
     grille = "".join(f'<div class="info"><div class="etiquette">{e(k)}</div><div class="valeur">{e(v)}</div></div>'
                      for k, v in infos if v)
     bouton_pdf = (f'<div class="actions"><button class="bouton principal" data-jarvis-document="{e(pdf)}">'
-                  f'Voir le mandat en PDF</button></div>' if pdf else "")
+                  f'{"Voir le brouillon PDF" if resultat.get("pdf_brouillon") else "Voir le mandat en PDF"}</button></div>' if pdf else "")
 
     dpe = dpe_vertical(_valeur(b, "dpe"))
     corps = f"""<header class="entete">
@@ -155,7 +155,7 @@ def ecrire_carte(fiche_path: Path, resultat: dict) -> None:
     try:
         fiche = json.loads(fiche_path.read_text("utf-8"))
         numero = resultat.get("numero_mandat")
-        pdf = f"mandats/mandat-{numero:04d}.pdf" if isinstance(numero, int) else None
+        pdf = f"mandats/mandat-{numero:04d}.pdf" if isinstance(numero, int) else resultat.get("pdf_brouillon")
         if pdf and not (fiche_path.parent / Path(pdf).name).is_file():
             pdf = None
         cible = dossier_cartes(fiche_path.parent) / f"mandat-{fiche_path.stem}.html"

@@ -1,6 +1,6 @@
 # Jarvis : l'assistant vocal de l'agence
 
-> **Branche Daniel :** version complète de la base de l'équipe, avec les corrections de compatibilité Codex et d'interface. Le [guide d'intégration pour l'équipe et Claude](jarvis/docs/integration-daniel.md) indique les fichiers concernés, les tests et la configuration de chaque moteur. Claude reste disponible avec ses réglages d'origine. Aucune clé ni donnée de session n'est fournie.
+> **Branche Daniel :** version complète basée sur `cccc774`, avec les corrections de voix, interface, validation des estimations et mandats, classement des PDF et mails à plusieurs pièces jointes avec destinataire indépendant. Le [guide d'intégration pour l'équipe et Claude](jarvis/docs/integration-daniel.md) donne les fichiers, la configuration Codex/Claude et les tests. Les modèles et biens de référence sont conservés ; les secrets et documents de nos essais sont exclus.
 
 > **Nouveau :** les écrans des trois fonctions, les documents PDF au format de l'agence, l'orbe de Daniel et le dossier de l'agence sont présentés dans [PROPOSITION.md](PROPOSITION.md). L'orbe et ses états sont décrits dans [graphisme de l'orbe](jarvis/docs/graphisme-orbe.md).
 

@@ -1029,16 +1029,44 @@ def main(argv: list[str], reglages: dict | None = None) -> int:
         if reglages is None:
             reglages = charger_reglages()
 
-        if len(argv) != 2 or argv[0] not in {"apercu", "valider"}:
+        options_classement = {}
+        argv = list(argv)
+        for drapeau, cle in (("--dossier", "dossier"), ("--sous-dossier", "sous_dossier"), ("--nom-pdf", "nom_pdf")):
+            if drapeau in argv:
+                index = argv.index(drapeau)
+                if index + 1 >= len(argv):
+                    raise ErreurMandat("Un nom manque après " + drapeau)
+                options_classement[cle] = argv[index + 1]
+                del argv[index:index + 2]
+        export_brouillon = len(argv) == 3 and argv[0] == "apercu" and argv[2] == "--pdf"
+        if (len(argv) != 2 and not export_brouillon) or argv[0] not in {"apercu", "valider", "ranger"}:
             raise ErreurMandat("Usage : mandat.py <apercu|valider> mandats/<fichier>.json")
 
-        commande, arg_fiche = argv
+        commande, arg_fiche = argv[:2]
         chemin_fiche = fiche_autorisee(arg_fiche, dossier_workspace())
 
         if commande == "apercu":
             resultat = apercu(chemin_fiche, reglages)
-        else:
+            if export_brouillon:
+                html = chemin_fiche.with_name(chemin_fiche.stem + "-brouillon.html").read_text("utf-8")
+                html = re.sub(r'(<body[^>]*>)', r'\1<div style="color:#a00000;font-size:18pt;font-weight:bold;text-align:center;padding:12pt">BROUILLON — DOCUMENT NON VALIDÉ</div>', html, count=1, flags=re.I)
+                pdf = chemin_fiche.with_name(chemin_fiche.stem + "-brouillon.pdf")
+                ecrire_pdf(html, pdf)
+                resultat["pdf_brouillon"] = "mandats/" + pdf.name
+                _carte("ecrire_carte", chemin_fiche, resultat)
+        elif commande == "valider":
             resultat = valider(chemin_fiche, reglages)
+        else:
+            resultat = {"ok": True}
+        if resultat.get("ok") and (export_brouillon or commande in {"valider", "ranger"}):
+            fiche = _charger_fiche_mandat(chemin_fiche)
+            numero = fiche.get("feature", {}).get("numero_mandat", {}).get("valeur")
+            pdf = chemin_fiche.parent / (f"mandat-{numero:04d}.pdf" if isinstance(numero, int) and not isinstance(numero, bool)
+                                         else chemin_fiche.stem + "-brouillon.pdf")
+            sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+            from classement_pdf import ranger as ranger_personnalise
+            destination = ranger_personnalise(dossier_workspace(), fiche, pdf, "mandat-" + chemin_fiche.stem, options_classement)
+            resultat["rangement"] = {"range": True, "chemin": destination.relative_to(dossier_workspace().resolve()).as_posix()}
     except ErreurMandat as erreur:
         resultat = {"ok": False, "erreur": str(erreur)}
     except json.JSONDecodeError:

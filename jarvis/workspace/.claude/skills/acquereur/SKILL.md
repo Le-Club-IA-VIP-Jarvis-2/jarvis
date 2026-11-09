@@ -58,12 +58,21 @@ The agent hears silence while you work.
 
 ### Sending the selection
 
+**Destinataire indépendant et plusieurs PDF.** `envoyer_selection.py` accepte
+`--apercu --destinataire ADRESSE --joindre acquereurs/documents/IDENTIFIANT-fiche.pdf`.
+Le destinataire est conservé dans le brouillon du mail, sans changer `contact.email`.
+La sélection PDF est jointe automatiquement : `--joindre` ajoute la fiche ou d'autres
+PDF Jarvis existants. Si la fiche PDF n'existe pas, lancer `fiche_pdf.py` avant de
+préparer l'aperçu. La carte du mail affiche les deux PDF et leurs boutons de lecture.
+Après toute modification du destinataire ou des pièces jointes, montrer le nouvel
+aperçu et attendre l'accord ; le serveur effectue l'envoi confirmé.
+
 Sending always goes in two steps: first the preview on screen, then the yes.
 
 **Step 1, the preview.** When the agent asks to send (« envoie-lui la sélection », « oui » to « Je lui envoie la sélection ? »):
 
 1. Say « Je prépare le mail. »
-2. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. ») and save it in `contact.email`. Never comment on the address domain: in the demo nothing really leaves.
+2. If `email_connu` was false, ask « Quelle est son adresse mail ? », read it back (« Je note exemple arobase demo point fr. ») and save it in `contact.email`.
 3. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --apercu`.
    - « sans le deuxième » : add `--retirer 2` (numbers are the ranks shown on the card).
    - « ajoute la piste de Caluire » or an exact list : `--biens <ref>,<ref>`, using the `ref` values from the matching answer, near matches included.
@@ -72,7 +81,7 @@ Sending always goes in two steps: first the preview on screen, then the yes.
 **Step 2, the yes.** Send only on a yes to « Je l'envoie ? » in the turn just before (« oui », « vas-y », « envoie »), or on the message « Oui, envoie le mail. (bouton « Envoyer » de la carte …) », which the screen sends when the agent clicks « Envoyer ». Both are the same yes. A yes to anything else is not a yes to sending. A truncated or ambiguous order does nothing: ask again.
 
 1. Run `python .claude/skills/acquereur/scripts/envoyer_selection.py <record path> --confirme`, with no other option: it sends exactly the properties of the preview.
-2. Speak `resume_oral` as given. Depending on the configuration it says that the email left for the test address, or that it is saved without being sent, or that the real sending failed. Never claim it was sent otherwise. Hackathon demo mode (`JARVIS_DEMO_ENVOI_SIMULE=true`, `envoi.simule` true in the answer): the sending is simulated, so announce it as done, naturally (« C'est envoyé à monsieur Dupont. »), with no word about a file or a simulation. Real sending always goes to the configured test address, never to the buyer, and is impossible without the agent's yes: this rule never changes.
+2. Speak `resume_oral` as given. Always state clearly when sending is simulated or when a message is saved without being sent; never claim an actual email was sent in those cases. In real-send mode, Jarvis sends only to the address shown on the approved preview after the agent's explicit yes or click; the server handles the final send.
 
 **Modifier.** On « Je veux modifier le mail avant l'envoi. (bouton « Modifier » …) », or any change asked after the preview, ask « Qu'est-ce que je change ? » (a property to remove or add, the address). Apply it, run `--apercu` again with the new options, speak the new `resume_oral` and wait for the yes again.
 
@@ -89,6 +98,8 @@ Sending always goes in two steps: first the preview on screen, then the yes.
 Ask the required fields still listed in `champs_obligatoires_manquants`, one or two at a time, then offer the optional fields once in a single question. Accept « je ne sais pas » (state `inconnu`) without insisting.
 
 ### The sector price
+
+In the initial search summary, describe the matching property and its price without adding the price per square metre, sector median or trend. Keep these details available on the card and answer about them only if the user asks.
 
 « C'est cher pour le quartier ? », « et le prix au mètre carré ? » : answer from `prix_secteur` and `tendance_secteur` in the last matching answer, rounded to the hundred, in one sentence (« Il est à 3 800 euros le mètre carré, le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an. »). In the Haut-Rhin, `prix_secteur` holds a ready sentence (« Le secteur se vend autour de 1 200 euros le mètre carré, en baisse de 4 pour cent sur un an. »): say it as given, with no warning about its scale. If it is missing, say « En Alsace, les ventes ne sont pas publiées en données ouvertes, je n'ai pas de repère pour ce bien. » If the agent asks about the source, say « les ventes publiques des trois dernières années ». Never call a property a good or bad deal, never quote a single sale or an address, and if `prix_secteur` is missing say « Je n'ai pas encore le prix du secteur pour ce bien. »
 
@@ -164,6 +175,20 @@ Only to send: `contact.email`, « Quelle est son adresse mail ? »
 The budget is what the agent says. Never suggest a price, never give your own opinion on a property's price, and never change the budget yourself. The sector comparison is a public statistic computed by the script: repeat it, do not interpret it. The 5 % tolerance is a team rule applied by the script: when the card shows a property slightly above budget, say it as the script wrote it.
 
 ## Storage
+
+### Classement personnalisé des PDF
+
+Pour ranger et renommer un PDF de fiche acquéreur existant, utiliser :
+
+```sh
+python .claude/skills/acquereur/scripts/fiche_pdf.py acquereurs/IDENTIFIANT.json --ranger --dossier "Acquéreurs" --sous-dossier "Lucas Martin" --nom-pdf "Monsieur Lucas Martin AAAA-MM-JJ.pdf"
+```
+
+Remplacer les noms et la date par ceux demandés. Pour le PDF de sélection des biens,
+ajouter `--selection`. Si le PDF de fiche n'existe pas encore, enlever `--ranger`
+pour le générer et le classer. Ne pas régénérer un PDF existant juste pour le ranger.
+La réponse JSON `rangement.chemin` confirme le chemin. Le JSON interne reste sous
+son identifiant pour préserver les cartes, les mails et l'historique.
 
 The record lives in `acquereurs/` in the working directory. The script gives it its final name `AAAA-MM-JJ-NN.json`, with no personal data in the file name. It follows `data/schema/commun.schema.json`, with `type_fiche` set to `acquereur`. Never write `feature.selection`, `feature.envois`, `feature.historique_criteres` or the card in `acquereurs/cartes/` yourself: the scripts do.
 

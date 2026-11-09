@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%2359d4fc'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="static/pulse-inner.css">
-<link rel="stylesheet" href="static/cartes.css?v=12">
+<link rel="stylesheet" href="static/cartes.css?v=13">
 <style>
   :root {
     --bg: #05070d; --panel: #0b101c; --line: #18223a; --line2: #22304f;
@@ -191,6 +191,7 @@
     <section id="carteWrap" aria-label="Carte">
       <div id="carteHead"><span id="carteTitre">Carte</span><button id="carteClose" title="Masquer la carte">Masquer</button></div>
       <iframe id="carte" sandbox="allow-scripts" title="Carte affichée par Jarvis"></iframe>
+      <div id="pdfPreview" hidden></div>
     </section>
     <div id="transcript" tabindex="0" aria-label="Conversation avec Jarvis"></div>
     <form id="say" autocomplete="off" data-beam="jarvis-pulse" data-active style="--beam-strength:1">
@@ -213,7 +214,7 @@
 // Orbe : AI-Orb de Nick Vyhouski (MIT), https://github.com/weeeha/AI-Orb
 import { LivingOrb } from "./static/vendor/ai-orb/living-orb.mjs?v=16-audio";
 import "./static/pulse-inner.mjs";
-import { installerCartes } from "./static/cartes.js?v=2";
+import { installerCartes } from "./static/cartes.js?v=8";
 import { installerPage } from "./static/page.js?v=3";
 
 const $ = (id) => document.getElementById(id);
@@ -225,6 +226,9 @@ let voiceMode = false, startingVoice = false, connectionReady = null, submitting
 let incomingAudioPhase = "voice", playbackPhase = null;
 let inLevel = 0, outLevel = 0;
 let micActive = false, lastMicSound = 0, errorTimer;
+let userSpeechActive = false, userSpeechTimer;
+let micNoiseFloor = .001, speechFrames = 0, bargeNotified = false;
+let micPreroll = [];
 let activeTurn = null;
 let recentToolPhase = null, toolPhaseTimer, stopPending = false, stopFeedbackTimer;
 let searchStartedAt = null;
@@ -283,13 +287,14 @@ function showOrbError(message) {
 }
 
 /* ------------------------------------------------------------ orbe */
-const orb = new LivingOrb($("orb"), () => playing ? outLevel : inLevel, { revision: 16 });
+const orb = new LivingOrb($("orb"), () => playing ? outLevel : Math.max(inLevel, userSpeechActive ? .25 : 0), { revision: 16 });
 if (orb.supported) orb.start(); else $("orbWrap").classList.add("nowebgl");
 
 function refreshOrb(restartError = false) {
   const activeTools = activeTurn?.steps.filter(step => step.status === "running") ?? [];
   const searching = activeTools.some(step => toolPhase(step.tool, step.label) === "searching");
   const state = !running ? "idle"
+    : micActive || userSpeechActive ? "voice"
     : searching ? "searching"
     : activeTools.length ? "working"
     : recentToolPhase === "searching" ? "searching"
@@ -298,7 +303,7 @@ function refreshOrb(restartError = false) {
     : playing && playbackPhase ? (playbackPhase === "searching" ? "thinking" : playbackPhase)
     : micActive ? "voice"
     : recentToolPhase || (busy ? "thinking" : playing || micActive ? "voice" : "idle");
-  const visualState = statusEl.classList.contains("error") ? "error" : orbDocked ? "idle" : state;
+  const visualState = statusEl.classList.contains("error") ? "error" : orbDocked && !micActive && !userSpeechActive && !playing ? "idle" : state;
   orb.update({ state: visualState, restartError });
   $("orbWrap").dataset.state = visualState;
   const orbAction = orbDocked ? "Revenir à la voix" : voiceMode && running ? "Arrêter la voix" : "Activer la voix";
@@ -313,6 +318,13 @@ function refreshOrb(restartError = false) {
       working: "jarvis <b>travaille</b>",
     }[state]);
   }
+}
+
+function noteUserSpeech(active) {
+  clearTimeout(userSpeechTimer);
+  userSpeechActive = active;
+  if (active) userSpeechTimer = setTimeout(() => { userSpeechActive = false; refreshOrb(); }, 900);
+  refreshOrb();
 }
 
 function placeOrb(docked, animate = true) {
@@ -671,6 +683,14 @@ function renderFiche(fiche) {
 function onServerMessage(msg) {
   cartes.onMessage(msg);
   switch (msg.type) {
+    case "carte": {
+      const feature = (msg.chemin || "").split("/")[0];
+      const titre = ($("ficheTitre").textContent || "").toLowerCase();
+      if (feature && titre && ((titre.includes("estimation") && feature !== "estimations") ||
+          (titre.includes("mandat") && !["mandats", "lecture_mandats"].includes(feature)) ||
+          (titre.includes("acqu") && feature !== "acquereurs"))) renderFiche(null);
+      break;
+    }
     case "hello":
       busy = msg.busy;
       activeTurn = msg.activity.findLast(turn => turn.status === "running") ?? null;
@@ -679,7 +699,8 @@ function onServerMessage(msg) {
       break;
     case "fiche": renderFiche(msg.fiche); break;
     case "transcript": userText(msg.text); break;
-    case "turn_end": userLine = null; break;
+    case "speech_activity": noteUserSpeech(msg.active === true); break;
+    case "turn_end": userLine = null; noteUserSpeech(false); break;
     case "audio_phase":
       incomingAudioPhase = ["thinking", "searching", "working"].includes(msg.phase) ? msg.phase : "voice";
       break;
@@ -717,11 +738,16 @@ function onServerMessage(msg) {
         const step = msg.turn?.steps.find(step => step.id === msg.tool_id);
         const tool = msg.tool_name || step?.tool;
         if (tool) trackToolPhase(msg.event, tool, step?.label || msg.text || "");
+        if (msg.event === "tool_end" && msg.data?.is_error) showOrbError("Action impossible");
       }
       if (msg.event === "text_delta") jarvisText(msg.text);
       if (msg.event === "text_break" || msg.event === "turn_done") jarvisLine = null;
       if (!stopPending && msg.event === "turn_done" && msg.turn?.status === "error" && msg.text !== "Tâche interrompue.") {
         showOrbError(msg.text?.split("\n")[0] || "Une erreur est survenue");
+      }
+      if (!stopPending && msg.event === "turn_done" && msg.turn?.status !== "error" &&
+          /\b(?:je ne peux pas|je ne suis pas en mesure de|impossible (?:de|d['’]))\b/i.test(msg.turn?.reply || "")) {
+        showOrbError("Action impossible");
       }
       if (msg.event === "permission_request") showPermission(msg);
       break;
@@ -758,13 +784,26 @@ async function start() {
   startingVoice = true;
   setStatus("connexion…");
   $("orbWrap").dataset.state = "connecting";
-  let stream, audioContext;
+  let stream, audioContext, etapeAudio = "microphone";
   try {
+    // Sur iPhone, créer et démarrer le contexte pendant le geste utilisateur.
+    audioContext = new AudioContext();
+    const repriseAudio = audioContext.state === "suspended" ? audioContext.resume() : Promise.resolve();
     stream = await navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: $("echo").checked, noiseSuppression: true, autoGainControl: true },
     });
-    audioContext = new AudioContext();
-    await audioContext.audioWorklet.addModule("static/audio-worklet.js?v=2");
+    etapeAudio = "initialisation audio";
+    await repriseAudio;
+    etapeAudio = "chargement audio";
+    // Le chargement par la page conserve la session Cloudflare ; le worklet
+    // reçoit ensuite le même script depuis une URL locale temporaire.
+    const reponseAudio = await fetch("static/audio-worklet.js?v=2", {credentials: "same-origin"});
+    if (!reponseAudio.ok) throw new Error("Fichier audio indisponible");
+    const scriptAudio = await reponseAudio.text();
+    const adresseAudio = URL.createObjectURL(new Blob([scriptAudio], {type: "text/javascript"}));
+    try { await audioContext.audioWorklet.addModule(adresseAudio); }
+    finally { URL.revokeObjectURL(adresseAudio); }
+    etapeAudio = "activation audio";
     const micNode = new AudioWorkletNode(audioContext, "mic");
     const playerNode = new AudioWorkletNode(audioContext, "player", { outputChannelCount: [2] });
     audioContext.createMediaStreamSource(stream).connect(micNode);
@@ -772,9 +811,11 @@ async function start() {
     ctx = audioContext; micStream = stream; mic = micNode; player = playerNode;
     await connect(true);
   } catch (e) {
+    console.warn("Jarvis : démarrage audio impossible", etapeAudio, e.name);
     stream?.getTracks().forEach(track => track.stop());
     await audioContext?.close();
-    showOrbError(e.name === "NotAllowedError" ? "micro refusé" : "Impossible de démarrer le micro.");
+    showOrbError(e.name === "NotAllowedError" ? "Micro refusé : vérifie l'autorisation du navigateur." :
+      `Impossible de démarrer : ${etapeAudio} (${e.name || "erreur"}).`);
   } finally {
     startingVoice = false;
   }
@@ -800,15 +841,42 @@ function connect(withVoice = false, takeover = false) {
     if (!running || ws !== socket || socket.readyState !== WebSocket.OPEN) return;
     inLevel = Math.min(1, e.data.level * 6);
     const now = performance.now();
+    const wasPlaying = playing;
+    micPreroll.push(e.data.pcm);
+    if (micPreroll.length > 3) micPreroll.shift();
+    let sentPreroll = false;
     // Deux seuils et un court délai évitent de basculer entre chaque syllabe.
-    const audible = e.data.level >= (micActive ? .010 : .018);
+    const level = e.data.level;
+    if (!playing && !micActive && level < .006) micNoiseFloor = .97 * micNoiseFloor + .03 * level;
+    const threshold = Math.min(.012, Math.max(.003, micNoiseFloor * 3 + .0005));
+    const audible = level >= (micActive ? threshold * .65 : threshold);
     if (audible) lastMicSound = now;
     const nextMicActive = audible || (micActive && now - lastMicSound < 240);
+    inLevel = nextMicActive ? Math.min(1, Math.max(0, level - micNoiseFloor) * 45) : 0;
     if (micActive !== nextMicActive) {
       micActive = nextMicActive;
       refreshOrb();
     }
-    socket.send(e.data.pcm);
+    // Le micro traite l'écho acoustique ; une voix soutenue coupe la lecture
+    // localement avant d'attendre les mots de la transcription.
+    const interruption = level >= Math.max(.008, threshold * 1.8);
+    speechFrames = playing && interruption ? speechFrames + 1 : 0;
+    if (playing && speechFrames >= 3 && !bargeNotified) {
+      bargeNotified = true;
+      player.port.postMessage("clear");
+      playing = false;
+      playbackPhase = null;
+      socket.send(JSON.stringify({ type: "speech_start" }));
+      for (const pcm of micPreroll) socket.send(pcm);
+      micPreroll = [];
+      sentPreroll = true;
+      refreshOrb();
+    }
+    if (!audible && !playing) bargeNotified = false;
+    // Pendant la lecture, Gradium reçoit du silence, sauf si une voix
+    // soutenue a déclenché l'interruption locale. Les trois premières
+    // trames sont rejouées pour conserver le début des mots.
+    if (!sentPreroll) socket.send(wasPlaying ? new ArrayBuffer(e.data.pcm.byteLength) : e.data.pcm);
   };
   if (withVoice) player.port.onmessage = (e) => {
     if (ws !== socket || stopPending) return;
@@ -816,6 +884,7 @@ function connect(withVoice = false, takeover = false) {
     if (playing !== e.data.playing || playbackPhase !== e.data.phase) {
       playing = e.data.playing;
       playbackPhase = e.data.phase;
+      socket.send(JSON.stringify({ type: "playback", playing }));
       refreshOrb();
     }
   };
@@ -885,6 +954,9 @@ function cleanup() {
   clearTimeout(stopFeedbackTimer);
   $("stopBtn").textContent = "Stop";
   micActive = false; lastMicSound = 0;
+  clearTimeout(userSpeechTimer); userSpeechActive = false;
+  micNoiseFloor = .001; speechFrames = 0; bargeNotified = false;
+  micPreroll = [];
   micStream?.getTracks().forEach((t) => t.stop());
   ctx?.close();
   ctx = mic = player = micStream = null;
