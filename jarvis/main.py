@@ -21,7 +21,6 @@ import pathlib
 import re
 import sys
 import time
-import unicodedata
 import urllib.parse
 
 from dotenv import load_dotenv
@@ -49,6 +48,10 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
+from anticipation import LISTE_MANDATS, Anticipateur  # noqa: E402
+from adresse import FENETRE_CONVERSATION_S, classer, coupe_jarvis, est_echo, normalize  # noqa: E402
+from jev import SEUIL_INTENTION, SEUIL_TRI, depuis_env, masquer  # noqa: E402
+from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
 # ------------------------------------------------------------------ config
@@ -86,6 +89,11 @@ PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 # derrière un proxy qui authentifie (VPS : Traefik + basicAuth).
 HOST = os.environ.get("JARVIS_HOST", "127.0.0.1").strip() or "127.0.0.1"
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
+# Après la fin réelle de la voix de Jarvis, ce que le micro entend peut encore être son
+# écho : le STT a environ 560 ms de retard.
+TRAINE_ECHO_S = float(os.environ.get("JARVIS_TRAINE_ECHO_S", "0.8"))
+# Jev (TypeSafe) : éteint sans JEV_ACTIF=true et TYPESAFE_API_KEY (voir jev.py).
+JEV = depuis_env()
 
 # Phrases qui arrêtent la tâche en cours au lieu d'être envoyées à l'agent.
 STOP_WORDS = {"stop", "stoppe", "arrete", "arrete tout", "annule", "annule tout",
@@ -119,7 +127,7 @@ def resolve_voice(name_or_id: str | None) -> str:
 
 
 logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
-                    format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
+                    format="%(asctime)s.%(msecs)03d %(name)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
@@ -202,11 +210,6 @@ def cartes_modifiees(depuis: float) -> list[tuple[float, str]]:
             trouvees.append((chemin.stat().st_mtime, chemin.relative_to(WORKDIR).as_posix()))
     return sorted(t for t in trouvees if t[0] > depuis)
 
-
-def normalize(text: str) -> str:
-    text = unicodedata.normalize("NFD", text.lower())
-    text = "".join(c for c in text if unicodedata.category(c) != "Mn")
-    return " ".join("".join(c if c.isalnum() else " " for c in text).split())
 
 # Adresses mail dictées (président, 06/11) : la transcription écrit « arobase » comme un
 # tiret (« marie.j-gmail.com »). On remet l'arobase avant de passer la phrase à l'agent,
@@ -483,18 +486,28 @@ def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
     return "working"
 
 
+def entourage_valide(valeur) -> str:
+    return "seul" if valeur == "seul" else "monde"
+
+
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
     def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False,
-                 api_key: str | None = None):
+                 api_key: str | None = None, haut_parleur: bool = True, entourage: str | None = None):
         self.ws = ws
+        # Sans casque, le micro entend la voix de Jarvis : seuls « stop » et « Jarvis » le coupent.
+        self.haut_parleur = haut_parleur
+        # « monde » (par défaut) : une phrase sans indice n'est pas envoyée ; « seul » : elle l'est.
+        self.entourage = entourage_valide(entourage)
+        self.volume_bas = False
+        self.anticipe = Anticipateur(WORKDIR)  # cartes préparées avant d'être demandées
         self.listener = self.speaker = None
         self.cle_perso = api_key is not None  # clé collée dans les paramètres de la page
         if not text_only:
             self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
                                                        api_key=api_key or GRADIUM_API_KEY)
-            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
+            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_voice_turn,
                                      self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
                                      horizon=END_OF_TURN_HORIZON,
                                      rotate_after=STT_ROTATE_S)
@@ -502,6 +515,11 @@ class VoiceSession:
         self._audio_phase = "voice"
         self.phase_now = "thinking"   # état de l'orbe pendant une phrase d'attente
         self.playback_end = 0.0   # heure estimée de fin de lecture côté navigateur
+        self.lecture_page = False  # la page dit qu'elle joue la voix (message « lecture »)
+        self.fin_lecture_page = 0.0
+        self.mots_en_cours: list[str] = []  # mots de la phrase que tu es en train de dire
+        self.retenus: list[str] = []        # mots entendus près de la voix de Jarvis, pas encore affichés
+        self.note_agent: str | None = None  # dite à l'agent au tour suivant (carte affichée sans lui)
         self.muted = False        # True : on ne lit plus la suite du tour en cours
         self.spoke_this_turn = False
         self._send_lock = asyncio.Lock()
@@ -528,7 +546,26 @@ class VoiceSession:
 
     @property
     def speaking(self) -> bool:
-        return time.monotonic() < self.playback_end
+        return self.lecture_page or time.monotonic() < self.playback_end
+
+    def pres_de_lecture(self) -> bool:
+        """Jarvis parle, ou vient de finir : ce que le micro entend peut être son écho."""
+        return self.speaking or time.monotonic() < max(self.playback_end,
+                                                       self.fin_lecture_page) + TRAINE_ECHO_S
+
+    def fenetre_ouverte(self) -> bool:
+        """Jarvis vient de finir de parler : ce que tu dis maintenant lui répond."""
+        fin = max(self.playback_end, self.fin_lecture_page)
+        return not self.speaking and fin > 0 and time.monotonic() - fin < FENETRE_CONVERSATION_S
+
+    async def volume(self, bas: bool) -> None:
+        """Baisse la voix de Jarvis pendant que tu parles à quelqu'un d'autre."""
+        if bas != self.volume_bas:
+            self.volume_bas = bas
+            await self.send_json({"type": "volume", "bas": bas})
+
+    def dit_par_jarvis(self) -> str:
+        return self.speaker.dit_recemment() if self.speaker else ""
 
     async def on_error(self, message: str) -> None:
         if self.cle_perso and "Gradium" in message:
@@ -537,9 +574,13 @@ class VoiceSession:
 
     async def shut_up(self) -> None:
         """Coupe la voix de Jarvis, tout de suite."""
+        log.debug("voix : coupure")
+        self.volume_bas = False
         if self.speaker:
             await self.speaker.cancel()
         self.playback_end = 0.0
+        if self.lecture_page:
+            self.lecture_page, self.fin_lecture_page = False, time.monotonic()
         await self.send_json({"type": "clear_audio"})
 
     async def interrupt(self) -> None:
@@ -550,16 +591,110 @@ class VoiceSession:
 
     # -- ce que tu dis
     async def on_user_text(self, text: str) -> None:
-        await self.send_json({"type": "transcript", "role": "user", "text": text})
         self.last_activity = time.monotonic()  # ne pas parler par-dessus l'utilisateur
-        if BARGE_IN and self.speaking and normalize(text):
-            log.debug("barge-in : %r", text)
+        self.mots_en_cours.append(text)
+        if self.pres_de_lecture():
+            # Peut-être l'écho de Jarvis : affiché seulement à la fin de la phrase, si ce n'en est pas un.
+            self.retenus.append(text)
+        else:
+            if self.retenus:
+                text = " ".join([*self.retenus, text])
+                self.retenus = []
+            await self.send_json({"type": "transcript", "role": "user", "text": text})
+        if BARGE_IN and self.speaking and coupe_jarvis(" ".join(self.mots_en_cours),
+                                                       self.dit_par_jarvis(), self.haut_parleur):
+            log.debug("voix : barge-in %r", text)
             # Tu parles pendant que Jarvis parle : il se tait et n'enchaîne pas
             # sur la suite de sa réponse en cours.
             self.muted = True
             await self.shut_up()
+        elif self.speaking and not self.volume_bas:
+            # Ni son écho, ni une phrase pour lui : il continue, moins fort.
+            debut = " ".join(self.mots_en_cours)
+            if (not est_echo(debut, self.dit_par_jarvis(), pendant_lecture=True)
+                    and classer(debut, fenetre_ouverte=False)[0] != "adresse"):
+                await self.volume(True)
+        # Un client connu cité : sa carte se prépare en silence pendant que tu finis ta phrase.
+        debut = " ".join(self.mots_en_cours)
+        devine = self.anticipe.deviner(debut)
+        if devine and classer(debut, fenetre_ouverte=self.fenetre_ouverte())[0] != "pas_adresse":
+            self.anticipe.precharger(devine[0])
 
-    async def on_user_turn(self, phrase: str) -> None:
+    async def suggerer(self, phrase: str) -> None:
+        """Propose la carte d'un client cité, dans une pastille ; jamais affichée d'office."""
+        devine = self.anticipe.deviner(phrase)
+        if not devine:
+            return
+        entite, confiance = devine
+        ident = self.anticipe.precharger(entite)
+        log.info("anticipation : %s proposé (confiance %.1f)", entite.type, confiance)
+        await self.send_json({"type": "suggestion", "id": ident, "titre": entite.titre})
+
+    async def on_voice_turn(self, phrase: str) -> None:
+        """Fin d'une phrase dite au micro : l'écho de Jarvis est jeté sans bruit."""
+        retenus, self.retenus, self.mots_en_cours = self.retenus, [], []
+        # Des mots retenus : la phrase a commencé pendant la voix de Jarvis ou sa traîne.
+        await self.volume(False)
+        if retenus and est_echo(phrase, self.dit_par_jarvis(), pendant_lecture=True):
+            log.info("voix : phrase rejetée (écho)")
+            log.debug("voix : écho %r", phrase)
+            return
+        decision, raison = classer(phrase, fenetre_ouverte=self.fenetre_ouverte())
+        if decision == "incertain" and JEV and not self.speaking:
+            # Jev tranche seulement le doute des règles ; les phrases évidentes ne l'attendent pas.
+            avis = await JEV.trier(masquer(phrase, self.anticipe.index.entites()))
+            if avis and avis[1] >= SEUIL_TRI:
+                decision, raison = avis[0], f"Jev, confiance {avis[1]:.2f}"
+        # Jamais le texte entendu hors DEBUG : on peut capter la conversation d'un tiers.
+        log.info("voix : phrase %s (%s)", decision, raison)
+        if decision != "adresse" and not (decision == "incertain" and self.entourage == "seul"
+                                          and not self.speaking):
+            # Pas pour Jarvis : affichée en gris, à renvoyer d'un clic si c'était pour lui.
+            log.debug("voix : ignorée %r", phrase)
+            await self.send_json({"type": "ignoree", "text": arobases(phrase)})
+            return
+        if retenus:
+            await self.send_json({"type": "transcript", "role": "user", "text": " ".join(retenus)})
+        await self.suggerer(phrase)
+        await self.on_user_turn(phrase)
+
+    async def chemin_rapide(self, phrase: str) -> bool:
+        """Un affichage connu, reconnu par Jev : la carte s'affiche sans tour d'agent.
+
+        Jev ne choisit que l'intention, dans une liste fixe ; le client vient de l'index des
+        fiches (une seule fiche, confiance d'au moins 0,8), jamais de Jev. Seuls des rendus
+        en lecture seule : mails, fiches et rapprochements passent toujours par l'agent.
+        """
+        if JEV is None or HUB.agent is None or HUB.agent.busy:
+            return False
+        devine = self.anticipe.deviner(phrase)
+        if devine is None and "mandats" not in normalize(phrase).split():
+            return False  # rien d'affichable : inutile d'attendre Jev
+        avis = await JEV.intention(masquer(phrase, self.anticipe.index.entites()))
+        if avis is None or avis[1] < SEUIL_INTENTION or HUB.agent.busy:
+            return False
+        client = devine[0] if devine else None
+        entite = {"afficher_mandat": client if client and client.type == "mandat" else None,
+                  "afficher_estimation": client if client and client.type == "estimation" else None,
+                  "liste_mandats": LISTE_MANDATS}.get(avis[0])
+        if entite is None or not await self.anticipe.afficher(entite):
+            return False
+        CHRONO.marque("chemin_rapide")
+        log.info("jev : chemin rapide (%s, confiance %.2f)", avis[0], avis[1])
+        await HUB._check_cartes()
+        qui = " et ".join(n.title() for n in dict.fromkeys(entite.noms))
+        dit = {"mandat": f"Voici le mandat de {qui}." if qui else "Voici le mandat.",
+               "estimation": f"Voici l'estimation de {qui}." if qui else "Voici l'estimation.",
+               "liste": "Voici la liste des mandats."}[entite.type]
+        self.note_agent = (f"[Note de Jarvis : la carte « {entite.titre} » vient d'être affichée "
+                           "sans toi, à la demande de l'utilisateur.]")
+        await self.send_json({"type": "dit", "text": dit})
+        if self.speaker:
+            self.speaker.say(dit + " ")
+            self.speaker.end()
+        return True
+
+    async def on_user_turn(self, phrase: str, *, rapide: bool = True) -> None:
         phrase = arobases(phrase)
         await self.send_json({"type": "turn_end", "text": phrase})
         if not normalize(phrase):
@@ -567,8 +702,13 @@ class VoiceSession:
         if normalize(phrase) in STOP_WORDS:
             await self.interrupt()
             return
+        if rapide and await self.chemin_rapide(phrase):
+            return
+        pour_agent = phrase
+        if self.note_agent:
+            pour_agent, self.note_agent = f"{self.note_agent}\n\n{phrase}", None
         try:
-            await HUB.agent.send(phrase)
+            await HUB.agent.send(pour_agent)
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
@@ -633,6 +773,7 @@ class VoiceSession:
             if FILLER_DELAY > 0 and FILLER_MAX > 0:
                 self._filler_task = asyncio.create_task(self._filler_loop())
         elif ev.kind == "turn_done":
+            CHRONO.marque("fin_tour")
             self.text_open = False
             self._stop_fillers()
 
@@ -704,11 +845,29 @@ class VoiceSession:
                 return
             await self.send_json({"type": "transcript", "role": "user",
                                   "text": f"[{ACTIONS_CARTE[cmd['action']][0]}]"})
-            await self.on_user_turn(phrase)
+            CHRONO.debut("saisie")
+            await self.on_user_turn(phrase, rapide=False)
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
+                CHRONO.debut("saisie")
+                await self.suggerer(text)
                 await self.on_user_turn(text)
+        elif kind == "suggestion_ok":      # clic sur « Afficher » d'une pastille
+            chemin = await self.anticipe.accepter(cmd.get("id"))
+            if chemin:
+                await HUB._check_cartes()      # affichée par le chemin habituel des cartes
+            else:
+                await self.send_json({"type": "suggestion_perimee"})
+        elif kind == "entourage":          # interrupteur « Seul / Avec du monde »
+            self.entourage = entourage_valide(cmd.get("valeur"))
+        elif kind == "lecture":            # la page commence ou finit de jouer la voix
+            if cmd.get("en_cours") is True:
+                self.lecture_page = True
+                if cmd.get("phase") == "voice":
+                    CHRONO.marque("lecture")
+            elif self.lecture_page:
+                self.lecture_page, self.fin_lecture_page = False, time.monotonic()
 
 # ------------------------------------------------------------------ serveur
 
@@ -718,6 +877,8 @@ async def lifespan(_app):
     yield
     if HUB.agent:
         await HUB.agent.stop()
+    if JEV:
+        await JEV.close()
 
 
 app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
@@ -791,7 +952,8 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         with contextlib.suppress(Exception):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only,
-                           api_key=api_key)
+                           api_key=api_key, haut_parleur=start.get("haut_parleur") is not False,
+                           entourage=start.get("entourage"))
     HUB.session = session
     # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
     # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la

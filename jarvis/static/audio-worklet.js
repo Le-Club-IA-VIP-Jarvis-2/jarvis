@@ -48,7 +48,9 @@ class PlayerProcessor extends AudioWorkletProcessor {
     this.pos = 0;         // position (fractionnaire) dans this.cur
     this.step = RATE / sampleRate;
     this.sum = 0; this.count = 0; this.playing = false;
+    this.gain = 1; this.cible = 1;  // volume baissé quand tu parles à quelqu'un d'autre
     this.port.onmessage = (e) => {
+      if (typeof e.data?.gain === "number") { this.cible = e.data.gain; return; }
       if (e.data === "clear") {
         this.queue = []; this.cur = null; this.pos = 0;
         this.sum = this.count = 0;
@@ -80,7 +82,8 @@ class PlayerProcessor extends AudioWorkletProcessor {
       if (!this.next()) { out[k] = 0; continue; }
       const i = Math.floor(this.pos), f = this.pos - i;
       const b = i + 1 < this.cur.length ? this.cur[i + 1] : this.cur[i];
-      const s = this.cur[i] * (1 - f) + b * f;
+      this.gain += (this.cible - this.gain) * 0.0005;  // fondu d'environ 50 ms
+      const s = (this.cur[i] * (1 - f) + b * f) * this.gain;
       out[k] = s; this.sum += s * s; this.count++; active = true;
       this.pos += this.step;
     }
