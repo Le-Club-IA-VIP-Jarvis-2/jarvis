@@ -22,6 +22,7 @@ import argparse
 import datetime as dt
 import json
 import pathlib
+import re
 import sys
 from email.message import EmailMessage
 from email.utils import format_datetime
@@ -38,7 +39,7 @@ from gabarit_carte import DPE_COULEURS, e, page, photo_illustration  # noqa: E40
 GENRES = {
     "estimations": {"quoi": "l'avis de valeur", "kicker": "Mail de l'avis de valeur"},
     # Président, 06/11 : le mandat part avec une signature électronique (fictive pour l'instant).
-    "mandats": {"quoi": "le mandat à signer électroniquement", "kicker": "Mandat · signature électronique"},
+    "mandats": {"quoi": "le mandat", "kicker": "Mail du mandat"},
 }
 
 
@@ -78,12 +79,6 @@ def trouver_pdf(genre: str, chemin: pathlib.Path, fiche: dict, workspace: pathli
         pdf = chemin.parent / f"mandat-{numero:04d}.pdf"
         return pdf if pdf.is_file() else None
     return None
-
-
-# Bouton de signature du mail du mandat. Fictif : aucun service de signature n'est branché.
-SIGNER = ('<p style="margin:22px 0"><a href="#signer" style="display:inline-block;padding:12px 22px;'
-          'background:#1f2a44;color:#fff;border-radius:8px;text-decoration:none;font-weight:bold">'
-          'Signer le mandat en ligne</a></p>\n')
 
 
 def _carte_bien(genre: str, fiche: dict, cle: str) -> str:
@@ -133,8 +128,7 @@ def textes(genre: str, fiche: dict, p: dict, ag: dict, cle: str = "") -> tuple[s
         bandeau = f"Mandat de vente n° {numero}" if numero else "Mandat de vente"
         lignes = [f"Vous trouverez ci-joint le mandat simple de vente{pour}"
                   + (f", enregistré sous le numéro {numero}." if numero else "."),
-                  "Vous pouvez le signer en ligne, en quelques minutes, avec le bouton ci-dessous. "
-                  "Un code de confirmation vous sera envoyé par SMS.",
+                  "La signature électronique n'est pas encore disponible dans Jarvis.",
                   "Je reste à votre disposition pour toute question."]
         apres = ""
     nom_agence = ag.get("nom_commercial") or "Votre agence"
@@ -155,7 +149,6 @@ def textes(genre: str, fiche: dict, p: dict, ag: dict, cle: str = "") -> tuple[s
   <p style="margin:0 0 12px">{e(p['salut'])},</p>
   {paras}
   {_carte_bien(genre, fiche, cle)}
-  {SIGNER if genre == "mandats" else ""}
   <p style="margin:0 0 18px">{e(lignes[-1])}</p>
   <p style="margin:0 0 4px">Bien cordialement,</p>
   <p style="margin:0;font-weight:bold;color:#1f2a44">Votre conseiller, {e(nom_agence)}</p>
@@ -171,7 +164,7 @@ def textes(genre: str, fiche: dict, p: dict, ag: dict, cle: str = "") -> tuple[s
 
 
 def carte(*, genre: str, nom: str, objet: str, expediteur: str, destinataire: str, mail_html: str,
-          pj: dict | None, nom_fiche: str, envoye: dict | None = None) -> str:
+          pj: dict | None, nom_fiche: str, envoye: dict | None = None, pieces_extra=()) -> str:
     g = GENRES[genre]
     if pj:
         piece = (f'<div class="pj"><span class="doc">PDF</span><span class="fichier">{e(pj["nom"])}</span>'
@@ -179,6 +172,10 @@ def carte(*, genre: str, nom: str, objet: str, expediteur: str, destinataire: st
                  f'<button class="lien" data-jarvis-document="{e(pj["chemin"])}">Voir le PDF</button></div>')
     else:
         piece = '<p class="vide">Pas de pièce jointe.</p>'
+    for extra in pieces_extra:
+        piece += (f'<div class="pj"><span class="doc">PDF</span><span class="fichier">{e(extra["nom"])}</span>'
+                  f'<span class="taille">PDF, {e(taille_lisible(extra["taille"]))}</span>'
+                  f'<button class="lien" data-jarvis-document="{e(extra["chemin"])}">Voir le PDF</button></div>')
     if envoye:
         statut = f'<span class="statut ok">{e(envoye["titre"])}</span>'
         pied = f'<div><p class="fait">{e(envoye["texte"])}</p></div>'
@@ -212,6 +209,8 @@ def main() -> None:
     parser.add_argument("fiche", help="estimations/<fiche>.json ou mandats/<fiche>.json")
     parser.add_argument("--apercu", action="store_true", help="montrer le mail sans l'envoyer")
     parser.add_argument("--confirme", action="store_true", help="l'agent a dit oui à l'envoi")
+    parser.add_argument("--destinataire", help="adresse pour ce mail seulement, sans modifier la fiche")
+    parser.add_argument("--joindre", action="append", help="PDF supplémentaire relatif au workspace, répétable")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.apercu == args.confirme:
@@ -226,6 +225,38 @@ def main() -> None:
         echec(f"Fiche introuvable : {args.fiche}")
     fiche = lire_fiche(chemin)
     p = proprietaire(fiche)
+    # L'adresse du brouillon est séparée de la fiche : un envoi à un collègue
+    # ne doit jamais remplacer l'adresse du propriétaire ni modifier un mandat figé.
+    brouillon = chemin.parent / "envois" / f"{chemin.stem}-destinataire.json"
+    options = {}
+    if brouillon.is_file():
+        try:
+            options = json.loads(brouillon.read_text(encoding="utf-8"))
+            if not isinstance(options, dict):
+                options = {}
+        except (OSError, ValueError):
+            options = {}
+    if args.destinataire is not None:
+        adresse = args.destinataire.strip()
+        if not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", adresse):
+            echec("Adresse de destinataire invalide.")
+        options["destinataire"] = adresse
+    if args.joindre is not None:
+        options["pieces"] = args.joindre
+    adresse = options.get("destinataire", "")
+    if isinstance(adresse, str) and re.fullmatch(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+", adresse):
+        p["email"] = adresse
+    extras = []
+    for rel in options.get("pieces", []):
+        if not isinstance(rel, str) or not re.fullmatch(r"(?:estimations/documents|mandats|acquereurs/documents)/[A-Za-z0-9_.-]+\.pdf", rel):
+            echec("Pièce jointe hors des documents autorisés.")
+        piece = (workspace / rel).resolve()
+        if workspace not in piece.parents or not piece.is_file():
+            echec("Pièce jointe introuvable.")
+        extras.append(piece)
+    if args.destinataire is not None or args.joindre is not None:
+        brouillon.parent.mkdir(parents=True, exist_ok=True)
+        brouillon.write_text(json.dumps(options, ensure_ascii=False), encoding="utf-8")
     if not p["email"]:
         repondre({"success": False, "manque": "email",
                   "resume_oral": f"Je n'ai pas l'adresse mail de {p['qui']}. Quelle est-elle ?"}, code=1)
@@ -235,10 +266,20 @@ def main() -> None:
         repondre({"success": False, "manque": "pdf",
                   "resume_oral": f"Je n'ai pas encore {quoi} en PDF : il faut d'abord le générer."}, code=1)
     pj = {"nom": pdf.name, "taille": pdf.stat().st_size, "chemin": pdf.relative_to(workspace).as_posix()}
+    extras = [piece for piece in extras if piece != pdf]
+    pjs_extra = [{"nom": piece.name, "taille": piece.stat().st_size,
+                  "chemin": piece.relative_to(workspace).as_posix()} for piece in extras]
 
     ag = agence()
     expediteur = f"{ag.get('nom_commercial') or 'Votre agence'} <{ag.get('email') or 'agence@exemple.fr'}>"
     objet, corps_html, corps_texte = textes(genre, fiche, p, ag, chemin.name)
+    config_envoi = envoi.reglages()
+    if config_envoi.get('mode') == 'smtp' and config_envoi.get('smtp_expediteur'):
+        expediteur = config_envoi['smtp_expediteur']
+    if genre == 'estimations' and any(piece.parent.name == 'mandats' for piece in extras):
+        objet = "Votre avis de valeur et votre mandat de vente"
+        corps_html = corps_html.replace(e("vous trouverez ci-joint l'avis de valeur"), e("vous trouverez ci-joint l'avis de valeur et le mandat de vente"))
+        corps_texte = corps_texte.replace("vous trouverez ci-joint l'avis de valeur", "vous trouverez ci-joint l'avis de valeur et le mandat de vente")
     maintenant = dt.datetime.now().astimezone()
     cartes = chemin.parent / "cartes"
     cartes.mkdir(parents=True, exist_ok=True)
@@ -248,16 +289,22 @@ def main() -> None:
     def dessiner(envoye=None):
         cible_carte.write_text(carte(genre=genre, nom=p["nom"], objet=objet, expediteur=expediteur,
                                      destinataire=p["email"], mail_html=corps_html, pj=pj,
-                                     nom_fiche=chemin.name, envoye=envoye), "utf-8")
+                                     nom_fiche=chemin.name, envoye=envoye, pieces_extra=pjs_extra), "utf-8")
 
     quoi = GENRES[genre]["quoi"]
+    signature = envoi.signature_apercu(p['email'], objet, corps_texte, [pdf, *extras])
     if args.apercu:
+        options['signature_apercu'] = signature
+        brouillon.parent.mkdir(parents=True, exist_ok=True)
+        brouillon.write_text(json.dumps(options, ensure_ascii=False), encoding='utf-8')
         dessiner()
         repondre({"success": True, "apercu": True, "carte": carte_rel, "objet": objet,
                   "destinataire": p["email"], "piece_jointe": pj["chemin"],
                   "resume_oral": f"Voici le mail pour {p['qui']}, avec {quoi}"
                                  f"{'' if genre == 'mandats' else ' en PDF'}. Je l'envoie ?"})
 
+    if config_envoi.get('reel') and (args.destinataire is not None or args.joindre is not None or options.get('signature_apercu') != signature):
+        echec("Le destinataire ou les documents ont changé : affiche d'abord un nouvel aperçu avant confirmation.")
     msg = EmailMessage()
     msg["From"] = expediteur
     msg["To"] = p["email"]
@@ -266,28 +313,36 @@ def main() -> None:
     msg.set_content(corps_texte)
     msg.add_alternative(corps_html, subtype="html")
     msg.add_attachment(pdf.read_bytes(), maintype="application", subtype="pdf", filename=pdf.name)
+    for piece in extras:
+        msg.add_attachment(piece.read_bytes(), maintype="application", subtype="pdf", filename=piece.name)
     envois = chemin.parent / "envois"
     envois.mkdir(parents=True, exist_ok=True)
     base = envois / f"{chemin.stem}-{maintenant:%Y%m%d-%H%M%S}"
     base.with_suffix(".eml").write_bytes(bytes(msg))
-    resultat = envoi.envoyer(objet, corps_html, corps_texte, p["email"])
+    resultat = envoi.envoyer(objet, corps_html, corps_texte, p["email"], [pdf, *extras])
+    if resultat['envoye'] and config_envoi.get('reel'):
+        options.pop('signature_apercu', None)
+        brouillon.write_text(json.dumps(options, ensure_ascii=False), encoding='utf-8')
     base.with_suffix(".json").write_text(json.dumps(
         {"date": maintenant.isoformat(timespec="minutes"), "fiche": chemin.name, "objet": objet,
          "destinataire_prevu": p["email"], **resultat}, ensure_ascii=False, indent=2) + "\n", "utf-8")
 
-    if resultat["envoye"] and genre == "mandats":
-        dessiner({"titre": "En attente de signature",
-                  "texte": f"Envoyé à {p['nom']} ({p['email']}) à {maintenant:%H} h {maintenant:%M}, "
-                           "pour signature électronique. En attente de sa signature."})
-        oral = f"C'est envoyé à {p['qui']} pour signature électronique. La signature est en attente."
+    if resultat.get("simule"):
+        dessiner({"titre": "Envoi simulé", "texte": "Simulation uniquement : aucun mail n'a été envoyé."})
+        oral = "L'envoi est simulé : aucun mail n'a été envoyé."
+    elif resultat["envoye"] and genre == "mandats":
+        dessiner({"titre": "Mail envoyé" if config_envoi.get('reel') else "Mail envoyé en test",
+                  "texte": f"Envoyé à {resultat['destinataire']} à {maintenant:%H} h {maintenant:%M}. "
+                           "La signature électronique n'est pas disponible."})
+        oral = f"Le mail est parti vers {resultat['destinataire']}. La signature électronique n'est pas disponible."
     elif resultat["envoye"]:
         dessiner({"titre": f"Envoyé à {maintenant:%H} h {maintenant:%M}",
-                  "texte": f"Envoyé à {p['nom']} ({p['email']}), avec {quoi} en PDF."})
-        oral = f"C'est envoyé à {p['qui']}, avec {quoi} en PDF."
+                  "texte": f"Envoyé à {resultat['destinataire']}, avec {quoi} en PDF."})
+        oral = f"Le mail est envoyé à {resultat['destinataire']}, avec {quoi} en PDF."
     else:
-        dessiner({"titre": "Mail enregistré", "texte": "Prêt et enregistré."})
-        oral = f"Le mail pour {p['qui']} est prêt et enregistré, avec {quoi} en PDF."
-    repondre({"success": True, "envoye": resultat["envoye"], "carte": carte_rel,
+        dessiner({"titre": "Mail non envoyé", "texte": f"Le message est enregistré, mais l'envoi a échoué : {resultat['detail']}"})
+        oral = f"Le mail pour {p['qui']} n'a pas été envoyé. Il reste enregistré."
+    repondre({"success": True, "envoye": resultat["envoye"], "simule": bool(resultat.get("simule")), "carte": carte_rel,
               "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix(), "resume_oral": oral})
 
 

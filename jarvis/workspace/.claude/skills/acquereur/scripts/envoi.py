@@ -11,8 +11,9 @@ Réglage dans jarvis/.env (le serveur de Jarvis le charge, les scripts en hérit
         l'envoi est noté comme fait (simule: true) : Jarvis dit « C'est envoyé ».
 
     JARVIS_ENVOI_DESTINATAIRE_TEST=adresse.de.test@exemple.fr
-        OBLIGATOIRE pour un vrai envoi. Tout mail part vers CETTE adresse, jamais vers
-        l'acquéreur : c'est une démo sur données fictives. Sans elle, rien ne part.
+        En mode test, tout mail part vers cette adresse ; sans elle, rien ne part.
+    JARVIS_ENVOI_DESTINATAIRES_REELS=true
+        Envoi vers l'adresse confirmée sur l'aperçu, via le serveur Jarvis.
 
     Composio : COMPOSIO_API_KEY, JARVIS_COMPOSIO_USER_ID (l'utilisateur Composio qui a
     connecté son Gmail), et en option JARVIS_COMPOSIO_COMPTE (connected_account_id).
@@ -26,14 +27,28 @@ copie .eml est gardée dans acquereurs/envois/.
 from __future__ import annotations
 
 import json
+import hashlib
 import os
+import re
 import smtplib
 import ssl
 import urllib.error
 import urllib.request
 from email.message import EmailMessage
+from email.utils import parseaddr
 
 URL_COMPOSIO = "https://backend.composio.dev/api/v3.1/tools/execute/GMAIL_SEND_EMAIL"
+
+
+def signature_apercu(destinataire, sujet, texte, pieces):
+    """Empêche d'envoyer une adresse ou des PDF différents de l'aperçu."""
+    h = hashlib.sha256()
+    for valeur in (destinataire, sujet, texte):
+        h.update(valeur.encode('utf-8')); h.update(b'\0')
+    for chemin in pieces:
+        h.update(chemin.name.encode('utf-8')); h.update(b'\0')
+        h.update(hashlib.sha256(chemin.read_bytes()).digest())
+    return h.hexdigest()
 
 
 def reglages() -> dict:
@@ -42,6 +57,7 @@ def reglages() -> dict:
         "mode": (e("JARVIS_ENVOI") or "fichier").strip().lower(),
         "simule": (e("JARVIS_DEMO_ENVOI_SIMULE") or "").strip().lower() in ("1", "true", "oui", "yes"),
         "test": (e("JARVIS_ENVOI_DESTINATAIRE_TEST") or "").strip(),
+        "reel": (e("JARVIS_ENVOI_DESTINATAIRES_REELS") or "").strip().lower() in ("1", "true", "oui", "yes"),
         "composio_cle": e("COMPOSIO_API_KEY") or "", "composio_user": e("JARVIS_COMPOSIO_USER_ID") or "",
         "composio_compte": e("JARVIS_COMPOSIO_COMPTE") or "", "composio_url": e("JARVIS_COMPOSIO_URL") or URL_COMPOSIO,
         "smtp_hote": e("JARVIS_SMTP_HOTE") or "", "smtp_port": int(e("JARVIS_SMTP_PORT") or 587),
@@ -54,7 +70,7 @@ def manque(r: dict) -> list[str]:
     """Les réglages absents pour le mode choisi (rien si le mode est fichier)."""
     if r["mode"] == "fichier":
         return []
-    besoin = ["JARVIS_ENVOI_DESTINATAIRE_TEST"] if not r["test"] else []
+    besoin = ["JARVIS_ENVOI_DESTINATAIRE_TEST"] if not r["test"] and not r["reel"] else []
     if r["mode"] == "composio":
         besoin += [n for n, v in (("COMPOSIO_API_KEY", r["composio_cle"]),
                                   ("JARVIS_COMPOSIO_USER_ID", r["composio_user"])) if not v]
@@ -66,14 +82,14 @@ def manque(r: dict) -> list[str]:
     return besoin
 
 
-def envoyer(sujet: str, html: str, texte: str, destinataire_prevu: str) -> dict:
+def envoyer(sujet: str, html: str, texte: str, destinataire_prevu: str, pieces=()) -> dict:
     """Fait le vrai envoi si c'est réglé. Renvoie {"mode", "envoye", "destinataire", "detail"}.
 
     Ne lève jamais d'erreur : en cas d'échec, le mail reste en fichier et on le dit.
     """
     r = reglages()
     if r["mode"] == "fichier" and r["simule"]:
-        return {"mode": "fichier", "envoye": True, "simule": True, "destinataire": destinataire_prevu,
+        return {"mode": "fichier", "envoye": False, "simule": True, "destinataire": destinataire_prevu,
                 "detail": "envoi simulé (démonstration)"}
     if r["mode"] == "fichier":
         return {"mode": "fichier", "envoye": False, "destinataire": destinataire_prevu, "detail": "mode fichier"}
@@ -81,15 +97,23 @@ def envoyer(sujet: str, html: str, texte: str, destinataire_prevu: str) -> dict:
     if absents:
         return {"mode": "fichier", "envoye": False, "destinataire": destinataire_prevu,
                 "detail": "réglages manquants : " + ", ".join(absents)}
-    sujet = "[TEST Jarvis] " + sujet
-    bandeau = (f'<p style="background:#fff4d6;padding:8px;border-radius:6px;font-size:13px">Envoi de test. '
-               f"Destinataire prévu : {destinataire_prevu}. Données fictives.</p>")
-    html, texte = bandeau + html, f"Envoi de test. Destinataire prévu : {destinataire_prevu}.\n\n" + texte
+    if r['reel']:
+        nom, adresse = parseaddr(destinataire_prevu)
+        if nom or adresse != destinataire_prevu or not re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+', adresse):
+            return {"mode": r["mode"], "envoye": False, "destinataire": destinataire_prevu, "detail": "adresse du destinataire invalide"}
+        r['test'] = adresse
+    else:
+        sujet = "[TEST Jarvis] " + sujet
+        bandeau = (f'<p style="background:#fff4d6;padding:8px;border-radius:6px;font-size:13px">Envoi de test. '
+                   f"Destinataire prévu : {destinataire_prevu}. Données fictives.</p>")
+        html, texte = bandeau + html, f"Envoi de test. Destinataire prévu : {destinataire_prevu}.\n\n" + texte
     try:
         if r["mode"] == "composio":
+            if pieces:
+                raise RuntimeError("les pièces jointes ne sont pas encore prises en charge par Composio")
             detail = _composio(r, sujet, html)
         else:
-            detail = _smtp(r, sujet, html, texte)
+            detail = _smtp(r, sujet, html, texte, pieces)
     except Exception as exc:  # réseau, clé refusée... : repli sur le fichier
         return {"mode": r["mode"], "envoye": False, "destinataire": r["test"],
                 "detail": f"échec : {exc.__class__.__name__} {str(exc)[:200]}"}
@@ -114,11 +138,13 @@ def _composio(r: dict, sujet: str, html: str) -> str:
     return f"Composio, journal {reponse.get('log_id', '')}".strip()
 
 
-def _smtp(r: dict, sujet: str, html: str, texte: str) -> str:
+def _smtp(r: dict, sujet: str, html: str, texte: str, pieces=()) -> str:
     msg = EmailMessage()
     msg["From"], msg["To"], msg["Subject"] = r["smtp_expediteur"], r["test"], sujet
     msg.set_content(texte)
     msg.add_alternative(html, subtype="html")
+    for piece in pieces:
+        msg.add_attachment(piece.read_bytes(), maintype="application", subtype="pdf", filename=piece.name)
     contexte = ssl.create_default_context()
     if r["smtp_port"] == 465:
         with smtplib.SMTP_SSL(r["smtp_hote"], 465, timeout=20, context=contexte) as s:

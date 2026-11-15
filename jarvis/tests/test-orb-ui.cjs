@@ -8,7 +8,7 @@ const classification = html.slice(html.indexOf('const LECTURES'), html.indexOf('
 const refresh = html.slice(html.indexOf('function refreshOrb'), html.indexOf('function placeOrb'));
 const env = {
   running: true, busy: false, playing: false, playbackPhase: null,
-  micActive: false, activeTurn: null, thinkingAfterSearch: false,
+  micActive: false, userSpeechActive: false, userSpeechTimer: null, activeTurn: null, thinkingAfterSearch: false,
   recentToolPhase: null, orbDocked: false, voiceMode: true,
   statusEl: { classList: { contains: () => false } },
   orb: { update: value => { env.actual = value.state; } },
@@ -18,13 +18,15 @@ vm.createContext(env);
 vm.runInContext(classification + refresh, env);
 function check(name, props, expected) {
   Object.assign(env, {running:true,busy:false,playing:false,playbackPhase:null,micActive:false,
-    activeTurn:null,thinkingAfterSearch:false,recentToolPhase:null,orbDocked:false}, props);
+    activeTurn:null,thinkingAfterSearch:false,recentToolPhase:null,orbDocked:false,userSpeechActive:false}, props);
   vm.runInContext('refreshOrb()', env);
   assert.equal(env.actual, expected, name);
   console.log('OK', name);
 }
 check('écoute silencieuse = repos', {}, 'idle');
 check('voix entrante', {micActive:true}, 'voice');
+check('parole reconnue même avec un micro faible', {userSpeechActive:true,busy:true}, 'voice');
+check('parole reconnue avec petit orbe', {userSpeechActive:true,orbDocked:true}, 'voice');
 check('réponse vocale', {playing:true,playbackPhase:'voice'}, 'voice');
 check('réflexion sans outil', {busy:true}, 'thinking');
 for (const tool of ['web_search','file_search','Read','Glob','Grep']) {
@@ -86,6 +88,14 @@ event('turn_start');event('tool_start','Glob');event('tool_end','Glob','done');
 Object.assign(env,{running:false});vm.runInContext('refreshOrb()',env);
 assert.equal(env.actual,'idle','Stop prime sur le signal de recherche');
 console.log('OK recherches rapides : visibilité, réflexion, voix et priorité travail/Stop');
+Object.assign(env,{running:true,busy:false,playing:false,micActive:false,activeTurn:null,thinkingAfterSearch:false,recentToolPhase:null,orbDocked:false});
+vm.runInContext('onServerMessage({type:"speech_activity",active:true})',env);
+assert.equal(env.actual,'voice','transcription entrante = voix');
+advance(901);
+assert.equal(env.actual,'idle','silence après transcription = repos');
+vm.runInContext('onServerMessage({type:"speech_activity",active:true})',env);
+vm.runInContext('onServerMessage({type:"speech_activity",active:false})',env);
+assert.equal(env.actual,'idle','fin de parole = repos');
 
 (async () => {
   global.matchMedia = () => ({matches:false}); global.window = {devicePixelRatio:1};

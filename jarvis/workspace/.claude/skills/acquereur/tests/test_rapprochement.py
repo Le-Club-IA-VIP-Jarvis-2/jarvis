@@ -292,14 +292,10 @@ class Rapprochement(unittest.TestCase):
         self.assertTrue(oral.endswith("Plutôt côté Lyon ou côté Haut-Rhin ?"))
         self.assertNotIn("Plutôt", resume_oral(rapprocher(PHRASES[1][1], self.biens, self.cache)))
 
-    def test_prix_et_tendance_a_l_oral(self):
+    def test_reperes_absents_du_resume_oral(self):
         oral = resume_oral(rapprocher(PHRASES[-1][1], self.biens, self.cache))
-        self.assertIn("le secteur se vend autour de 3 800, en hausse de 4 pour cent sur un an", oral)
         haut_rhin = resume_oral(rapprocher(PHRASES[2][1], self.biens, self.cache))
-        # Pas de DVF en Alsace : le chiffre des notaires, dit simplement, sans mise en garde.
-        self.assertIn("Le secteur se vend autour de 343 000 euros, en prix médian, en baisse de 1 pour cent sur un an",
-                      haut_rhin)
-        for formule in ("Repère", "échelle", "pas un prix", "pas le prix", "avis de valeur"):
+        for formule in ("prix médian", "secteur se vend", "pour cent sur un an", "euros le mètre carré"):
             self.assertNotIn(formule, haut_rhin + oral)
 
     def test_negation(self):
@@ -611,11 +607,78 @@ class Envoi(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertFalse((self.ws / "acquereurs" / "envois").exists())
 
+    def test_reel_selection_adresse_confirmee(self):
+        serveur = socketserver.ThreadingTCPServer(("127.0.0.1", 0), _ServeurSMTP)
+        threading.Thread(target=serveur.serve_forever, daemon=True).start()
+        try:
+            _ServeurSMTP.recu = []
+            env = {"JARVIS_ENVOI": "smtp", "JARVIS_ENVOI_DESTINATAIRES_REELS": "true",
+                   "JARVIS_ENVOI_DESTINATAIRE_TEST": "ancien@demo.invalid", "JARVIS_SMTP_HOTE": "127.0.0.1",
+                   "JARVIS_SMTP_PORT": str(serveur.server_address[1]),
+                   "JARVIS_SMTP_UTILISATEUR": "agence@demo.invalid", "JARVIS_SMTP_MOT_DE_PASSE": "fictif"}
+            self.assertNotEqual(self.lancer("envoyer_selection.py", self.res['fiche'], '--confirme', env=env)[0], 0)
+            self.assertEqual(self.lancer("envoyer_selection.py", self.res['fiche'], '--apercu', env=env)[0], 0)
+            code, resultat = self.lancer("envoyer_selection.py", self.res['fiche'], '--confirme', env=env)
+            self.assertEqual(code, 0, resultat)
+            self.assertTrue(resultat['envoi']['envoye'])
+            self.assertEqual(_ServeurSMTP.recu[0]['rcpt'], '<acquereur.exemple@demo.invalid>')
+            self.assertNotEqual(self.lancer("envoyer_selection.py", self.res['fiche'], '--confirme', env=env)[0], 0)
+            self.assertEqual(len(_ServeurSMTP.recu), 1)
+        finally:
+            serveur.shutdown()
+
     def test_mode_fichier_par_defaut(self):
         code, envoi = self.lancer("envoyer_selection.py", self.res["fiche"], "--confirme", "--retirer", "3")
         self.assertEqual((code, envoi["envoi"]["mode"], envoi["envoi"]["envoye"]), (0, "fichier", False))
         self.assertIn("prêt et enregistré", envoi["resume_oral"])
         self.assertIn("To: acquereur.exemple@demo.invalid", (self.ws / envoi["fichier"]).read_text("utf-8"))
+
+    def test_destinataire_independant_fiche_et_selection_jointes(self):
+        from email import policy
+        from email.parser import BytesParser
+        ident = pathlib.Path(self.res['fiche']).stem
+        code, fiche_pdf = self.lancer('fiche_pdf.py', self.res['fiche'])
+        self.assertEqual(code, 0, fiche_pdf)
+        chemin = self.ws / self.res['fiche']
+        contact_avant = lire_json(chemin)['contact']
+        serveur = socketserver.ThreadingTCPServer(('127.0.0.1', 0), _ServeurSMTP)
+        threading.Thread(target=serveur.serve_forever, daemon=True).start()
+        try:
+            _ServeurSMTP.recu = []
+            env = {'JARVIS_ENVOI': 'smtp', 'JARVIS_ENVOI_DESTINATAIRES_REELS': 'true',
+                   'JARVIS_SMTP_HOTE': '127.0.0.1', 'JARVIS_SMTP_PORT': str(serveur.server_address[1]),
+                   'JARVIS_SMTP_UTILISATEUR': 'agence@demo.invalid', 'JARVIS_SMTP_MOT_DE_PASSE': 'fictif'}
+            code, apercu = self.lancer('envoyer_selection.py', self.res['fiche'], '--apercu',
+                                      '--destinataire', 'collegue@demo.invalid', '--joindre', fiche_pdf['pdf'], env=env)
+            self.assertEqual(code, 0, apercu)
+            self.assertEqual(apercu['destinataire'], 'collegue@demo.invalid')
+            self.assertEqual(len(apercu['pieces_jointes']), 2)
+            carte = (self.ws / apercu['carte']).read_text('utf8')
+            self.assertIn('collegue@demo.invalid', carte)
+            self.assertIn(fiche_pdf['pdf'], carte)
+            self.assertIn(f'{ident}-selection.pdf', carte)
+            self.assertIn('data-jarvis-action="envoyer"', carte)
+            self.assertEqual(_ServeurSMTP.recu, [])
+            # Une pièce modifiée après l'aperçu invalide l'accord.
+            pdf = self.ws / fiche_pdf['pdf']
+            original = pdf.read_bytes()
+            pdf.write_bytes(original + b'\nmodifie')
+            self.assertNotEqual(self.lancer('envoyer_selection.py', self.res['fiche'], '--confirme', env=env)[0], 0)
+            self.assertEqual(_ServeurSMTP.recu, [])
+            pdf.write_bytes(original)
+            code, resultat = self.lancer('envoyer_selection.py', self.res['fiche'], '--confirme', env=env)
+            self.assertEqual(code, 0, resultat)
+            self.assertTrue(resultat['envoi']['envoye'])
+            self.assertEqual(len(_ServeurSMTP.recu), 1)
+            self.assertEqual(_ServeurSMTP.recu[0]['rcpt'], '<collegue@demo.invalid>')
+            message = BytesParser(policy=policy.default).parsebytes((self.ws / resultat['fichier']).read_bytes())
+            self.assertEqual(message['To'], 'collegue@demo.invalid')
+            self.assertEqual(len(list(message.iter_attachments())), 2)
+            self.assertEqual(lire_json(chemin)['contact'], contact_avant)
+            self.assertNotEqual(self.lancer('envoyer_selection.py', self.res['fiche'], '--confirme', env=env)[0], 0)
+            self.assertEqual(len(_ServeurSMTP.recu), 1)
+        finally:
+            serveur.shutdown()
 
     def test_vrai_envoi_sans_adresse_de_test_refuse(self):
         code, envoi = self.lancer("envoyer_selection.py", self.res["fiche"], "--confirme",
@@ -632,15 +695,12 @@ class Envoi(unittest.TestCase):
                 "JARVIS_ENVOI": "composio", "COMPOSIO_API_KEY": "cle-test", "JARVIS_COMPOSIO_USER_ID": "agence-demo",
                 "JARVIS_ENVOI_DESTINATAIRE_TEST": "test@demo.invalid",
                 "JARVIS_COMPOSIO_URL": f"http://127.0.0.1:{serveur.server_port}/api/v3.1/tools/execute/GMAIL_SEND_EMAIL"})
-            self.assertTrue(envoi["envoi"]["envoye"], envoi)
-            appel = _ServeurComposio.recu[0]
-            self.assertEqual((appel["cle"], appel["chemin"]), ("cle-test", "/api/v3.1/tools/execute/GMAIL_SEND_EMAIL"))
-            self.assertEqual(appel["corps"]["user_id"], "agence-demo")
-            args = appel["corps"]["arguments"]
-            self.assertEqual(args["recipient_email"], "test@demo.invalid")  # jamais l'acquéreur
-            self.assertTrue(args["subject"].startswith("[TEST Jarvis]") and args["is_html"])
-            self.assertIn("parti vers l'adresse de test", envoi["resume_oral"])
-            self.assertIn("Envoyée en test", (self.ws / self.res["carte"]).read_text("utf-8"))
+            # L'ancien appel Composio envoyait le texte sans le PDF annoncé.
+            # Tant que le téléversement des pièces jointes n'est pas branché,
+            # un envoi incomplet doit être refusé et rester enregistré en local.
+            self.assertFalse(envoi["envoi"]["envoye"], envoi)
+            self.assertEqual(_ServeurComposio.recu, [])
+            self.assertIn("pièces jointes", envoi["envoi"]["detail"])
         finally:
             serveur.shutdown()
 
@@ -656,6 +716,7 @@ class Envoi(unittest.TestCase):
             self.assertTrue(envoi["envoi"]["envoye"], envoi)
             self.assertEqual(_ServeurSMTP.recu[0]["rcpt"], "<test@demo.invalid>")
             self.assertIn("[TEST Jarvis]", _ServeurSMTP.recu[0]["message"])
+            self.assertIn("Content-Type: application/pdf", _ServeurSMTP.recu[0]["message"])
         finally:
             serveur.shutdown()
 

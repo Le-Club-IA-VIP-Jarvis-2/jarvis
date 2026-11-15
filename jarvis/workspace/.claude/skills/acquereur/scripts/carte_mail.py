@@ -75,7 +75,7 @@ def taille_lisible(octets: int) -> str:
 
 def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str, note_envoi: str,
                     biens: list[dict], mail_html: str, pj: dict | None, nom_fiche: str,
-                    envoye: dict | None = None) -> str:
+                    envoye: dict | None = None, pieces_extra: list[dict] | None = None) -> str:
     """La carte d'aperçu. `envoye` (date, fichier, texte) : l'état après l'envoi, sans boutons."""
     minis = "".join(
         f'<div class="mini"><div class="ph">{"<img src=%s alt=%s>" % (chr(34) + r["photo_data"] + chr(34), chr(34) + chr(34)) if r.get("photo_data") else "<span class=picto>" + picto(r.get("type_bien")) + "</span>"}</div>'
@@ -88,6 +88,10 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
                  f'<button class="lien" data-jarvis-document="{e(pj["chemin"])}">Voir le PDF</button></div>')
     else:
         piece = '<p class="vide">Pas de pièce jointe : le PDF n&#x27;a pas pu être produit.</p>'
+    for extra in pieces_extra or []:
+        piece += (f'<div class="pj"><span class="doc">PDF</span><span class="fichier">{e(extra["nom"])}</span>'
+                  f'<span class="taille">PDF, {e(taille_lisible(extra["taille"]))}</span>'
+                  f'<button class="lien" data-jarvis-document="{e(extra["chemin"])}">Voir le PDF</button></div>')
     if envoye:
         statut = f'<span class="statut ok">{e(envoye["titre"])}</span>'
         pied = (f'<div><p class="fait">{e(envoye["texte"])}</p>'
@@ -111,9 +115,10 @@ def carte_mail_html(*, nom: str, objet: str, expediteur: str, destinataire: str,
 </dl>{pied}</section>
 <h2>Les biens ({n})</h2>
 <div class="biens">{minis}</div>
-<h2>Pièce jointe</h2>
+<h2>Pièce{'s' if pieces_extra else ''} jointe{'s' if pieces_extra else ''}</h2>
 {piece}
 {f'<details class="voir-mail"><summary class="lien">Voir le mail</summary><div class="papier">{corps_du_mail(mail_html)}</div></details>'
   if envoye else f'<h2>Le texte</h2><div class="papier">{corps_du_mail(mail_html)}</div>'}
 <footer><span>fiche {e(nom_fiche)}</span></footer>"""
-    return page(f"Mail pour {nom}", corps, STYLE, boutons=not envoye)
+    # Le PDF reste ouvrable après l'envoi, même sans boutons Envoyer/Modifier.
+    return page(f"Mail pour {nom}", corps, STYLE, boutons=True)

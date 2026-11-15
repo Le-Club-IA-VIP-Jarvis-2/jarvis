@@ -155,7 +155,7 @@ class ChecklistTest(unittest.TestCase):
             self.assertEqual(view["faits"], 1)
             self.assertTrue(view["nom"])
             store.apply('{"type": "mandat", "nouvelle": true}')
-            self.assertIsNone(store.view(DATA))  # pas encore de liste pour les mandats
+            self.assertEqual(store.view(DATA)["titre"], "Mandat")
 
     def test_cards_leave_when_capture_ends(self):
         for statut in ("complete", "a_completer"):

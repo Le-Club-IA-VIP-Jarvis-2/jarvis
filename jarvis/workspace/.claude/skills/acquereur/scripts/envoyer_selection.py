@@ -7,9 +7,9 @@ Usage, depuis le dossier de travail de Jarvis (jarvis/workspace) :
     ... --biens bien-04,bien-01  # exactement ces biens, pistes proches comprises
 
 Par défaut (JARVIS_ENVOI=fichier), rien ne part : le mail est écrit en .eml et en
-.html dans acquereurs/envois/. Avec JARVIS_ENVOI=composio ou smtp, il part
-vraiment, mais toujours vers JARVIS_ENVOI_DESTINATAIRE_TEST, jamais vers
-l'acquéreur (voir envoi.py). Une copie .eml est gardée dans tous les cas.
+.html dans acquereurs/envois/. Avec JARVIS_ENVOI=composio ou smtp, le mode
+test envoie à JARVIS_ENVOI_DESTINATAIRE_TEST ; le mode destinataires réels
+envoie au destinataire confirmé sur l'aperçu (voir envoi.py). Une copie .eml est gardée.
 Sans --confirme, le script refuse : l'agent doit avoir dit oui à voix haute.
 
     ... --apercu               # rien ne part : la carte montre le mail avant le oui
@@ -28,6 +28,8 @@ import argparse
 import datetime as dt
 import pathlib
 import sys
+import json
+import re
 from email.message import EmailMessage
 from email.utils import format_datetime
 
@@ -71,6 +73,8 @@ def main() -> None:
     parser.add_argument("--apercu", action="store_true", help="montrer le mail sans l'envoyer")
     parser.add_argument("--retirer", default="", help="rangs à retirer, par exemple 2,3")
     parser.add_argument("--biens", default="", help="références exactes à envoyer")
+    parser.add_argument("--destinataire", help="adresse pour ce mail seulement, sans modifier le contact")
+    parser.add_argument("--joindre", nargs="*", help="autres PDF Jarvis à joindre à la sélection")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     args = parser.parse_args()
 
@@ -85,8 +89,30 @@ def main() -> None:
         echec(f"Fiche acquéreur introuvable : {args.fiche}")
     fiche = lire_json(chemin)
     contact = fiche.get("contact") or {}
-    if champ(contact, "email")[0] != "renseigne":
+    brouillon = dossier / 'envois' / f'{chemin.stem}-destinataire.json'
+    options = {}
+    if brouillon.is_file():
+        options = json.loads(brouillon.read_text(encoding='utf8'))
+        if not isinstance(options, dict):
+            echec('Réglages du brouillon invalides.')
+    if args.destinataire is not None:
+        options['destinataire'] = args.destinataire.strip()
+    adresse = options.get('destinataire') or valeur(contact, 'email')
+    if not adresse:
         echec("Adresse mail de l'acquéreur manquante.", manque="contact.email")
+    if not isinstance(adresse, str) or not re.fullmatch(r'[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+', adresse):
+        echec('Adresse de destinataire invalide.')
+    if args.joindre is not None:
+        options['pieces'] = args.joindre
+    extras = []
+    for rel in options.get('pieces', []):
+        if not isinstance(rel, str) or not re.fullmatch(r'(?:estimations/documents|mandats|acquereurs/documents)/[A-Za-z0-9_.-]+\.pdf', rel):
+            echec('Pièce jointe hors des documents autorisés.')
+        piece = (workspace / rel).resolve()
+        if workspace not in piece.parents or not piece.is_file():
+            echec('Pièce jointe introuvable.')
+        if piece not in extras:
+            extras.append(piece)
 
     selection = valeur(fiche.get("feature"), "selection")
     if not selection:
@@ -129,36 +155,52 @@ def main() -> None:
     for r in retenus:
         r["photo_data"] = photo_du_bien(workspace, r)
     nom = nom_contact(fiche)
-    pdf = pdf_selection(workspace, chemin.name, nom, [c["texte"] for c in resume_criteres(fiche)], retenus)
+    reg = envoi.reglages()
+    if args.confirme and reg.get('reel'):
+        pdf = workspace / 'acquereurs' / 'documents' / f'{chemin.stem}-selection.pdf'
+        if not pdf.is_file():
+            echec("Le PDF de l'aperçu est introuvable : prépare à nouveau le mail.")
+    else:
+        pdf = pdf_selection(workspace, chemin.name, nom, [c["texte"] for c in resume_criteres(fiche)], retenus)
     pj = ({"nom": pdf.name, "taille": pdf.stat().st_size, "chemin": pdf.relative_to(workspace).as_posix()}
           if pdf else None)
+    extras = [piece for piece in extras if piece != pdf]
+    pieces = ([pdf] if pdf else []) + extras
+    pjs_extra = [{'nom': p.name, 'taille': p.stat().st_size, 'chemin': p.relative_to(workspace).as_posix()} for p in extras]
+    expediteur = reg.get("smtp_expediteur") if reg["mode"] == "smtp" else None
+    expediteur = expediteur or EXPEDITEUR
     msg = EmailMessage()
-    msg["From"] = EXPEDITEUR
-    msg["To"] = valeur(contact, "email")
+    msg["From"] = expediteur
+    msg["To"] = adresse
     msg["Subject"] = f"Votre sélection de {n} bien{'s' if n > 1 else ''}"
     msg["Date"] = format_datetime(maintenant)
     corps_html, corps_texte = mail_html(fiche, retenus), mail_texte(fiche, retenus)
+    if extras:
+        corps_texte += '\n\nDocuments joints : ' + ', '.join(p.name for p in pieces) + '.'
+        from html import escape
+        corps_html += '<p>Documents joints : ' + escape(', '.join(p.name for p in pieces)) + '.</p>'
     msg["X-Jarvis-Demo"] = "copie locale, donnees fictives"
     msg.set_content(corps_texte)
     msg.add_alternative(corps_html, subtype="html")
-    if pdf:
-        msg.add_attachment(pdf.read_bytes(), maintype="application", subtype="pdf", filename=pdf.name)
+    for piece in pieces:
+        msg.add_attachment(piece.read_bytes(), maintype="application", subtype="pdf", filename=piece.name)
 
-    reg = envoi.reglages()
     if reg["mode"] == "fichier" and reg["simule"]:
-        note_envoi = ""  # démo du hackathon : l'envoi est simulé, comme s'il partait
+        note_envoi = "Envoi simulé : aucun mail ne sera réellement envoyé."
     elif reg["mode"] == "fichier" or envoi.manque(reg):
         note_envoi = "Démonstration : rien ne part, le mail est enregistré en fichier."
-    else:
+    elif not reg.get('reel'):
         note_envoi = f"Envoi de test : il partira vers {reg['test']}, jamais vers l'acquéreur."
+    else:
+        note_envoi = "Le mail sera envoyé à l'adresse indiquée après votre accord."
 
     def dessiner_mail(envoye=None):
         cartes = dossier / "cartes"
         cartes.mkdir(parents=True, exist_ok=True)
         (cartes / f"{chemin.stem}-mail.html").write_text(carte_mail_html(
-            nom=nom, objet=msg["Subject"], expediteur=EXPEDITEUR, destinataire=valeur(contact, "email"),
+            nom=nom, objet=msg["Subject"], expediteur=expediteur, destinataire=adresse,
             note_envoi=note_envoi, biens=retenus, mail_html=corps_html, pj=pj, nom_fiche=chemin.name,
-            envoye=envoye), "utf-8")
+            envoye=envoye, pieces_extra=pjs_extra), "utf-8")
 
     qui = nom.replace("M. ", "monsieur ", 1).replace("Mme ", "madame ", 1)
     qui = "l'acquéreur" if qui == "Acquéreur sans nom" else qui
@@ -166,35 +208,45 @@ def main() -> None:
 
     if args.apercu:
         feature["apercu_envoi"] = renseigne({"date": maintenant.isoformat(timespec="minutes"), "biens": refs,
-                                             "objet": msg["Subject"], "destinataire": valeur(contact, "email")})
+                                             "objet": msg["Subject"], "destinataire": adresse,
+                                             "signature": envoi.signature_apercu(adresse, msg["Subject"], corps_texte, pieces)})
+        brouillon.parent.mkdir(parents=True, exist_ok=True)
+        brouillon.write_text(json.dumps(options, ensure_ascii=False), encoding='utf8')
         ecrire_json(chemin, fiche)
         dessiner_mail()
         repondre({
             "success": True,
-            "resume_oral": f"Voici le mail pour {qui}, avec {biens_txt} et la sélection en PDF. Je l'envoie ?",
+            "resume_oral": f"Voici le mail pour {adresse}, avec {biens_txt}, la sélection en PDF{' et les documents joints' if extras else ''}. Je l'envoie ?",
             "apercu": True,
             "carte": f"acquereurs/cartes/{chemin.stem}-mail.html",
             "objet": msg["Subject"],
-            "destinataire": valeur(contact, "email"),
+            "destinataire": adresse,
             "biens": refs,
             "piece_jointe": pj["chemin"] if pj else None,
+            "pieces_jointes": [p.relative_to(workspace).as_posix() for p in pieces],
         })
 
+    if reg.get('reel') and (args.biens or args.retirer or args.destinataire is not None or args.joindre is not None or not apercu.get('signature') or
+            apercu['signature'] != envoi.signature_apercu(adresse, msg['Subject'], corps_texte, pieces)):
+        echec("Le destinataire ou la sélection ont changé : affiche un nouvel aperçu avant confirmation.")
     envois = dossier / "envois"
     envois.mkdir(parents=True, exist_ok=True)
     base = envois / f"{chemin.stem}-{maintenant:%Y%m%d-%H%M%S}"
     base.with_suffix(".eml").write_bytes(bytes(msg))
     base.with_suffix(".html").write_text(corps_html, "utf-8")
-    resultat = envoi.envoyer(msg["Subject"], corps_html, corps_texte, valeur(contact, "email"))
+    resultat = envoi.envoyer(msg["Subject"], corps_html, corps_texte, adresse, pieces)
 
     historique = valeur(feature, "envois", []) or []
     historique.append({"date": maintenant.isoformat(timespec="minutes"),
                        "date_lisible": date_lisible(maintenant), "biens": refs,
-                       "destinataire": resultat["destinataire"], "destinataire_prevu": valeur(contact, "email"),
+                       "destinataire": resultat["destinataire"], "destinataire_prevu": adresse,
                        "mode": resultat["mode"], "envoye": resultat["envoye"], "detail": resultat["detail"],
                        "simule": bool(resultat.get("simule")),
                        "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix(),
-                       "piece_jointe": pj["chemin"] if pj else None})
+                       "piece_jointe": pj["chemin"] if pj else None,
+                       "pieces_jointes": [p.relative_to(workspace).as_posix() for p in pieces]})
+    if resultat.get('envoye') and isinstance(feature.get('apercu_envoi'), dict):
+        (feature['apercu_envoi'].get('valeur') or {}).pop('signature', None)
     feature["envois"] = renseigne(historique)
     fiche["modifie_le"] = maintenant.date().isoformat()
     ecrire_json(chemin, fiche)
@@ -204,18 +256,18 @@ def main() -> None:
     dessiner(fiche, chemin, workspace)
     eml = base.with_suffix(".eml").relative_to(workspace).as_posix()
     if resultat.get("simule"):
-        etat = {"titre": f"Envoyé à {maintenant:%H} h {maintenant:%M}", "simule": True,
-                "texte": f"Envoyé à {nom} ({resultat['destinataire']}), avec la sélection en PDF."}
+        etat = {"titre": "Envoi simulé", "simule": True,
+                "texte": "Simulation uniquement : aucun mail n'a été envoyé."}
     elif resultat["envoye"]:
-        etat = {"titre": "Mail envoyé", "texte": f"Parti vers l'adresse de test {resultat['destinataire']}."}
+        etat = {"titre": "Mail envoyé", "texte": f"Parti vers {resultat['destinataire']}."}
     else:
         etat = {"titre": "Mail enregistré", "texte": "Prêt et enregistré."
                 if resultat["detail"] == "mode fichier" else f"Non envoyé : {resultat['detail']}. Copie enregistrée."}
     dessiner_mail({**etat, "fichier": eml + (f" avec {pj['nom']}" if pj else "")})
     if resultat.get("simule"):
-        oral = f"C'est envoyé à {qui}, avec {biens_txt} et la sélection en PDF."
+        oral = "L'envoi est simulé : aucun mail n'a été envoyé."
     elif resultat["envoye"]:
-        oral = f"Le mail pour {qui} est parti vers l'adresse de test, avec {biens_txt}."
+        oral = f"Le mail pour {qui} est parti vers {resultat['destinataire']}, avec {biens_txt}."
     elif resultat["detail"] == "mode fichier":
         oral = f"Le mail pour {qui} est prêt et enregistré, avec {biens_txt}."
     elif resultat["detail"].startswith("réglages manquants"):
@@ -231,8 +283,9 @@ def main() -> None:
         "fichier": base.with_suffix(".eml").relative_to(workspace).as_posix(),
         "biens_envoyes": refs,
         "destinataire": resultat["destinataire"],
-        "destinataire_prevu": valeur(contact, "email"),
+        "destinataire_prevu": adresse,
         "piece_jointe": pj["chemin"] if pj else None,
+        "pieces_jointes": [p.relative_to(workspace).as_posix() for p in pieces],
         "agence": rangement,
     })
 

@@ -11,8 +11,8 @@ estimations/documents/<fiche>-avis-de-valeur.pdf, rendu par le même moteur que
 le mandat (Jinja2 et xhtml2pdf de mandat.py) depuis le modèle
 data/estimations/docs/avis-de-valeur.html.j2, tiré de avis-de-valeur.html.
 
-N'affiche que ce que la fiche contient. Aucun prix n'est calculé ni suggéré :
-la valeur est celle dite par l'agent (feature.prix). Le prix au m² est cette
+La carte affiche la valeur validée par l'agent (feature.prix). L'option
+--proposition calcule un repère indicatif sans modifier la fiche. Le prix au m² est cette
 valeur divisée par la surface. Le repère de secteur vient de dvf.py (ventes
 publiques DVF, ou repère des notaires en Alsace-Moselle) et reste un repère,
 jamais un avis de valeur. Réponse : un JSON.
@@ -24,8 +24,12 @@ import argparse
 import copy
 import datetime as dt
 import json
+import os
 import pathlib
+import re
 import sys
+import unicodedata
+import uuid
 
 ICI = pathlib.Path(__file__).resolve().parent
 SKILLS = ICI.parents[1]
@@ -217,6 +221,40 @@ def repere_secteur(fiche: dict, workspace: pathlib.Path) -> str:
             f'<small>ventes publiques, {e(d["periode"])}</small></p>')
 
 
+def proposition_prix(fiche: dict, workspace: pathlib.Path) -> dict:
+    """Repère indicatif, jamais enregistré sans validation de l'agent immobilier."""
+    b = fiche.get("bien") or {}
+    surface = valeur(b, "surface_habitable_m2")
+    cp, ville = valeur(b, "code_postal"), valeur(b, "ville")
+    if (valeur(b, "type_bien") != "appartement" or isinstance(surface, bool)
+            or not isinstance(surface, (int, float)) or not 9 <= surface <= 1000
+            or not isinstance(cp, str) or not isinstance(ville, str) or not ville.strip()):
+        return {"disponible": False, "raison": "Il faut un appartement, sa surface et une commune précises."}
+    copie = copy.deepcopy(fiche)
+    copie["bien"]["prix_vente_eur"] = {"etat": "renseigne", "valeur": 1}
+    d = dvf.comparer(copie, dvf.lire_cache(workspace))
+    if not d or "manquant" in d:
+        return {"disponible": False, "raison": "Aucun repère de ventes comparable n'est disponible dans le cache."}
+    if d.get("sans_dvf"):
+        rep = d.get("repere") or {}
+        if not cp.startswith("68") or rep.get("mesure") != "prix_m2" or not str(rep.get("perimetre", "")).startswith("commune "):
+            return {"disponible": False, "raison": "Aucun repère au mètre carré pour cette commune n'est disponible."}
+        taux, source, periode = rep.get("valeur"), rep.get("source"), rep.get("periode")
+        zone = rep.get("perimetre")
+    else:
+        if d.get("ventes", 0) < 20:
+            return {"disponible": False, "raison": "Pas assez de ventes comparables dans le cache."}
+        taux, source, periode, zone = d.get("mediane_m2"), "ventes DVF", d.get("periode"), d.get("zone")
+    if isinstance(taux, bool) or not isinstance(taux, (int, float)) or not 100 <= taux <= 30000:
+        return {"disponible": False, "raison": "Le repère disponible ne permet pas un calcul fiable."}
+    montant = int(round(surface * taux / 1000) * 1000)
+    return {"disponible": True, "montant_euros": montant, "surface_m2": surface,
+            "mediane_euros_m2": taux, "source": source, "periode": periode, "zone": zone,
+            "methode": "surface habitable multipliée par le prix médian au mètre carré, arrondi au millier",
+            "limites": "Repère historique non ajusté à l'état ni aux particularités du bien ; validation de l'agent indispensable.",
+            "resume_oral": f"À titre indicatif, le calcul donne {euros(montant)}, selon {source}, {periode}. C'est un repère à vérifier : tu peux le garder ou le modifier."}
+
+
 def _info(etiquette: str, v) -> str:
     if v in (None, ""):
         return ""
@@ -324,6 +362,50 @@ def pdf_avis(fiche: dict, cible: pathlib.Path) -> pathlib.Path | None:
     return cible
 
 
+def ranger_pdf_client(fiche: dict, pdf: pathlib.Path, workspace: pathlib.Path) -> dict:
+    """Ajoute un nom lisible au même fichier, sans remplacer les chemins techniques."""
+    personnes = fiche.get("proprietaires") or []
+    nom = valeur(personnes[0], "nom") if personnes and isinstance(personnes[0], dict) else None
+    if not isinstance(nom, str) or not nom.strip():
+        return {"range": False, "raison": "Nom du client absent."}
+    nom = unicodedata.normalize("NFKC", nom).strip()
+    nom = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", nom)
+    nom = re.sub(r'\s+', ' ', nom).strip(' .')[:80]
+    if not nom or nom.upper() in {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}:
+        return {"range": False, "raison": "Nom de dossier invalide."}
+    dossier = workspace / "estimations" / "Estimation" / nom
+    dossier.mkdir(parents=True, exist_ok=True)
+    if not dossier.resolve().is_relative_to((workspace / "estimations").resolve()):
+        return {"range": False, "raison": "Dossier extérieur refusé."}
+    date = dt.date.today().isoformat()
+    cible = dossier / f"{nom} {date}.pdf"
+    registre = workspace / "estimations" / ".classement" / f"{pdf.stem}.json"
+    try:
+        precedent = json.loads(registre.read_text("utf-8"))
+    except (OSError, ValueError):
+        precedent = {}
+    if (cible.is_file() and precedent.get("chemin") == cible.relative_to(workspace).as_posix()
+            and precedent.get("inode") == cible.stat().st_ino
+            and precedent.get("device") == cible.stat().st_dev and not os.path.samefile(cible, pdf)):
+        provisoire = dossier / f".{uuid.uuid4().hex}.tmp"
+        try:
+            os.link(pdf, provisoire)
+            os.replace(provisoire, cible)
+        finally:
+            provisoire.unlink(missing_ok=True)
+    if cible.exists() and not os.path.samefile(cible, pdf):
+        cible = dossier / f"{nom} {date} {pdf.stem}.pdf"
+    if not cible.exists():
+        os.link(pdf, cible)
+    elif not os.path.samefile(cible, pdf):
+        return {"range": False, "raison": "Un autre document porte déjà ce nom."}
+    registre.parent.mkdir(parents=True, exist_ok=True)
+    info = cible.stat()
+    registre.write_text(json.dumps({"chemin": cible.relative_to(workspace).as_posix(),
+                                    "inode": info.st_ino, "device": info.st_dev}), encoding="utf-8")
+    return {"range": True, "chemin": cible.relative_to(workspace).as_posix()}
+
+
 def fait_memoire(fiche: dict) -> str:
     """« M. et Mme Morel : estimation, appartement de 74 m², 12 rue des Tilleuls, Lyon, valeur 340 000 € »."""
     b = fiche.get("bien") or {}
@@ -342,6 +424,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("fiche")
     parser.add_argument("--pdf", action="store_true")
+    parser.add_argument("--dossier")
+    parser.add_argument("--sous-dossier")
+    parser.add_argument("--nom-pdf")
+    parser.add_argument("--ranger", action="store_true", help="ranger le PDF existant sans le régénérer")
+    parser.add_argument("--proposition", action="store_true", help="calcul indicatif sans enregistrer le prix")
     parser.add_argument("--workspace", default=str(WORKSPACE), help=argparse.SUPPRESS)
     args = parser.parse_args()
     workspace = pathlib.Path(args.workspace).resolve()
@@ -353,16 +440,31 @@ def main() -> None:
     if fiche.get("type_fiche") != "estimation":
         print(json.dumps({"success": False, "erreur": "Ce n'est pas une estimation."}, ensure_ascii=False))
         sys.exit(1)
+    if args.proposition:
+        print(json.dumps(proposition_prix(fiche, workspace), ensure_ascii=False))
+        return
     pdf = workspace / "estimations" / "documents" / f"{chemin.stem}-avis-de-valeur.pdf"
     if args.pdf:
         pdf = pdf_avis(fiche, pdf)
     pdf_rel = pdf.relative_to(workspace).as_posix() if pdf and pdf.is_file() else None
+    try:
+        personnalise = any((args.dossier, args.sous_dossier, args.nom_pdf, args.ranger)) or (workspace / '.classement-pdf' / ('estimation-' + chemin.stem + '.json')).is_file() or 'classement_pdf' in fiche.get('feature', {})
+        if personnalise and pdf_rel:
+            sys.path.insert(0, str(PROJET / 'jarvis'))
+            from classement_pdf import ranger as ranger_personnalise
+            cible = ranger_personnalise(workspace, fiche, pdf, 'estimation-' + chemin.stem,
+                {'dossier':args.dossier, 'sous_dossier':args.sous_dossier, 'nom_pdf':args.nom_pdf})
+            dossier_client = {'range':True, 'chemin':cible.relative_to(workspace).as_posix()}
+        else:
+            dossier_client = ranger_pdf_client(fiche, pdf, workspace) if pdf_rel else {"range": False, "raison": "PDF absent."}
+    except OSError as exc:
+        dossier_client = {"range": False, "raison": str(exc)}
     carte = workspace / "estimations" / "cartes" / f"{chemin.stem}.html"
     carte.parent.mkdir(parents=True, exist_ok=True)
     carte.write_text(carte_html(fiche, chemin.name, workspace, pdf_rel), "utf-8")
     absents, inconnus, total = manquants(fiche)
     rangement = agence.apres(workspace, [(chemin.relative_to(workspace).as_posix(), fait_memoire(fiche))])
-    print(json.dumps({"success": True, "carte": carte.relative_to(workspace).as_posix(), "pdf": pdf_rel,
+    print(json.dumps({"success": True, "carte": carte.relative_to(workspace).as_posix(), "pdf": pdf_rel, "dossier_client": dossier_client,
                       "manquants": absents, "inconnus": inconnus, "obligatoires": total, "agence": rangement},
                      ensure_ascii=False, indent=2))
 

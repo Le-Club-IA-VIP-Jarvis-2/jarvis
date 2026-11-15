@@ -11,6 +11,8 @@ import importlib.util
 import io
 import json
 import os
+import re
+import csv
 from pathlib import Path
 import shlex
 import sys
@@ -55,8 +57,45 @@ class TeamTools:
         return resolved
 
     async def call(self, name, args):
+        if name == 'show_document':
+            path = args['path']
+            if not re.fullmatch(r'(?:estimations/documents|mandats|acquereurs/documents)/[A-Za-z0-9_.-]+\.pdf', path):
+                raise PermissionError('Seuls les PDF produits par Jarvis sont affichables.')
+            p = self.check('Read', path)
+            if not p.is_file():
+                raise FileNotFoundError('PDF introuvable.')
+            return {'affiche': True, 'chemin': path}
+        if name == 'list_documents':
+            documents=[]
+            registre=self.workspace/'mandats/registre.csv'
+            correspondance={}
+            if registre.is_file():
+                with self.check('Read', registre).open(encoding='utf8') as f:
+                    correspondance={x.get('pdf'):x.get('fiche') for x in csv.DictReader(f,delimiter=';')}
+            for genre,dossier in [('estimation','estimations/documents'),('mandat','mandats'),('acquereur','acquereurs/documents')]:
+                for p in (self.workspace/dossier).glob('*.pdf'):
+                    try:
+                        self.check('Read',p)
+                        ident=re.match(r'\d{4}-\d{2}-\d{2}-\d{2}',p.stem)
+                        fiche=(p.parent.parent if genre!='mandat' else p.parent)/(ident[0]+'.json') if ident else p.parent/str(correspondance.get(p.name,''))
+                        data=json.loads(self.check('Read',fiche).read_text('utf8')) if fiche.is_file() else {}
+                        personnes=data.get('proprietaires') or [data.get('contact') or {}]
+                        noms=[]
+                        for personne in personnes:
+                            noms.append(' '.join(str(personne.get(k,{}).get('valeur','')) for k in ['prenom','nom'] if isinstance(personne.get(k),dict)).strip())
+                        titre=' et '.join(filter(None,noms))
+                        q=args.get('query','').casefold()
+                        if q and q not in (titre+' '+p.name+' '+genre).casefold():continue
+                        documents.append({'type':genre,'client':titre,'chemin':p.relative_to(self.workspace).as_posix(),'date':p.stat().st_mtime})
+                    except (OSError,ValueError,PermissionError):continue
+            return {'documents': sorted(documents,key=lambda x:x['date'],reverse=True)[:100]}
         if name == 'read_file':
-            return {'text': self.check('Read', args['path']).read_text('utf-8')}
+            path = self.check('Read', args['path'])
+            # Les instructions héritées de la racine citent ces guides sans
+            # chemin, alors que l'agent vocal démarre dans jarvis/workspace.
+            if not path.exists() and args['path'] in {'CONTRIBUTING.md', 'AGENTS.md'}:
+                path = self.check('Read', '../../' + args['path'])
+            return {'text': path.read_text('utf-8')}
         if name == 'list_files':
             folder = self.check('Glob', args.get('path', '.'))
             pattern = args.get('pattern', '*')
@@ -113,6 +152,11 @@ class TeamTools:
             p = self.check('Read', script)
             if p not in allowed:
                 raise PermissionError('Ce script n’est pas autorisé par les permissions de l’équipe.')
+            if p.name == 'mandat.py' and p.parent.name == 'scripts' and p.parent.parent.name == 'mandat' and argv[:1] == ['valider']:
+                raise PermissionError('La validation du mandat est déclenchée par Jarvis après la confirmation explicite, pas par cet outil.')
+            if (p.name in {'envoyer_document.py', 'envoyer_selection.py'} and '--confirme' in argv
+                    and os.environ.get('JARVIS_ENVOI_DESTINATAIRES_REELS', '').lower() in {'1', 'true', 'oui', 'yes'}):
+                raise PermissionError('L’envoi réel est déclenché par Jarvis uniquement après confirmation du mail affiché.')
             command = shlex.join(['python', script]+argv)
             with contextlib.redirect_stderr(io.StringIO()) as err:
                 try:
@@ -140,6 +184,8 @@ def schema(description, properties, required=()):
 
 S = {'type':'string'}
 TOOLS = {
+    'list_documents': schema('Retrouver les PDF déjà créés, y compris après une nouvelle conversation. query peut être le nom du client.', {'query':S}),
+    'show_document': schema('Afficher directement dans Jarvis un PDF existant trouvé avec list_documents. Chemin technique du PDF, jamais un chemin système.', {'path':S}, ['path']),
     'read_file': schema('Lire un fichier du projet avec le garde-fou de l’équipe.', {'path':S}, ['path']),
     'list_files': schema('Lister les fichiers du projet, chemins relatifs au workspace.', {'path':S,'pattern':S}),
     'search_files': schema('Chercher une information dans les fichiers du projet (Grep).', {'path':S,'query':S}, ['query']),

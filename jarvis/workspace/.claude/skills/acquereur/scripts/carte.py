@@ -239,8 +239,8 @@ def statut_envoi(fiche: dict) -> tuple[str, str]:
     if envois:
         dernier = envois[-1]
         quand = dernier.get("date_lisible", dernier.get("date", ""))
-        if dernier.get("envoye") and dernier.get("simule"):
-            return "ok", f"Envoyée le {quand}"
+        if dernier.get("simule"):
+            return "ok", f"Envoi simulé le {quand}"
         if dernier.get("envoye"):
             return "ok", f"Envoyée en test le {quand}"
         return "ok", f"Enregistrée le {quand}"

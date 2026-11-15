@@ -768,14 +768,14 @@ def resume_oral(res: dict) -> str:
         # Pas de secteur donné : on cherche partout et on le dit, puis Jarvis demande lequel.
         detail = " et ".join(f"{n} côté {s}" for s, n in sorted(repartition.items(), key=lambda x: -x[1]))
         return (f"J'ai cherché sur nos deux secteurs : {len(corr)} biens correspondent, {detail}. "
-                f"Le premier est {description(corr[0])}.{phrase_secteur(corr[0])} "
+                f"Le premier est {description(corr[0])}. "
                 f"La sélection est à l'écran. Plutôt côté Lyon ou côté Haut-Rhin ?")
     if corr:
         n = len(corr)
         debut = "J'ai trouvé un bien qui correspond" if n == 1 else f"J'ai trouvé {n} biens qui correspondent"
         if proches:
             debut += f", et {len(proches)} piste{'s' if len(proches) > 1 else ''} proche{'s' if len(proches) > 1 else ''}"
-        return f"{debut}. Le premier est {description(corr[0])}.{phrase_secteur(corr[0])} La sélection est à l'écran."
+        return f"{debut}. Le premier est {description(corr[0])}. La sélection est à l'écran."
     if proches:
         r = proches[0]
         ecart = r["ecarts"][0].lower() if r["ecarts"] else "un critère n'est pas rempli"

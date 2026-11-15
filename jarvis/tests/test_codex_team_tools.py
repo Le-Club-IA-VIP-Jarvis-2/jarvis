@@ -28,6 +28,22 @@ def test_ecriture_metier_pas_limitee_au_json(tools):
     assert asyncio.run(tools.call('read_file', {'path':'notes/visite.txt'}))['text'] == 'Visite fictive'
 
 
+@pytest.mark.parametrize('name', ['CONTRIBUTING.md', 'AGENTS.md'])
+def test_lecture_guides_racine_depuis_agent_vocal(tools, name):
+    guide = tools.workspace.parent.parent / name
+    guide.write_text('Guide de référence', encoding='utf8')
+    result = asyncio.run(tools.call('read_file', {'path': name}))
+    assert result['text'] == 'Guide de référence'
+    local = tools.workspace / name
+    local.write_text('Guide local', encoding='utf8')
+    assert asyncio.run(tools.call('read_file', {'path': name}))['text'] == 'Guide local'
+
+
+def test_lecture_absente_reste_une_erreur(tools):
+    with pytest.raises(FileNotFoundError):
+        asyncio.run(tools.call('read_file', {'path': 'absent.md'}))
+
+
 @pytest.mark.parametrize('name,path', [
     ('read_file', '.env'), ('read_file', '../.env.local'),
     ('read_file', '../../../hors-projet.txt'),
@@ -81,6 +97,28 @@ def test_evenements_mcp_pour_etats_orbe(tools):
     assert agent._events.get_nowait().data['is_error'] is True
 
 
+def test_mandat_ne_peut_pas_etre_valide_sans_confirmation_par_l_interface(tools):
+    script = '.claude/skills/mandat/scripts/mandat.py'
+    path = tools.workspace / script
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('print("test")', encoding='utf8')
+    with pytest.raises(PermissionError, match='confirmation explicite'):
+        asyncio.run(tools.call('run_script', {'script':script, 'args':['valider','mandats/2026-11-08-01.json']}))
+
+
+def test_catalogue_et_affichage_pdf_existant(tools):
+    folder=tools.workspace/'estimations';(folder/'documents').mkdir(parents=True)
+    (folder/'2026-11-08-01.json').write_text(json.dumps({'proprietaires':[{'nom':{'etat':'renseigne','valeur':'Exemple'}}]}),encoding='utf8')
+    (folder/'documents'/'2026-11-08-01-avis-de-valeur.pdf').write_bytes(b'%PDF-exemple')
+    result=asyncio.run(tools.call('list_documents',{'query':'Exemple'}))
+    path=result['documents'][0]['chemin']
+    assert result['documents'][0]['client']=='Exemple'
+    assert asyncio.run(tools.call('show_document',{'path':path}))['affiche']
+    for interdit in ['../secret.pdf','.env','notes/autre.pdf']:
+        with pytest.raises(PermissionError):
+            asyncio.run(tools.call('show_document',{'path':interdit}))
+
+
 def test_protocole_mcp_stdio(tools):
     async def scenario():
         proc = await asyncio.create_subprocess_exec(
@@ -94,7 +132,7 @@ def test_protocole_mcp_stdio(tools):
         try:
             result = await request(1,'initialize',{'protocolVersion':'2025-03-26'})
             assert result['protocolVersion'] == '2025-03-26'
-            assert len((await request(2,'tools/list',{}))['tools']) == 6
+            assert len((await request(2,'tools/list',{}))['tools']) == 8
             result = await request(3,'tools/call',{'name':'read_file','arguments':{'path':'.env'}})
             assert result['isError'] is True
         finally:

@@ -9,11 +9,13 @@
 #carteHead { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 14px; border-bottom: 1px solid var(--line); }
 #carteHead span { flex: 1; font-size: 11px; letter-spacing: .25em; text-transform: uppercase; color: var(--dim); }
 #carte { display: block; width: 100%; height: 70vh; border: 0; background: var(--bg); }
+#pdfPreview { width: 100%; min-height: 70vh; padding: 12px; box-sizing: border-box; background: #222; overflow: auto; }
+#pdfPreview img { display: block; width: min(100%, 850px); height: auto; margin: 0 auto 12px; background: white; }
 /* Sur ordinateur, la page défile à la molette quand une carte est ouverte, sans barre visible. */
 @media (min-width: 861px) {
   body:has(#stage.avec-carte) { height: auto; min-height: 100vh; overflow: visible; }
   #stage.avec-carte { min-height: 100vh; padding-bottom: 48px; }
-  #stage.avec-carte #say { position: sticky; bottom: 16px; z-index: 20; padding: 8px; border-radius: 12px;
+  #stage.avec-carte #say { position: sticky; bottom: 16px; z-index: 20; padding: 8px; border-radius: 25px;
                            background: rgba(5,7,13,.86); backdrop-filter: blur(8px); }
 }
 #stage.avec-carte { justify-content: flex-start; padding-top: 64px; }
