@@ -22,7 +22,6 @@ import pathlib
 import re
 import sys
 import time
-import unicodedata
 import urllib.parse
 
 from dotenv import load_dotenv
@@ -50,6 +49,10 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 import fillers  # noqa: E402
 from fiches import FicheError, FicheStore, StreamFilter, strip_blocks  # noqa: E402
 from agents import AgentConfig, AgentEvent, create_agent  # noqa: E402
+from anticipation import LISTE_MANDATS, Anticipateur  # noqa: E402
+from adresse import FENETRE_CONVERSATION_S, classer, coupe_jarvis, est_echo, normalize  # noqa: E402
+from jev import SEUIL_INTENTION, SEUIL_TRI, depuis_env, masquer  # noqa: E402
+from latence import CHRONO  # noqa: E402
 from voice import SAMPLE_RATE, Listener, Speaker  # noqa: E402
 
 # ------------------------------------------------------------------ config
@@ -87,6 +90,11 @@ PORT = int(os.environ.get("JARVIS_PORT", "8000"))
 # derrière un proxy qui authentifie (VPS : Traefik + basicAuth).
 HOST = os.environ.get("JARVIS_HOST", "127.0.0.1").strip() or "127.0.0.1"
 DEBUG = os.environ.get("DEBUG", "false").lower() == "true"
+# Après la fin réelle de la voix de Jarvis, ce que le micro entend peut encore être son
+# écho : le STT a environ 560 ms de retard.
+TRAINE_ECHO_S = float(os.environ.get("JARVIS_TRAINE_ECHO_S", "0.8"))
+# Jev (TypeSafe) : éteint sans JEV_ACTIF=true et TYPESAFE_API_KEY (voir jev.py).
+JEV = depuis_env()
 
 # Phrases qui arrêtent la tâche en cours au lieu d'être envoyées à l'agent.
 STOP_WORDS = {"stop", "stoppe", "arrete", "arrete tout", "annule", "annule tout",
@@ -120,7 +128,7 @@ def resolve_voice(name_or_id: str | None) -> str:
 
 
 logging.basicConfig(level=logging.DEBUG if DEBUG else logging.INFO,
-                    format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
+                    format="%(asctime)s.%(msecs)03d %(name)s %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("jarvis")
 WORKDIR.mkdir(parents=True, exist_ok=True)
 STATE_FILE = ROOT / ".jarvis-state.json"   # id de session de l'agent (mémoire)
@@ -639,18 +647,28 @@ def phase_orbe(tool: str, args: dict | None, activity: fillers.Activity) -> str:
     return "working"
 
 
+def entourage_valide(valeur) -> str:
+    return "seul" if valeur == "seul" else "monde"
+
+
 class VoiceSession:
     """Une connexion du navigateur : micro -> Gradium -> agent -> Gradium -> haut-parleur."""
 
     def __init__(self, ws: fastapi.WebSocket, voice_id: str, *, text_only: bool = False,
-                 api_key: str | None = None):
+                 api_key: str | None = None, haut_parleur: bool = True, entourage: str | None = None):
         self.ws = ws
+        # Sans casque, le micro entend la voix de Jarvis : seuls « stop » et « Jarvis » le coupent.
+        self.haut_parleur = haut_parleur
+        # « monde » (par défaut) : une phrase sans indice n'est pas envoyée ; « seul » : elle l'est.
+        self.entourage = entourage_valide(entourage)
+        self.volume_bas = False
+        self.anticipe = Anticipateur(WORKDIR)  # cartes préparées avant d'être demandées
         self.listener = self.speaker = None
         self.cle_perso = api_key is not None  # clé collée dans les paramètres de la page
         if not text_only:
             self.client = gradium.client.GradiumClient(base_url=GRADIUM_BASE_URL,
                                                        api_key=api_key or GRADIUM_API_KEY)
-            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_user_turn,
+            self.listener = Listener(self.client, "fr", self.on_user_text, self.on_voice_turn,
                                      self.on_error, end_of_turn=END_OF_TURN, keywords=KEYWORDS,
                                      horizon=END_OF_TURN_HORIZON,
                                      rotate_after=STT_ROTATE_S)
@@ -731,8 +749,18 @@ class VoiceSession:
             await self.send_json({"type": "speech_activity", "active": True})
         await self.send_json({"type": "transcript", "role": "user", "text": text})
         self.last_activity = time.monotonic()  # ne pas parler par-dessus l'utilisateur
-        if BARGE_IN and self.speaking and normalize(text):
-            log.debug("barge-in : %r", text)
+        self.mots_en_cours.append(text)
+        if self.pres_de_lecture():
+            # Peut-être l'écho de Jarvis : affiché seulement à la fin de la phrase, si ce n'en est pas un.
+            self.retenus.append(text)
+        else:
+            if self.retenus:
+                text = " ".join([*self.retenus, text])
+                self.retenus = []
+            await self.send_json({"type": "transcript", "role": "user", "text": text})
+        if BARGE_IN and self.speaking and coupe_jarvis(" ".join(self.mots_en_cours),
+                                                       self.dit_par_jarvis(), self.haut_parleur):
+            log.debug("voix : barge-in %r", text)
             # Tu parles pendant que Jarvis parle : il se tait et n'enchaîne pas
             # sur la suite de sa réponse en cours.
             self.muted = True
@@ -865,8 +893,13 @@ class VoiceSession:
                  and not re.search(r'\b(?:ne|n)\s+(?:t\s+)?arrete\s+pas\b', demande))):
             await self.interrupt()
             return
+        if rapide and await self.chemin_rapide(phrase):
+            return
+        pour_agent = phrase
+        if self.note_agent:
+            pour_agent, self.note_agent = f"{self.note_agent}\n\n{phrase}", None
         try:
-            await HUB.agent.send(phrase)
+            await HUB.agent.send(pour_agent)
         except Exception as exc:
             log.error("Agent : %s", exc)
             await self.on_error(f"Agent : {exc}")
@@ -931,6 +964,7 @@ class VoiceSession:
             if FILLER_DELAY > 0 and FILLER_MAX > 0:
                 self._filler_task = asyncio.create_task(self._filler_loop())
         elif ev.kind == "turn_done":
+            CHRONO.marque("fin_tour")
             self.text_open = False
             self._stop_fillers()
 
@@ -1015,7 +1049,24 @@ class VoiceSession:
         elif kind == "say":                # champ texte : écrire au lieu de parler
             text = str(cmd.get("text", "")).strip()
             if text:
+                CHRONO.debut("saisie")
+                await self.suggerer(text)
                 await self.on_user_turn(text)
+        elif kind == "suggestion_ok":      # clic sur « Afficher » d'une pastille
+            chemin = await self.anticipe.accepter(cmd.get("id"))
+            if chemin:
+                await HUB._check_cartes()      # affichée par le chemin habituel des cartes
+            else:
+                await self.send_json({"type": "suggestion_perimee"})
+        elif kind == "entourage":          # interrupteur « Seul / Avec du monde »
+            self.entourage = entourage_valide(cmd.get("valeur"))
+        elif kind == "lecture":            # la page commence ou finit de jouer la voix
+            if cmd.get("en_cours") is True:
+                self.lecture_page = True
+                if cmd.get("phase") == "voice":
+                    CHRONO.marque("lecture")
+            elif self.lecture_page:
+                self.lecture_page, self.fin_lecture_page = False, time.monotonic()
 
 # ------------------------------------------------------------------ serveur
 
@@ -1025,6 +1076,8 @@ async def lifespan(_app):
     yield
     if HUB.agent:
         await HUB.agent.stop()
+    if JEV:
+        await JEV.close()
 
 
 app = fastapi.FastAPI(title="JARVIS x Gradium", lifespan=lifespan)
@@ -1098,7 +1151,8 @@ async def ws_endpoint(ws: fastapi.WebSocket):
         with contextlib.suppress(Exception):
             await HUB.session.ws.close(code=4000, reason="Jarvis a été repris sur un autre écran")
     session = VoiceSession(ws, resolve_voice(start.get("voice_id") or VOICE), text_only=text_only,
-                           api_key=api_key)
+                           api_key=api_key, haut_parleur=start.get("haut_parleur") is not False,
+                           entourage=start.get("entourage"))
     HUB.session = session
     # Une page qui arrive (ou revient) s'ouvre sur l'accueil : aucune carte n'est
     # rejouée. Seule la page qui affiche déjà la carte (elle passe du texte à la

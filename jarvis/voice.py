@@ -11,6 +11,7 @@ Doc : https://docs.gradium.ai/guides/recipes/turn-taking
 """
 
 import asyncio
+import collections
 import contextlib
 import logging
 import re
@@ -18,6 +19,8 @@ import time
 from typing import Awaitable, Callable
 
 import gradium
+
+from latence import CHRONO
 
 log = logging.getLogger("jarvis.voice")
 
@@ -217,6 +220,8 @@ class Listener:
                 if self._quiet >= 2:
                     # Tu as fini de parler : on demande à Gradium de livrer
                     # tout de suite les derniers mots en attente.
+                    CHRONO.debut("fin_parole")
+                    log.debug("voix : stt fin de parole")
                     self._flush_id += 1
                     self._flush_owner = stt
                     await stt.send_flush(flush_id=self._flush_id)
@@ -227,6 +232,8 @@ class Listener:
                 phrase = " ".join(self._words).strip()
                 self._words = []
                 if phrase:
+                    CHRONO.marque("fin_phrase_stt")
+                    log.debug("voix : stt fin de phrase %r", phrase)
                     await self.on_turn(phrase)
             elif kind == "end_of_stream":
                 return
@@ -256,6 +263,12 @@ class Speaker:
         self._buffer = ""
         self._in_code = False
         self._worker: asyncio.Task | None = None
+        # Ce que Jarvis a dit récemment (heure, texte) : sert à reconnaître son écho.
+        self.dits: collections.deque[tuple[float, str]] = collections.deque(maxlen=200)
+
+    def dit_recemment(self, secondes: float = 15.0) -> str:
+        limite = time.monotonic() - secondes
+        return " ".join(texte for heure, texte in self.dits if heure >= limite)
 
     def start(self) -> None:
         self._worker = asyncio.create_task(self._work())
@@ -337,8 +350,13 @@ class Speaker:
         ) as tts:
 
             async def pump_audio():
+                premier = True
                 async for msg in tts:
                     if msg.get("type") == "audio":
+                        if premier:
+                            premier = False
+                            log.debug("voix : tts début (%s)", phase)
+                            CHRONO.marque("premier_son" if phase == "voice" else "premiere_attente")
                         await self.on_audio(msg["audio"], phase)
                     elif msg.get("type") == "end_of_stream":
                         return
@@ -347,6 +365,7 @@ class Speaker:
             try:
                 text = first
                 while text is not None:
+                    self.dits.append((time.monotonic(), text))
                     await tts.send_text(text)
                     text = await self._queue.get()
                 await tts.send_text("<flush>")
