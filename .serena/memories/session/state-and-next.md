@@ -2,6 +2,8 @@
 
 # État au 2026-11-01 et suite
 
+> **Dépassé** : Jarvis tourne en prod sur le VPS depuis le 2026-11-06. État récent : `mem:session/2026-11-10-fiche-technique-script-chiffres` (avant : `mem:session/2026-11-09-chantiers-voix-anticipation-jev`) (avant : `mem:session/2026-11-07-cle-gradium-orbe-fiche`).
+
 ## Fait cette session
 - /init : CLAUDE.md racine complété (sous-projet jarvis/, état réel du checkout, features data/).
 - Arborescence features dans data/ + README de cadrage (questions à trancher, règles données RGPD, section "Ta branche").

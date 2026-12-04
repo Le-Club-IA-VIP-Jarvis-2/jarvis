@@ -3,7 +3,8 @@
 # Conventions de travail
 
 ## Git
-- Chaque développeur travaille sur sa branche `<prenom>/<feature>`, sans merge, rebase ou pull request : voir `CONTRIBUTING.md`.
+- Chaque développeur travaille sur sa branche `<prenom>/<feature>` : voir `CONTRIBUTING.md`. Brian est le responsable des fusions : ses branches `brian/<sujet>` passent par une PR vers `main` (modèle `.github/pull_request_template.md`, fusion en « Create a merge commit »).
+- Jamais de commit sur `main` : créer d'abord `brian/<sujet>`. Ne pousser que sur demande explicite de l'utilisateur.
 - Toujours vérifier l'index (pas de .env, settings.local.json, .jarvis-state.json) avant commit. Jamais de force-push.
 
 ## Environnement / outils

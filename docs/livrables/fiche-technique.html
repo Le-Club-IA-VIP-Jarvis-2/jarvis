@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jarvis immobilier : fiche technique</title>
+<style>
+  :root {
+    --bg: #05070d; --panel: #0b101c; --panel2: #111a2e; --line: #18223a; --line2: #22304f;
+    --accent: #59d4fc; --accent2: #9e6bfa; --text: #dfe9ff; --blanc: #f4f8ff; --dim: #8597bd;
+    --ok: #39d98a; --warn: #ffc857; --err: #ff6b6b;
+    --police: "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--police);
+    font-size: 10pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .page { width: 210mm; height: 297mm; overflow: hidden; margin: 0 auto; padding: 16mm 16mm 14mm;
+    background: radial-gradient(700px 360px at 10% -8%, rgba(89,212,252,.10), transparent 62%),
+                radial-gradient(600px 340px at 100% 0%, rgba(158,107,250,.10), transparent 60%), var(--bg);
+    page-break-after: always; position: relative; }
+  .page:last-child { page-break-after: auto; }
+  .pied { position: absolute; bottom: 8mm; left: 16mm; right: 16mm; display: flex; justify-content: space-between;
+    color: var(--dim); font-size: 8pt; border-top: 1px solid var(--line); padding-top: 2mm; }
+  h1 { font-size: 30pt; line-height: 1.1; margin: 0 0 4mm; color: var(--blanc); letter-spacing: -.5px; }
+  h2 { font-size: 15pt; margin: 0 0 3mm; color: var(--blanc); display: flex; align-items: center; gap: 3mm; }
+  h2 .n { display: inline-grid; place-items: center; width: 8mm; height: 8mm; border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); color: var(--bg); font-size: 10pt; font-weight: 700; }
+  h3 { font-size: 11pt; margin: 0 0 1.5mm; color: var(--accent); }
+  section { margin-bottom: 6mm; }
+  p { margin: 0 0 2mm; }
+  ul { margin: 0 0 2mm; padding-left: 5mm; }
+  li { margin-bottom: 1mm; }
+  strong { color: var(--blanc); }
+  code { font-family: Consolas, "SF Mono", monospace; font-size: 9pt; color: var(--accent);
+    background: rgba(89,212,252,.07); padding: 0 1mm; border-radius: 1mm; }
+  .kicker { text-transform: uppercase; letter-spacing: 2px; font-size: 9pt; color: var(--accent); margin-bottom: 3mm; }
+  .chapo { font-size: 13pt; color: var(--text); max-width: 125mm; }
+  .carte { background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,.012)), var(--panel);
+    border: 1px solid var(--line2); border-radius: 4mm; padding: 3.5mm 4.5mm; margin-bottom: 3mm; break-inside: avoid; }
+  .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .grille .carte { margin-bottom: 0; }
+  .grille3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3mm; }
+  .phrase { color: var(--blanc); font-style: italic; border-left: 2px solid var(--accent2); padding-left: 3mm; margin: 1mm 0 2mm; }
+  table { width: 100%; border-collapse: collapse; font-size: 9.5pt; break-inside: avoid; }
+  th { text-align: left; color: var(--accent); font-weight: 600; border-bottom: 1px solid var(--line2); padding: 1.5mm 2mm; }
+  td { border-bottom: 1px solid var(--line); padding: 1.5mm 2mm; vertical-align: top; }
+  .chiffre { font-size: 22pt; font-weight: 700; color: var(--blanc); line-height: 1; }
+  .chiffre small { font-size: 9pt; color: var(--dim); font-weight: 400; display: block; margin-top: 1.5mm; line-height: 1.35; }
+  .warn { color: var(--warn); }
+  .orbe { width: 40mm; height: 40mm; border-radius: 50%; position: absolute; right: 18mm; top: 20mm;
+    background: radial-gradient(circle at 35% 30%, #c9f3ff 0, var(--accent) 22%, var(--accent2) 58%, #1a1240 80%, transparent 82%);
+    box-shadow: 0 0 30mm 4mm rgba(89,212,252,.22), 0 0 16mm 2mm rgba(158,107,250,.32); }
+  .flux { display: flex; align-items: stretch; gap: 1.5mm; margin: 3mm 0; }
+  .flux .etape { flex: 1; background: var(--panel2); border: 1px solid var(--line2); border-radius: 3mm; padding: 2.5mm; font-size: 8.6pt; line-height: 1.35; }
+  .flux .etape b { display: block; color: var(--blanc); font-size: 9.5pt; margin-bottom: 1mm; }
+  .flux .fl { align-self: center; color: var(--accent); font-size: 13pt; }
+  .equipe td:first-child { color: var(--blanc); font-weight: 600; white-space: nowrap; width: 28%; }
+  .note { color: var(--dim); margin-top: 2mm; }
+  @media screen { body { padding: 8mm 0; } .page { margin-bottom: 8mm; box-shadow: 0 0 0 1px var(--line); } }
+</style>
+</head>
+<body>
+
+<!-- Page 1 : présentation et architecture -->
+<div class="page">
+  <div class="orbe"></div>
+  <div class="kicker">Hackathon Projet Jarvis x Gradium · Équipe 2 · Fiche technique</div>
+  <h1>Jarvis immobilier</h1>
+  <p class="chapo">L'assistant vocal interne de l'agent immobilier. Il parle, Jarvis agit : il remplit l'estimation, rédige le mandat, trouve les biens d'un nouvel acquéreur et prépare le mail. Rien de définitif ne part sans son « oui ».</p>
+
+  <div class="grille3" style="margin: 8mm 0 7mm;">
+    <div class="carte"><div class="chiffre">3<small>fonctionnalités de bout en bout : estimation, mandat, nouvel acquéreur</small></div></div>
+    <div class="carte"><div class="chiffre">279<small>tests automatiques, tous verts sur la version de la finale</small></div></div>
+    <div class="carte"><div class="chiffre">1<small>seul cerveau : Claude Code, sans modèle intermédiaire</small></div></div>
+  </div>
+
+  <section>
+    <h2><span class="n">1</span>Le métier et le problème</h2>
+    <p>Une agente immobilière qui a plus de dix ans d'agence nous a donné ses trois tâches les plus pénibles : <strong>créer un mandat</strong>, <strong>saisir une estimation</strong> et <strong>enregistrer un nouveau contact acquéreur</strong>. Ce sont nos trois fonctionnalités. Elle les fait aujourd'hui au clavier, souvent le soir, après la visite. Deux pros extérieurs à l'équipe, Anne et Priska, ont été interviewés et filmés pendant qu'ils testaient Jarvis.</p>
+    <p>Jarvis est l'assistant <strong>interne</strong> de l'agent : il ne parle jamais aux clients.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">2</span>Architecture</h2>
+    <div class="flux">
+      <div class="etape"><b>Navigateur</b>Micro, orbe animée (7 états), cartes à l'écran, journal « Activité »</div>
+      <div class="fl">→</div>
+      <div class="etape"><b>Serveur Jarvis</b>Python (aiohttp), WebSocket <code>/ws</code> limité à l'origine de la page</div>
+      <div class="fl">→</div>
+      <div class="etape"><b>Gradium STT</b>Serveur européen, fin de phrase détectée toutes les 80 ms (VAD sémantique)</div>
+      <div class="fl">→</div>
+      <div class="etape"><b>Claude Code</b>Un seul processus permanent, en flux JSON, qui suit les skills et lance leurs scripts</div>
+      <div class="fl">→</div>
+      <div class="etape"><b>Gradium TTS</b>Lecture mot à mot, pendant que la réponse s'écrit</div>
+    </div>
+    <ul>
+      <li><strong>Pas de LLM intermédiaire</strong> : Claude Code est à la fois le cerveau et l'exécutant. Chaque phrase ne fait qu'un aller-retour, et la conversation garde son contexte d'un tour à l'autre.</li>
+      <li><strong>Les skills</strong> (<code>estimation</code>, <code>mandat</code>, <code>acquereur</code>, plus <code>estimation-carte</code>, <code>lecture-mandats</code>, <code>envoi-document</code> et <code>agence</code>) décrivent les règles métier en texte. Des scripts Python déterministes font le travail exact : contrôle des champs, rapprochement, PDF, mail.</li>
+      <li><strong>Un format de fiche commun</strong> aux trois fonctionnalités (propriétaire, bien, statut), défini dans <code>data/schema/commun.schema.json</code>. Une estimation devient un mandat, et un mandat validé sort chez le prochain acquéreur.</li>
+    </ul>
+  </section>
+  <div class="pied"><span>Jarvis immobilier · Équipe 2</span><span>Toutes les données montrées sont fictives</span><span>1 / 4</span></div>
+</div>
+
+<!-- Page 2 : fonctionnalités et choix -->
+<div class="page">
+  <section>
+    <h2><span class="n">3</span>Les trois fonctionnalités, de bout en bout</h2>
+    <div class="carte">
+      <h3>Estimation dictée</h3>
+      <p class="phrase">« Voici mon estimation pour l'appartement de monsieur Morel, rue Victor-Hugo… »</p>
+      <p>Jarvis remplit la fiche au fil de la dictée et affiche la carte : le bien, la valeur donnée par l'agent avec son prix au m², le prix du secteur, et les champs manquants en orange. Il produit l'<strong>avis de valeur en PDF</strong>, au format de la fiche de l'agence. <strong>Il ne calcule et ne suggère jamais de prix</strong> : le prix est le choix de l'agent. Le bouton « Préparer le mandat » enchaîne sur l'étape suivante.</p>
+    </div>
+    <div class="carte">
+      <h3>Mandat de vente</h3>
+      <p class="phrase">« Fais-moi le mandat pour ce bien. »</p>
+      <p>Jarvis reprend tout ce que l'estimation contient déjà et ne demande que ce qui manque, une ou deux questions à la fois. Il relit le net vendeur et les honoraires, fait un récapitulatif, puis demande « Je génère le mandat définitif ? ». Seul un <strong>oui explicite</strong> lance la validation. Le script refuse alors tout mandat incomplet, puis numérote le mandat et produit le PDF à la mise en page de l'agence. Un mandat validé n'est plus jamais modifié.</p>
+    </div>
+    <div class="carte">
+      <h3>Nouvel acquéreur</h3>
+      <p class="phrase">« Nouvel acheteur, il cherche un T3 avec balcon à 250 000 €. »</p>
+      <p>Jarvis crée la fiche, ou reprend celle d'un client déjà connu (même téléphone, mail ou nom). Il compare les critères au stock de l'agence (flux Poliris) et aux mandats de l'équipe, puis affiche les biens en carrousel avec le prix du secteur (DVF, repères des notaires). Sur « Envoie-lui la sélection », il montre d'abord le mail avec la sélection en PDF, et ne l'envoie qu'après le « oui » ou le bouton « Envoyer ».</p>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="n">4</span>Les choix techniques, et pourquoi</h2>
+    <table>
+      <tr><th style="width:28%">Choix</th><th>Raison</th></tr>
+      <tr><td><strong>Gradium</strong>, serveur européen</td><td>C'est la voix du hackathon, et les données restent hébergées en Europe. Gradium ne fait que la voix : l'intelligence vient de Claude Code.</td></tr>
+      <tr><td><strong>Claude Code</strong> comme agent</td><td>Il lit des fichiers, lance des scripts et suit des skills. Il tourne sur l'abonnement Claude de l'agence, sans clé API.</td></tr>
+      <tr><td><strong>Claude Sonnet 5.5</strong> plutôt que Haiku</td><td>Constat de nos essais : avec Haiku, Jarvis validait un mandat définitif sans redemander confirmation. Sonnet la redemande à chaque fois, et il a même répondu plus vite (3 à 12 s par phrase, contre 8 à 20 s).</td></tr>
+      <tr><td>Enregistrement par <strong>bloc <code>&lt;fiche&gt;</code></strong></td><td>L'agent écrit la fiche dans sa réponse et le serveur l'enregistre, sans appel d'outil. Le scénario du mandat est passé de 134 s à 95 s.</td></tr>
+      <tr><td>Règles en skill, calculs en script</td><td>Le modèle décide quoi faire. Les scripts font les contrôles, le rapprochement et les PDF, toujours de la même façon. Les 279 tests portent sur ces scripts et sur le socle vocal.</td></tr>
+      <tr><td>PDF : <strong>Jinja2 + xhtml2pdf</strong></td><td>Un seul moteur pour le mandat, l'avis de valeur et la sélection, en Python pur : rien de plus à installer.</td></tr>
+    </table>
+  </section>
+  <div class="pied"><span>Jarvis immobilier · Équipe 2</span><span>Fiche technique</span><span>2 / 4</span></div>
+</div>
+
+<!-- Page 3 : fluidité et sécurité -->
+<div class="page">
+  <section>
+    <h2><span class="n">5</span>La fluidité</h2>
+    <ul>
+      <li><strong>Jamais de blanc.</strong> Pendant une tâche, Jarvis dit ce qu'il fait vraiment (« je cherche les biens », « je prépare le mandat »), sans nom d'outil et sans annoncer un résultat qu'il n'a pas encore. L'orbe montre son état : écoute, réflexion, recherche, travail, erreur.</li>
+      <li><strong>On peut lui couper la parole</strong>, et il garde le fil de la conversation.</li>
+      <li><strong>Plus de 5 minutes de session</strong> : Gradium ferme l'écoute au bout de 300 s, alors Jarvis ouvre la suivante à 270 s, sans perdre de mot.</li>
+      <li><strong>Une relance automatique</strong> : si Claude Code s'arrête en pleine demande, il est relancé, et Jarvis le dit (« j'ai eu un souci technique, peux-tu répéter ? »).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">6</span>Sécurité et données</h2>
+    <div class="grille">
+      <div class="carte">
+        <h3>Rien de définitif sans accord</h3>
+        <p>Le mandat définitif et l'envoi d'un mail attendent un oui explicite ou un clic. Pendant la démo, l'envoi est simulé : le mail et son PDF sont enregistrés, et rien ne part.</p>
+      </div>
+      <div class="carte">
+        <h3>Un garde-fou que l'IA ne contourne pas</h3>
+        <p>Un hook contrôle chaque action avant son exécution. Il refuse toute sortie du dossier du projet, la lecture des <code>.env</code> et la modification de ses propres règles. Jarvis ne peut écrire que dans son dossier de travail et dans le dossier de l'agence.</p>
+      </div>
+      <div class="carte">
+        <h3>Surface réduite</h3>
+        <p>Le serveur n'écoute que sur la machine, et le WebSocket est limité à l'origine de la page. La lecture de pages web (WebFetch) est retirée, pour qu'une injection de prompt ne puisse pas faire sortir de données. En ligne, la démo tourne dans un conteneur Docker sur un VPS, protégé par une authentification.</p>
+      </div>
+      <div class="carte">
+        <h3>Données personnelles</h3>
+        <p>Aucune donnée client dans le dépôt : les exemples sont fictifs et le dossier de l'agence est ignoré par git. Jarvis n'enregistre ni numéro de pièce d'identité ni code d'accès. <span class="warn">Limite connue :</span> Claude Code garde l'historique des conversations en clair sur la machine.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="pied"><span>Jarvis immobilier · Équipe 2</span><span>Fiche technique</span><span>3 / 4</span></div>
+</div>
+
+<!-- Page 4 : coûts et équipe -->
+<div class="page">
+  <section>
+    <h2><span class="n">7</span>Ce que coûte la technique</h2>
+    <table>
+      <tr><th style="width:28%">Poste</th><th>Coût</th></tr>
+      <tr><td>Claude Code (Sonnet 5.5)</td><td>Abonnement Claude Max de l'agence : <strong>108 € TTC par mois</strong>, sans coût par message. Max plutôt que Pro, pour ne jamais être bloqué en pleine journée.</td></tr>
+      <tr><td>Gradium, la voix</td><td>3 crédits par seconde de micro ouvert, 1 crédit par caractère lu. Dicter un mandat : environ 1 500 crédits, <strong>moins de 0,10 €</strong>. Cinq conversations par jour tiennent dans la formule XS : <strong>13 $ par mois</strong> pour 225 000 crédits.</td></tr>
+      <tr><td>Données de prix</td><td>DVF et repères des notaires : publics et gratuits.</td></tr>
+      <tr><td>Hébergement</td><td>Le PC de l'agence suffit. Le VPS ne sert qu'à la démo en ligne.</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>Environ 120 € par mois et par agent.</strong> Si le micro reste ouvert deux heures par jour : formule Gradium S (43 $).</td></tr>
+    </table>
+    <p class="note">Prix publics relevés le 10/11/2026 (gradium.ai, claude.ai), à confirmer avant la finale. Le prix de vente et la marge sont dans le business plan.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">8</span>Ce qui ne marche pas encore</h2>
+    <ul>
+      <li><strong>Sans casque</strong>, Jarvis s'entend parfois lui-même, et il est difficile de lui couper la parole. Le correctif (anti-écho, « à qui tu parles ») est écrit, mais n'est pas dans la version de la finale.</li>
+      <li><strong>Des étapes encore lentes</strong> : 3 à 12 s par phrase, et une quinzaine de secondes pour le prix du mandat.</li>
+      <li><strong>Le mail réel</strong> est coupé pour la démo : l'envoi est simulé.</li>
+            <li><strong>Pas encore de lien</strong> avec le logiciel de l'agence (CRM). L'inférence de Claude en Europe (EUrouter) est prévue, mais pas testée.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">9</span>L'équipe</h2>
+    <table class="equipe">
+      <tr><td>Muriel</td><td>Cheffe d'équipe, estimation, business model</td></tr>
+      <tr><td>Nicolas</td><td>Estimation, business model, contacts métier</td></tr>
+      <tr><td>Amine</td><td>Mandat, chiffrage, interviews</td></tr>
+      <tr><td>Brian</td><td>Socle vocal, sécurité, déploiement, mandat</td></tr>
+      <tr><td>Sébastien</td><td>Nouvel acquéreur, intégration, hébergement de secours</td></tr>
+      <tr><td>Cindy</td><td>Business model, tests, validation terrain (Priska)</td></tr>
+      <tr><td>Daniel</td><td>Orbe et identité visuelle, validation terrain (Anne)</td></tr>
+    </table>
+    <p class="note">Construit sur le kit Jarvis x Gradium et l'AI OS Édition Locale de Thomas Berton. Orbe : AI-Orb, de Nick Vyhouski. Licence MIT.</p>
+  </section>
+  <div class="pied"><span>Jarvis immobilier · Équipe 2</span><span>Fiche technique</span><span>4 / 4</span></div>
+</div>
+
+</body>
+</html>
